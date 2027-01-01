@@ -155,3 +155,34 @@ test('上層才出現的那一波，怪放在地面要提醒（黃色）', () =>
   assert.deepEqual(hit(ctx(-260, [-460, -160])), []);
   assert.deepEqual(hit(ctx(undefined, [380, 600])), [], '地面那一波放地面是對的');
 });
+
+test('新增出現區與地刺可存取，拿掉新增怪時保留後面的重生編號', () => {
+  const room = course(), base = [
+    { op: 'add', kind: 'wave', wave: 2, to: { x1: 800, x2: 1000, y1: 360, y2: 470 } },
+    { op: 'add', kind: 'mob', wave: 2, to: { x: 1400, kind: 'skeleton', elite: false } },
+    { op: 'add', kind: 'mob', wave: 2, to: { x: 1500, kind: 'skeleton', elite: true } },
+    { op: 'add', kind: 'thing', id: 'edit-run-spikes-1', to: { type: 'run-spikes', x: 1200, y: 470, w: 80 } }
+  ];
+  assert.deepEqual(apply(room, base), []);
+  const first = thing(room, 'course').waves[2].mobs[0];
+  MapEdits.retouch(base, { kind: 'mob', edit: MapEdits.source(first).edit }, null);
+  const data = { r: { base: MapEdits.fingerprint(room), edits: base } };
+  const saved = JSON.parse(MapEdits.serialize(data));
+  assert.deepEqual(saved, data);
+  assert.deepEqual(apply(room, saved.r.edits), []);
+  assert.deepEqual(thing(room, 'course').waves[2], {
+    zone: [800, 1000], y: [360, 470], mobs: [[1400, 'skeleton', false, { off: true }], [1500, 'skeleton', true]]
+  });
+  assert.deepEqual(thing(room, 'edit-run-spikes-1'), { type: 'run-spikes', id: 'edit-run-spikes-1', x1: 1200, x2: 1280, top: 470 });
+});
+
+test('原本的關卡增加了波次時，不把舊編輯的怪併進另一波', () => {
+  const room = course();
+  const e = [
+    { kind: 'wave', op: 'add', wave: 1, to: { x1: 200, x2: 500 } },
+    { kind: 'mob', op: 'add', wave: 1, to: { x: 900, kind: 'imp', elite: false } }
+  ];
+  const why = apply(room, e);
+  assert.equal(why.length, 2);
+  assert.equal(waves(room)[1].length, 2);
+});

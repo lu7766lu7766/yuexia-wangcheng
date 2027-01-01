@@ -79,7 +79,7 @@ const HTML=`
   <div class="me-row"><button id="me-tnarrow">－ 窄一點</button><button id="me-twide">＋ 寬一點</button></div>
  </div>
 </div>
-<div id="me-dragnote" hidden><small class="mut">這間只能補牆。</small></div>
+<div id="me-dragnote" hidden><small class="mut">這間只能補牆。擺設請用物件選單。</small></div>
 `;
 
 root.MapDrag=function(api){
@@ -135,7 +135,7 @@ root.MapDrag=function(api){
     held=null;
   }
   /* y 只有往上長的房間才動（鏡頭最上面到 −rise）；其他房間照舊只左右 */
-  const scrollTo=(x,y)=>{hold();const c=cam();c.scrollX=c.clampX(x);if(rise()&&y!==undefined)c.scrollY=c.clampY(y)};
+  const scrollTo=(x,y)=>{hold();const c=cam();c.scrollX=c.clampX(x);if((rise()||c.zoom>1)&&y!==undefined)c.scrollY=c.clampY(y)};
   /* 看得到的範圍（世界座標） */
   function seen(){const c=cam(),s=scene().scale;return {x:c.scrollX+c.width*(1-1/c.zoom)/2,y:c.scrollY+c.height*(1-1/c.zoom)/2,w:s.width/c.zoom,h:s.height/c.zoom}}
 
@@ -362,4 +362,5 @@ root.MapDrag=function(api){
   return instance;
 };
 root.MapDrag.describeEdit=describeEdit;
+root.MapDrag.geometry={dragged,describe};
 })(typeof window!=="undefined"?window:globalThis);

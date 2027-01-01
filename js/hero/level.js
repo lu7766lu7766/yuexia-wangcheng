@@ -33,6 +33,7 @@ function mobXp(kind,lv,elite=false){
 const ELITE_FROM=3;
 function eliteChance(lv){return lv<ELITE_FROM?0:Math.min(.4,.15+.25*(lv-ELITE_FROM)/12)}
 function eliteStats(lv){return {hp:Math.round(95*(1+.015*(lv-1))),dmg:12+Math.floor((lv-1)/5)}}
+const eliteHp=(base,stats)=>Math.max(stats.hp,Math.round(base*1.4));
 /* 四種菁英怪各有一招，出招前看得到要打哪裡。wind＝預警毫秒、rest＝出招後的破綻、wait＝下一招間隔 */
 const ELITES={
  skeleton:{name:"重甲骷髏",move:"slash",wind:700,rest:420,wait:2200,near:0,far:135,armor:true,extra:2,color:0xffb84d,css:"#ffd38a"},
@@ -113,7 +114,7 @@ const LEVEL_SCENE={
       glow:this.add.image(m.x,m.y,"dress-glow").setDepth(8.5).setBlendMode(add).setTint(d.color).setScale(3.4),
       ring:this.add.image(m.x,GROUND_Y+3,this.eliteRingTexture()).setDepth(3.2).setBlendMode(add).setTint(d.color).setScale(.72),
       label:this.add.text(m.x,m.y,d.name,{fontFamily:FLOAT_FONT,fontSize:"16px",fontStyle:"bold",color:d.css,stroke:"#14081e",strokeThickness:4}).setOrigin(.5).setDepth(15.5)};
-    const hp=Math.max(st.hp,Math.round((m.getData("maxhp")||0)*1.4)); /* 後面幾區一般怪的血變多，菁英至少要多四成 */
+    const hp=eliteHp(m.getData("maxhp")||0,st); /* 後面幾區一般怪的血變多，菁英至少要多四成 */
     m.setData({hp,maxhp:hp});
     m.once("destroy",()=>this.dropEliteLook(m));
     this.lookElite(m,FOES.off);

@@ -1,8 +1,19 @@
 /* 地圖編輯器瀏覽器測試共用的步驟：開一個存到暫存資料夾的編輯器、走路、拖拉 */
 const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const { createServer } = require('../../tools/map-edit/server.cjs');
 const ROOT = path.join(__dirname, '..', '..');
+
+function tempRepo(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'map-repo-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k))), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@localhost', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@localhost' };
+  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { env, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+  fs.writeFileSync(path.join(dir, 'map-edits.js'), fs.readFileSync(path.join(ROOT, 'map-edits.js'), 'utf8').replace(/(MAP_EDITS:START \*\/\n)[\s\S]*?(\n\/\* MAP_EDITS:END)/, '$1const MAP_EDITS={};$2'));
+  git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', '開頭');
+  return { dir, git };
+}
 
 /* opts.repo＝「送出」要收進哪個（暫時的）git 專案；沒給就不能送出 */
 async function editor(t, opts = {}) {
@@ -13,7 +24,7 @@ async function editor(t, opts = {}) {
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(async () => { await browser.close(); server.closeAllConnections(); server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const context = await browser.newContext({ viewport: opts.viewport || { width: 1280, height: 720 } });
   /* 玩家平常的存檔放一個記號：編輯器跑完要原封不動 */
   await context.addInitScript(() => { window.__real = window.localStorage; window.__real.setItem('wangcheng-auto', 'sentinel'); });
   const page = await context.newPage(), errors = [], outside = [];
@@ -98,4 +109,4 @@ const moves = async page => (await state(page)).data[await page.evaluate(() => b
 const status = page => page.textContent('#me-status');
 
 /* 不要匯出 chromium：快轉工具看到有 chromium.launch 的模組會當成 Playwright 本體 */
-module.exports = { ROOT, editor, ready, frames, inRoom, state, walk, shot, goRoom, screen, settled, stand, press, to, drag, geometry, hasRow, land, moves, status };
+module.exports = { ROOT, tempRepo, editor, ready, frames, inRoom, state, walk, shot, goRoom, screen, settled, stand, press, to, drag, geometry, hasRow, land, moves, status };

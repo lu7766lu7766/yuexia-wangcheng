@@ -1,0 +1,427 @@
+/* 管編輯畫布的滑鼠、鍵盤、攝影機和面板狀態，不定義物件格式或遊戲規則。 */
+"use strict";
+window.MapWorkspace=(api,stage)=>{
+  const M=MapObjects,V=MapWorkspaceView,C=MapCatalog,Clear=MapClearance;
+  const scene=()=>battleScene;
+  let box,layer,svg,category="地形",guide="",key=null,drag=null,hover=null;
+  const noEdits=[];
+  let clipboard=null,viewBack=null,playBack=null,cache=null,entries=[],drawn="",alert="",bad=false,last=0;
+  const $=id=>box.querySelector("#me-"+id);
+  const enabled=()=>api.ready()&&api.open()&&!api.prefs.drag&&!api.prefs.things&&!playBack;
+  const env=()=>{
+    const room=api.room(),key=api.key(),live=scene().quest,edits=MAP_EDITS[key]?.edits||noEdits;
+    return {room,key,live,edits,pits:EntryCalm.pits(key)};
+  };
+  function getItems(e){
+    if(!cache||cache.room!==e.room||cache.live!==e.live||cache.edits!==e.edits){
+      cache={...e,items:M.items(e),points:EntryCalm.points(e.key)};
+    }
+    return cache;
+  }
+  const selected=e=>getItems(e).items.find(item=>item.key===key);
+  function inform(message,error=false){
+    if(alert===message&&bad===error)return;
+    alert=message;bad=error;
+    $("edit-alert").textContent=message;
+    $("edit-alert").classList.toggle("bad",error);
+  }
+  const feedback=(problem,hint="")=>inform(problem||hint,!!problem);
+  function mounts(container){
+    box=container;box.innerHTML=V.html;
+    const s=document.createElement("style");s.textContent=V.CSS;document.head.append(s);
+    layer=document.createElement("div");layer.id="me-direct-layer";layer.hidden=true;
+    svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("preserveAspectRatio","none");
+    layer.append(svg);document.body.append(layer);
+    $("tabs").innerHTML=C.categories.map(tab=>'<button type="button" data-category="'+tab+'">'+tab+'</button>').join("");
+    $("object-search").addEventListener("input",render);
+    $("elite").addEventListener("change",render);
+    $("wave-choice").addEventListener("change",()=>inform(""));
+    $("direct-kind").addEventListener("change",()=>{
+      const e=env(),item=selected(e),kind=$("direct-kind").value;
+      if(!enabled()||api.busy()||item?.kind!=="mob"||item.off||item.geo.kind===kind)return;
+      const geo={...item.geo,kind};
+      if(MapCheck.AIRBORNE.test(item.geo.kind)!==MapCheck.AIRBORNE.test(kind))delete geo.top;
+      apply(M.staged(e,edits=>M.types.mob.edit(e,edits,item,geo)));
+    });
+    box.addEventListener("pointerdown",paletteDown);
+    for(const type of ["pointermove","pointerup","pointercancel"])window.addEventListener(type,pointer,{capture:true});
+    layer.addEventListener("pointerdown",mapDown);
+    layer.addEventListener("pointerleave",()=>{if(!drag)hover=null});
+    layer.addEventListener("wheel",wheel,{passive:false});
+    for(const type of ["mousedown","mouseup","click","dblclick","contextmenu","touchstart","touchend"])
+      layer.addEventListener(type,e=>{e.stopPropagation();if(type==="mousedown"||type==="contextmenu")e.preventDefault()},{passive:false});
+    requestAnimationFrame(frame);
+  }
+  function render(){
+    if(!api.ready()||!api.room())return;
+    if(!drag)cache=null;
+    const e=env(),query=$("object-search").value.trim().toLowerCase(),blocked=api.busy()||!!playBack;
+    entries=[...C.entries,...C.kinds(e.room)].filter(i=>query?(i.name+" "+i.id).toLowerCase().includes(query):i.category===category);
+    const direct=!api.prefs.drag&&!api.prefs.things,opts=$("guide-options");
+    for(const b of $("tabs").children)b.setAttribute("aria-pressed",b.dataset.category===category);
+    V.put($("catalog"),entries.map(i=>{
+      const ready=M.editable(e,i.type,i.props?.type);
+      const icon=i.art?'<canvas width="56" height="50" aria-hidden="true"></canvas>':
+        i.image?'<img src="'+i.image+'" alt="" draggable="false">':'<span class="me-icon" aria-hidden="true">'+i.icon+'</span>';
+      return '<button type="button" data-entry="'+i.id+'" aria-pressed="'+(i.id===guide)+'"'+(!ready?' title="這間房不能新增這種物件"':'')+'>'+icon+'<span>'+i.name+'</span></button>';
+    }).join("")||'<small class="mut">找不到物件。</small>');
+    const choice=$("wave-choice"),before=choice.value;
+    const waves=M.waves(e.room);
+    V.put(choice,waves.map((w,i)=>w.off?"":'<option value="'+i+'">第 '+(i+1)+' 波</option>').join("")||'<option value="">請先放出現區</option>');
+    if(before&&waves[Number(before)]&&!waves[Number(before)].off)choice.value=before;
+    const pick=selected(e),mob=pick?.kind==="mob"?pick:null;
+    const about=guide||mob?.geo.kind;
+    $("guide").hidden=!about||!direct||!!playBack;
+    if(about){
+      const elite=guide?$("elite").checked:mob.geo.elite;
+      const d=C.stats(about,e.key,elite);
+      V.put($("guide-stats"),'<strong>'+C.name(about)+'</strong><p>'+d.move+'　血量 '+d.hp+'　單次傷害 '+d.damage+
+        (d.lv?'（等級 '+d.lv+'）':'')+'</p><p>'+d.about+'</p><p>'+d.weak+'</p>');
+      opts.hidden=!guide;
+    }
+    $("selection").hidden=!pick||!direct||!!playBack;
+    if(pick){
+      const spec=M.types[pick.kind];
+      V.put($("selection-info"),'<strong>'+V.esc(pick.name||spec?.text(pick.geo)||"")+'</strong>'+(pick.lock?'<p>'+V.esc(pick.lock)+'</p>':
+        pick.off?'<p>這裡目前不會出怪。</p>':pick.kind==="wave"?'<p>拖邊緣改範圍，拖中間搬整個出現區。</p>':''));
+      const kindPick=$("direct-kind");
+      kindPick.hidden=!mob||mob.off;
+      if(mob){V.put(kindPick,C.kinds(e.room).map(i=>'<option value="'+i.id+'">'+V.esc(i.name)+'</option>').join(""));kindPick.value=mob.geo.kind}
+      $("direct-copy").hidden=!spec?.copy(pick)?.type||pick.kind==="thing"&&!spec.copy(pick).props||!!pick.off;
+      $("direct-delete").hidden=!pick.off&&!spec?.deletable(pick,e);
+      $("direct-delete").textContent=pick.off?"放回":"刪除";
+      $("direct-elite").hidden=!mob&&!["wall","wave"].includes(pick.kind)||!!pick.off;
+      $("direct-elite").textContent=mob?(mob.geo.elite?"改成普通":"改成菁英"):pick.kind==="wave"?"選這一波放怪":pick.geo.top?"砌到頂":"改成半高";
+    }
+    $("play").disabled=api.busy();
+    $("play").textContent=playBack?"結束試玩":"從這裡試玩";
+    for(const b of box.querySelectorAll("button:not(#me-play)"))b.disabled=blocked;
+    $("minus").disabled=blocked||!direct;
+    $("plus").disabled=blocked||!direct;
+  }
+  function choose(i){
+    guide=i.type==="mob"?i.id:"";
+    render();
+  }
+  function option(i){
+    return {...i,wave:Number($("wave-choice").value),count:M.limit(Math.trunc(Number($("count").value))||1,1,MapCheck.PACK.wave[1]),elite:$("elite").checked};
+  }
+  function paletteDown(event){
+    const button=event.target.closest("button[data-entry]"),i=entries.find(o=>o.id===button?.dataset.entry);
+    if(!i||event.button!==0||api.busy()||playBack)return;
+    event.preventDefault();
+    if(!enabled()){api.defaultMode();api.render()}
+    choose(i);
+    if(!M.editable(env(),i.type,i.props?.type)){
+      inform(api.room().arena?"守衛房的物件位置固定。":"這間只開放補牆與擺設。",true);return;
+    }
+    drag={type:"new",opts:option(i),id:event.pointerId,screen:at(event),room:api.key(),last:null};
+    inform("拖到地圖上放開。");
+  }
+  const at=e=>({x:e.clientX,y:e.clientY});
+  function hit(point){
+    const e=getItems(env()),hits=e.items.filter(i=>M.has(i.b,point));
+    return hits.sort((a,b)=>{
+      const rank=i=>i.lock?3:i.kind==="wave"?2:0,area=i=>(i.b.x2-i.b.x1)*(i.b.y2-i.b.y1);
+      return rank(a)-rank(b)||area(a)-area(b);
+    });
+  }
+  function select(item){
+    guide="";key=item?.key||null;
+    if(item?.kind==="wave"||item?.kind==="mob")$("wave-choice").value=String(item.wave);
+    inform(item?.lock||"",!!item?.lock);api.deselectWall();api.render();
+  }
+  function part(item,p){
+    const spec=M.types[item.kind],b=item.b;
+    if(!spec?.handles)return "body";
+    const pad=Math.min(15,(b.x2-b.x1)/4),has=tag=>spec.handles.includes(tag);
+    if(has("l")&&p.x<b.x1+pad)return "l";
+    if(has("r")&&p.x>b.x2-pad)return "r";
+    if(has("t")&&p.y<b.y1+9)return "t";
+    if(has("b")&&p.y>b.y2-9)return "b";
+    return "body";
+  }
+  function mapDown(event){
+    if(event.button!==0||api.busy()||drag)return;
+    const screen=at(event),p=stage.world(screen),list=hit(p),chosen=list.find(i=>i.key===key),first=chosen||list[0];
+    if(!chosen)select(first);
+    if(first?.lock)inform(first.lock,true);
+    event.preventDefault();
+    resetBattleInput();resetSceneKeys();
+    const c=stage.cam();
+    drag={type:first?"move":"pan",item:first,list,from:p,screen,id:event.pointerId,room:api.key(),part:first&&part(first,p),
+      scroll:[c.scrollX,c.scrollY],wasHeld:stage.held(),already:!!chosen,last:null};
+    if(first)stage.hold();
+  }
+  function inCanvas(p){
+    const r=stage.canvas().getBoundingClientRect();
+    return p.x>=r.left&&p.x<=r.right&&p.y>=r.top&&p.y<=r.bottom;
+  }
+  function recalc(d,p){
+    if(d.type==="pan"){
+      const r=stage.canvas().getBoundingClientRect(),v=stage.seen();
+      stage.scrollTo(d.scroll[0]-(p.x-d.screen.x)*v.w/r.width,d.scroll[1]-(p.y-d.screen.y)*v.h/r.height);return;
+    }
+    if(d.item?.lock||d.item?.off)return;
+    const e=getItems(env()),point=stage.world(p),kind=d.opts?.type??d.item.kind,spec=M.types[kind];
+    const rounded=kind==="mob"?Math.round(point.y/10)*10:M.snap(point.y);
+    const place=[M.snap(point.x),rounded,e.key].join(":");
+    if(place===d.last)return;
+    d.last=place;
+    const g=d.opts?spec.spawn(point,d.opts,e):spec.move(d.item,point.x-d.from.x,point.y-d.from.y,d.part,e);
+    if(d.opts?.top!==undefined&&kind==="wall")g.top=d.opts.top;
+    const mob=kind==="mob",wave=d.opts?.wave??d.item?.wave,shape=mob?[g].flat():g;
+    const change=edits=>d.opts?spec.add(e,edits,g,d.opts):spec.edit(e,edits,d.item,g);
+    const reason=M.accepts(e,kind,shape,d.opts?d.opts:{wave,...(kind==="thing"?{existing:true}:{})});
+    const result=reason?{error:reason}:M.trial(e,change,kind,shape,wave);
+    const moves=mob&&e.points.length?Clear.predict(e,e.points,wave,shape,d.item):[];
+    d.preview={g,kind,shape,result,moves};
+    feedback(result.error,[Clear.message(moves),result.warning].filter(Boolean).join(" ")||"放開滑鼠擺在這裡。");
+  }
+  function apply(result){
+    if(result.error){feedback(result.error);return}
+    key=result.key;guide="";
+    api.change(api.key(),list=>list.splice(0,list.length,...result.edits));
+    api.render();
+    if(selected(env())?.kind==="wave")$("wave-choice").value=String(selected(env()).wave);
+  }
+  function pointer(event){
+    const p=at(event);
+    if(!drag){
+      if(!layer.hidden&&event.type==="pointermove"&&event.target===layer){
+        hover=hit(stage.world(p))[0]||null;
+        layer.style.cursor=hover?.lock?"not-allowed":hover?part(hover,stage.world(p))==="body"?"move":"crosshair":"grab";
+      }
+      return;
+    }
+    if(event.pointerId!==drag.id)return;
+    const d=drag;
+    if(event.type==="pointercancel"){cancel();return}
+    if(!enabled()||api.busy()||d.room&&d.room!==api.key()){cancel();return}
+    if(!d.moved&&Math.hypot(p.x-d.screen.x,p.y-d.screen.y)>=4)d.moved=true;
+    d.pointer=p;
+    if(d.moved&&(d.type==="pan"||inCanvas(p))){
+      if(d.type==="new"&&!d.over){d.wasHeld=stage.held();stage.hold();d.over=true}
+      recalc(d,p);
+    }else if(d.moved&&d.type==="new"){d.preview=null;d.last=null;inform("拖到地圖上放開。")}
+    if(event.type==="pointerup"){
+      drag=null;
+      if(d.type==="move"&&d.already&&!d.moved&&d.list.length>1){
+        select(d.list[(d.list.findIndex(i=>i.key===key)+1)%d.list.length]);
+      }
+      if((d.type==="move"||d.over)&&!d.wasHeld&&!d.scrolled)stage.release();
+      if(d.preview&&inCanvas(p)){
+        apply(d.preview.result);
+        if(!d.preview.result.error)feedback("",[Clear.message(d.preview.moves),d.preview.result.warning].filter(Boolean).join(" "));
+      }else if(d.type==="new"&&d.moved)inform("");
+    }
+  }
+  function cancel(){
+    if(drag&&(drag.type==="move"||drag.over)&&!drag.wasHeld&&!drag.scrolled)stage.release();
+    drag=null;inform("");
+  }
+  function action(name){
+    if(!enabled()||api.busy())return;
+    const e=env(),item=selected(e),spec=M.types[item?.kind];
+    if(name==="clear"){cancel();select(null);return}
+    if(!spec)return;
+    if(name==="copy"){
+      const opts=spec.copy(item);if(!opts?.type||opts.type==="thing"&&!opts.props)return;
+      clipboard={opts,at:M.centre(item.b)};inform("已複製。按 ⌘V 貼上。");render();return;
+    }
+    if(name==="elite"&&item.kind==="wave"){
+      $("wave-choice").value=item.wave;inform("下一隻怪會加到第 "+(item.wave+1)+" 波。");return;
+    }
+    if(name==="delete"&&!item.off&&!spec.deletable(item,e))return;
+    const next=name==="delete"?(item.off?item.geo:null):
+      item.kind==="wall"?{...item.geo,top:item.geo.top?0:M.G-200}:{...item.geo,elite:!item.geo.elite};
+    apply(M.staged(e,edits=>spec.edit(e,edits,item,next)));
+  }
+  function tweak(dx,dy){
+    const e=env(),item=selected(e),spec=M.types[item?.kind];
+    if(!spec||item.off)return;
+    let next=spec.move(item,dx,dy,"body",e);
+    if(item.kind==="mob"&&dy&&!MapCheck.AIRBORNE.test(item.geo.kind)){
+      const x=item.geo.x,old=item.geo.top??M.G;
+      const all=[M.G,...M.steps(e.room).filter(p=>p.when===undefined&&p.x1+10<=x&&p.x2-10>=x).map(p=>p.top)]
+        .filter(y=>(y-old)*dy>0).sort((a,b)=>Math.abs(a-old)-Math.abs(b-old)),top=all[0];
+      if(top===undefined){inform("這個方向沒有能站的石台。",true);return}
+      next={...item.geo,top};if(top===M.G)delete next.top;
+    }
+    apply(M.staged(e,edits=>spec.edit(e,edits,item,next)));
+  }
+  function paste(){
+    if(!clipboard)return;
+    const e=env(),{opts,at}=clipboard,stageView=stage.seen(),inside=M.has({x1:stageView.x,x2:stageView.x+stageView.w,y1:stageView.y,y2:stageView.y+stageView.h},at);
+    const p=inside?at:{x:stageView.x+stageView.w/2,y:stageView.y+stageView.h/2};
+    const spec=M.types[opts.type];
+    const offset=opts.type==="gap"||opts.type==="step"||opts.type==="wave"?opts.w+20:opts.type==="mob"?ENTRY_CALM.gap:80;
+    for(const x of [p.x+offset,p.x-offset]){
+      const g=spec.spawn({x,y:p.y},opts,e);
+      if(opts.type==="wall")g.top=opts.top;
+      if(M.accepts(e,opts.type,g,opts))continue;
+      const result=M.trial(e,edits=>spec.add(e,edits,g,opts),opts.type,g,opts.wave);
+      if(!result.error){apply(result);inform("已貼上。");return}
+    }
+    inform("旁邊放不下，請從選單拖一個到空處。",true);
+  }
+  function keyboard(type,event){
+    if(!enabled()||api.busy())return false;
+    const field=event.target.closest?.("input,select,textarea,[contenteditable]");
+    if(field)return false;
+    if(drag){
+      if(type==="keydown"&&event.code==="Escape"){cancel();select(null)}
+      event.preventDefault();event.stopImmediatePropagation();return true;
+    }
+    const command=event.metaKey||event.ctrlKey;
+    const directions={ArrowLeft:[-10,0],ArrowRight:[10,0],ArrowUp:[0,-10],ArrowDown:[0,10]};
+    const click={
+      Escape:()=>action("clear"),Delete:()=>action("delete"),Backspace:()=>action("delete"),
+      KeyC:()=>action("copy"),KeyV:paste,KeyZ:()=>event.shiftKey?api.redo():api.undo()
+    };
+    const eventAction=command?(/^(KeyC|KeyV|KeyZ)$/.test(event.code)&&click[event.code]):
+      (drag||key||guide)&&(click[event.code]&&!event.code.startsWith("Key")?click[event.code]:directions[event.code]&&(()=>tweak(...directions[event.code])));
+    if(!eventAction&&!drag){
+      if(type==="keydown"&&!key&&stage.held()&&/^(Arrow|Key[ADWS]$|Space)/.test(event.code))stage.release();
+      return false;
+    }
+    if(type==="keydown"&&typeof eventAction==="function")eventAction();
+    event.preventDefault();event.stopImmediatePropagation();return true;
+  }
+  function zoom(by,where){
+    const c=stage.cam(),old=where&&stage.world(where);
+    stage.hold();c.setZoom(M.limit(c.zoom+by,.6,2));
+    if(where){const next=stage.world(where);stage.scrollTo(c.scrollX+old.x-next.x,c.scrollY+old.y-next.y)}
+    $("zoom").textContent=Math.round(c.zoom*100)+"%";
+  }
+  function wheel(event){
+    if(!enabled()||api.busy())return;
+    event.preventDefault();event.stopPropagation();
+    if(event.ctrlKey||event.metaKey){zoom(Math.sign(-event.deltaY)*.1,at(event));return}
+    const c=stage.cam(),dy=event.deltaY/c.zoom,dx=event.deltaX/c.zoom;
+    stage.scrollTo(c.scrollX+dx+(event.shiftKey||!api.room().rise?dy:0),c.scrollY+(event.shiftKey?0:dy));
+  }
+  function imageGhost(entry,b){
+    let img=entry?.image,box=b;
+    if(entry?.art){
+      const {url,sheet,frames}=entry.art,{s,cols}=sheet,i=frames[0]??0;
+      const w=b.x2-b.x1,h=b.y2-b.y1;
+      return '<svg class="foe" x="'+b.x1+'" y="'+b.y1+'" width="'+w+'" height="'+h+'" viewBox="'+(i%cols*s.w)+' '+(Math.floor(i/cols)*s.h)+' '+s.w+' '+s.h+'"><image href="'+url+'" width="'+s.w*cols+'" height="'+s.h*Math.ceil(sheet.names.length/cols)+'"/></svg>';
+    }
+    if(!img)return "";
+    return '<image href="'+img+'" x="'+box.x1+'" y="'+box.y1+'" width="'+(box.x2-box.x1)+'" height="'+(box.y2-box.y1)+'"/>';
+  }
+  let recorded=null;
+  function shapes(e){
+    const chosen=selected(e),preview=drag?.preview,at=stage.seen();
+    const clearance=M.isRun(e.room)&&(category==="怪"||chosen?.kind==="mob"||preview?.kind==="mob");
+    let html=clearance?Clear.areas(e,e.points):"",front="";
+    for(const i of e.items){
+      if(i.b.x2<at.x||i.b.x1>at.x+at.w||i.b.y2<at.y||i.b.y1>at.y+at.h)continue;
+      if(i.lock&&i!==chosen&&i.key!==hover?.key)continue;
+      const sel=i===chosen,b=i.b,{x,y}=M.centre(b);
+      const bare=i.kind==="wave"?(i.off?"zone off":"zone"):i.off?"mob off":i.kind==="mob"?"mob":i.lock?"locked":"outline";
+      const art=i.kind==="mob"&&!i.off&&imageGhost({art:C.art(i.geo.kind)},b);
+      const shape=V.rect(bare+(sel?" selected":i.key===hover?.key?" hover":""),b)+(art||"");
+      if(!sel&&i.key!==hover?.key&&i.kind!=="mob"&&i.kind!=="wave"){html+=shape;continue}
+      const label=i.name||M.types[i.kind]?.text(i.geo)||"";
+      if(sel&&M.types[i.kind]?.handles)for(const edge of M.types[i.kind].handles){
+        const px=edge==="l"?b.x1:edge==="r"?b.x2:x,py=edge==="t"?b.y1:edge==="b"?b.y2:y;
+        front+=V.rect("handle",{x1:px-5,x2:px+5,y1:py-5,y2:py+5});
+      }
+      if(sel||i.kind==="wave"||i.key===hover?.key)front+=V.words("hint",x,i.kind==="wave"?y+5:Math.max(at.y+18,b.y1-6),i.kind==="wave"?"第 "+(i.wave+1)+" 波"+(i.off?"（關閉）":""):label);
+      html+=shape;
+    }
+    if(preview){
+      const {kind,shape,result,moves}=preview,spec=M.types[kind];
+      const list=kind==="mob"?shape:[kind==="thing"&&drag.opts?M.buildThing(shape):shape];
+      let near;
+      for(const g of list){
+        const b=spec.box(g,e);near=b;
+        front+=imageGhost(drag.opts,b)+V.rect(result.error?"invalid":"drop",b);
+      }
+      if(near&&result.error)front+=V.words("danger",M.limit(M.centre(near).x,at.x+150,at.x+at.w-150),Math.max(at.y+22,near.y1-10),result.error);
+      front+=Clear.markers(moves);
+    }else if(chosen?.kind==="mob"&&!chosen.off){
+      if(recorded?.e!==e||recorded.key!==chosen.key)
+        recorded={e,key:chosen.key,moves:Clear.predict(e,e.points,chosen.wave,[chosen.geo],chosen)};
+      const {moves}=recorded;
+      front+=Clear.markers(moves);
+      if(moves.length&&!alert)inform(Clear.message(moves));
+    }
+    return html+front;
+  }
+  function frame(time){
+    requestAnimationFrame(frame);
+    const dt=Math.min(.05,(time-last)/1000)||0;last=time;
+    if(api.ready()&&api.open()&&api.room()){
+      for(const card of $("catalog").querySelectorAll("button[data-entry] canvas")){
+        const entry=entries.find(i=>i.id===card.parentNode.dataset.entry);V.paint(card,entry?.art,0);
+      }
+      if(!$("guide").hidden){
+        const kind=guide||selected(env())?.geo.kind;if(kind)V.paint($("guide-body").querySelector("canvas"),C.art(kind),time);
+      }
+    }
+    const show=enabled()&&scene()?.sys?.isActive()&&scene().hero&&!QuestUi.open;
+    layer.hidden=!show;
+    if(!show){if(drag)cancel();return}
+    const r=stage.canvas().getBoundingClientRect(),v=stage.seen();
+    const place=[r.left,r.top,r.width,r.height].join();
+    if(layer.dataset.place!==place){
+      layer.dataset.place=place;
+      Object.assign(layer.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
+    }
+    const vb=[v.x,v.y,v.w,v.h].join(" ");if(svg.getAttribute("viewBox")!==vb)svg.setAttribute("viewBox",vb);
+    scene().invulnUntil=Math.max(scene().invulnUntil||0,scene().time.now+350); /* 編輯時陷阱傷不到人，不會被送回入口、鏡頭跳走；試玩才算數 */
+    if(api.busy()){if(drawn){drawn="";svg.innerHTML=""}return}
+    if(drag?.moved&&drag.pointer&&inCanvas(drag.pointer)&&drag.type!=="pan"&&!drag.item?.lock){
+      const p=drag.pointer,dx=p.x<r.left+28?-1:p.x>r.right-28?1:0,c=stage.cam();
+      const dy=api.room().rise?(p.y<r.top+20?-1:p.y>r.bottom-20?1:0):0;
+      if(!dx&&!dy)drag.inside=true;
+      if((dx||dy)&&(drag.inside||drag.type!=="new")){ /* 從右邊的面板拖進來會先擦過邊緣：進到畫面裡以後再靠邊才捲 */
+        const old=[c.scrollX,c.scrollY];
+        stage.scrollTo(c.scrollX+dx*570*dt,c.scrollY+dy*570*dt);
+        if(old[0]!==c.scrollX||old[1]!==c.scrollY){drag.scrolled=true;recalc(drag,p)}
+      }
+    }
+    const next=shapes(getItems(env()));
+    if(next!==drawn){drawn=next;svg.innerHTML=next}
+  }
+  const snapshot=()=>{const c=stage.cam();return {x:c.scrollX,y:c.scrollY,zoom:c.zoom}};
+  function restore(v){
+    stage.cam().setZoom(v.zoom);stage.scrollTo(v.x,v.y);
+    $("zoom").textContent=Math.round(v.zoom*100)+"%";
+  }
+  async function play(){
+    if(api.busy())return;
+    if(playBack){
+      const back=playBack;
+      playBack=null;
+      api.testMobs(null);
+      await api.enter(back.key,{startX:back.hero.x,startY:back.hero.y,walked:true});
+      restore(back.view);api.render();return;
+    }
+    api.defaultMode();
+    const e=env(),v=stage.seen(),hero=scene().hero,p={x:v.x+v.w/2,y:v.y+v.h/2};
+    const x=Math.round(M.limit(p.x,46,M.width(e.room)-46)),y=M.anchored(e,x-10,x+10,p.y)??M.G;
+    playBack={key:e.key,view:snapshot(),hero:{x:hero.x,y:hero.body.bottom}};
+    cancel();stage.release();stage.cam().setZoom(1);api.testMobs(true);api.render();
+    await api.enter(e.key,{startX:x,startY:y,walked:true});
+  }
+  return {
+    mounts,render,keyboard,
+    click(button){
+      const d=button.dataset,id=button.id;
+      if(d.category){category=d.category;$("object-search").value="";guide="";inform("");render();return true}
+      if(d.entry){const i=entries.find(o=>o.id===d.entry);if(i)choose(i);return true}
+      if(id==="me-play"){play();return true}
+      const fn={"me-minus":()=>zoom(-.1),"me-plus":()=>zoom(.1),"me-direct-copy":()=>{action("copy");paste()},
+        "me-direct-delete":()=>action("delete"),"me-direct-clear":()=>action("clear"),"me-direct-elite":()=>action("elite")}[id];
+      if(fn){fn();return true}return false;
+    },
+    clear(){key=null;guide="";cancel()},
+    leaving(){viewBack=!playBack&&enabled()&&stage.held()?snapshot():null},
+    entered(same){cache=null;hover=null;if(!same){key=null;guide="";$("zoom").textContent="100%"}else if(viewBack)restore(viewBack);viewBack=null},
+    playing:()=>!!playBack
+  };
+};

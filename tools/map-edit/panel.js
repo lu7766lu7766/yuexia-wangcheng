@@ -26,6 +26,7 @@ const PREFS="mapedit-prefs";
 const prefs=Object.assign({room:"",job:"builder",solved:true,mobs:false,powers:false,open:true,drag:false,things:false},
   (()=>{try{return JSON.parse(realStore.getItem(PREFS)||"{}")}catch(e){return {}}})());
 /* 還沒存檔的修改也留一份在這台電腦：關錯視窗、當機、檔案在別處改過時接得回來。每個資料夾各一份（代號照完整路徑算，同名的不會搞混） */
+if(!prefs.directVersion){prefs.drag=false;prefs.things=false;prefs.directVersion=1}
 const DRAFT="mapedit-draft:"+(BOOT.id||BOOT.folder||"");
 const KEPT=DRAFT+":kept"; /* 讀不懂、接不回來的草稿：另外留著，之後的修改蓋不到它 */
 const remember=()=>{try{realStore.setItem(PREFS,JSON.stringify(prefs))}catch(e){}};
@@ -37,6 +38,9 @@ early.textContent=`@layer mapedit, ui95;
  #mapedit #me-list button{border:0!important;border-image:none!important;border-radius:0!important;background:none!important;filter:none!important;box-shadow:none!important;color:#e9e2cf!important;text-shadow:0 1px 2px #000!important;transform:none!important}
  #mapedit #me-list button:hover,#mapedit #me-list button:focus-visible{background:rgba(214,170,92,.24)!important;color:#fff6da!important}
  #mapedit #me-list button.here{background:linear-gradient(90deg,rgba(214,170,92,.55),rgba(214,170,92,.08))!important;color:#fff6da!important}
+ #mapedit #me-catalog button{border:1px solid #3c4867!important;border-image:none!important;border-radius:5px!important;background:#151c32!important;box-shadow:none!important;filter:none!important;transform:none!important;color:#e9e2cf!important;text-shadow:none!important}
+ #mapedit #me-catalog button:hover,#mapedit #me-catalog button:focus-visible{border-color:#d6aa5c!important;background:#212b49!important}
+ #mapedit #me-catalog button[aria-pressed=true]{border-color:#f3cd79!important;background:#3a3050!important;color:#fff6da!important}
  #mapedit input{border:1.5px solid #6d5a2a!important;border-image:none!important;border-radius:3px!important;background:#080b18!important;color:#f5ecd2!important;box-shadow:none!important}
 }`;
 document.head.append(early);
@@ -46,6 +50,7 @@ if(navigator.serviceWorker)navigator.serviceWorker.register=()=>new Promise(()=>
 /* ===== 二、鍵盤：在面板裡打字或搬牆時，按鍵不可以傳進遊戲 ===== */
 let panel=null;
 for(const type of ["keydown","keyup","keypress"])addEventListener(type,e=>{
+  if(panel&&!answer&&workspace?.keyboard(type,e))return;
   if(panel&&panel.contains(e.target)){
     e.stopImmediatePropagation();
     if(type==="keydown")panelKey(e);
@@ -58,7 +63,7 @@ for(const type of ["keydown","keyup","keypress"])addEventListener(type,e=>{
 addEventListener("pointerdown",e=>{const a=document.activeElement;if(panel&&!panel.contains(e.target)&&panel.contains(a))a.blur()},true);
 
 /* ===== 三、狀態 ===== */
-let tool=null,things=null,builtSig="",rebuildTimer=0; /* 搬石台・缺口（drag.js）、怪・寶箱・陷阱（things.js）；畫面上這間是照什麼蓋的 */
+let tool=null,things=null,workspace=null,trialMobs=null,builtSig="",rebuildTimer=0; /* 搬石台・缺口（drag.js）、怪・寶箱・陷阱（things.js）；畫面上這間是照什麼蓋的 */
 let ride=null; /* 主角腳下的石台被搬走了：重進房間後把人放到石台的新位置 {room,x,y} */
 let ready=false,busy=false,selected=null,rev=BOOT.rev,saved="",shownKey="",marks=[],markScene=null,issues=[],castleErrors=null,query="",listDirty=true;
 const past=[],future=[];
@@ -293,15 +298,15 @@ async function enter(key,keep,rebuilt){
   busy=true;render();
   try{
     const old=battleScene.quest,same=old?.key===key;
-    if(same)tool?.leaving();else selected=null;
+    if(same){tool?.leaving();workspace?.leaving()}else selected=null;
     if(typeof QuestUi!=="undefined"&&QuestUi.open)QuestUi.close();
-    applyProgress();FOES.off=!prefs.mobs;applyPowers();
+    applyProgress();FOES.off=!(trialMobs??prefs.mobs);applyPowers();
     const built=sig(key);
     Zones.enter(key,"",keep);
     await waitFor(()=>battleScene?.quest&&battleScene.quest!==old&&battleScene.quest.key===key&&battleScene.hero?.body&&!enteringExplore);
     if(carried){battleScene.quest.place(carried.x,carried.y);battleScene.hero.setVelocity(0,0);if(ride===carried)ride=null}
     prefs.room=key;remember();settleHero();
-    builtSig=built;shownKey=key;tool?.entered(same);things?.entered(same);
+    builtSig=built;shownKey=key;tool?.entered(same);things?.entered(same);workspace?.entered(same);
     say(rebuilt?(dirty()?"改好了，還沒存檔。":"跟存檔一樣。"):"進到「"+roomName(key)+"」了。");
   }catch(e){say("進不去這間："+e.message,true)}
   busy=false;listDirty=true;check();render();
@@ -390,8 +395,8 @@ function ask(title,html,yes,no){
   $$("#me-dialog").hidden=false;
   return new Promise(done=>{answer=ok=>{answer=null;$$("#me-dialog").hidden=true;done(ok)};setTimeout(()=>$$("#me-no").focus(),0)});
 }
-const describe=(e,key)=>window.MapThings?.describe(e,key)??window.MapDrag.describeEdit(e);
-const clearTools=()=>{tool?.clear();things?.clear()};
+const describe=(e,key)=>window.MapThings?.describe(e,key)??(e.kind==="wave"?(e.op==="add"?"新增":"調整")+"第 "+(e.wave+1)+" 波出現區　"+e.to.x1+"～"+e.to.x2+(e.off?"（關閉）":""):window.MapDrag.describeEdit(e));
+const clearTools=()=>{tool?.clear();things?.clear();workspace?.clear()};
 /* 跟上次送出的比：哪幾間房不一樣 */
 function changedRooms(before){
   const one=(data,k)=>data[k]?JSON.stringify(data[k].edits):"";
@@ -440,98 +445,6 @@ async function report(){
 }
 
 /* ===== 九、面板 ===== */
-const CSS=`
-#mapedit{position:fixed;top:0;right:0;bottom:0;width:${WIDTH}px;z-index:60;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:6px 8px;overflow-y:auto;
- color:#efe6cc;font-size:14px;line-height:1.4;border-left:2px solid #8a6d2c;box-shadow:-8px 0 18px #000a;
- background:linear-gradient(180deg,rgba(22,27,46,.93),rgba(9,11,22,.97)),url("assets/hd13/ui-stone.webp") center/300px #12162a}
-#mapedit *{box-sizing:border-box}
-#mapedit>*{flex:none}
-#mapedit [hidden]{display:none!important}
-#mapedit h2{margin:0;font-size:18px;letter-spacing:3px}
-#mapedit h3{margin:0 0 3px;font-size:13px;letter-spacing:2px;color:#f3d27a;font-family:"Noto Serif TC","PMingLiU",serif;border-bottom:1px solid #c9a22755}
-#mapedit section{padding:3px 6px;border:1.5px solid #3a4266;border-radius:4px;background:rgba(5,8,22,.55)}
-#mapedit button{min-height:32px!important;margin:2px 1px!important;padding:2px 6px!important;font-size:14px!important;letter-spacing:0!important}
-#mapedit button.me-wide{display:block;width:calc(100% - 6px);min-height:36px!important;margin:2px 3px!important;font-size:16px!important}
-#mapedit .me-row{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px}
-#mapedit .me-row>button{flex:1 1 0;min-width:0!important}
-#mapedit input{width:100%;min-height:30px;margin:0;padding:3px 8px;font-size:14px;user-select:text}
-#mapedit input:focus,#me-nudge:focus{outline:2px solid #ffe3a0;outline-offset:1px}
-#me-list{max-height:clamp(84px,15dvh,240px);overflow-y:auto;margin-top:3px;border:1px solid #2c3354;background:#070a17}
-#me-list b{display:block;position:sticky;top:0;padding:1px 8px;font-size:12px;letter-spacing:2px;color:#f3d27a;background:#141a30}
-#mapedit #me-list button{display:block;width:100%;min-height:27px!important;margin:0!important;padding:2px 10px!important;text-align:left;cursor:pointer}
-#mapedit #me-list button.here{font-weight:700}
-#me-list small{color:#8f9ac4;margin-left:6px}
-#me-list i{font-style:normal;color:#ffd76a;margin-left:6px}
-#me-walls{max-height:70px;overflow-y:auto}
-#me-kept-why ol{margin:3px 0;padding-left:20px}
-#me-kept-why{max-height:clamp(96px,22dvh,260px);overflow-y:auto}
-#me-changes{max-height:clamp(64px,13dvh,200px);overflow-y:auto}
-#me-changes .me-row{flex-wrap:nowrap;border-bottom:1px solid #ffffff12;font-size:12px}
-#me-changes .me-row>span{flex:1;min-width:0}
-#mapedit #me-changes button,#mapedit #me-issues button{flex:none;min-height:24px!important;margin:1px!important;padding:0 8px!important;font-size:12px!important}
-#me-changes em{font-style:normal;color:#ffb8ae}
-#me-issues li span{flex:1;min-width:0}
-#mapedit #me-walls button{width:calc(100% - 4px);min-height:28px!important;text-align:left}
-#me-nudge{margin:2px 0;padding:2px 8px;text-align:center;border:1px dashed #6d5a2a;border-radius:3px;cursor:pointer;color:#b9b6c4}
-#me-nudge:focus{color:#fff3cf;background:rgba(214,170,92,.2);border-style:solid}
-#me-issues{margin:0;padding:0;list-style:none;max-height:clamp(96px,22dvh,300px);overflow-y:auto}
-#me-issues li{display:flex;gap:6px;padding:3px 0;border-bottom:1px solid #ffffff12;cursor:pointer}
-#me-issues li em{flex:none;min-width:22px;height:20px;font-style:normal;text-align:center;border-radius:3px;background:#8a6208;color:#fff;font-size:12px;line-height:20px}
-#me-issues li.red em{background:#b3232f}
-#me-issues li.red span{color:#ffb8ae}
-#me-status{min-height:20px;color:#bfe3a8}
-#me-dialog{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(2,3,10,.72)}
-#me-box{width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 40px);display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:2px solid #8a6d2c;border-radius:8px;background:#121730;box-shadow:0 12px 40px #000c}
-#mapedit #me-box h3{font-size:18px;letter-spacing:2px}
-#me-box-body{overflow-y:auto;min-height:0;font-size:15px;line-height:1.6}
-#me-box-body b{display:block;margin-top:6px;color:#f3d27a}
-#me-box-body ul{margin:2px 0;padding-left:20px}
-#me-box-body p{margin:6px 0}
-#me-box-body .warn{color:#ffd76a}
-#me-box-body .bad{color:#ffb8ae}
-#mapedit #me-box button{min-height:40px!important;font-size:16px!important}
-#me-where{line-height:1.3}
-#me-status.bad{color:#ffb8ae}
-#mapedit small.mut{color:#8f9ac4}
-#mapedit-open{position:fixed;right:0;top:45%;z-index:60;writing-mode:vertical-rl;margin:0!important;padding:12px 6px!important}
-body.mapedit-closed #mapedit,body:not(.mapedit-closed) #mapedit-open{display:none}
-body:not(.mapedit-closed) #scr-game{right:${WIDTH}px!important;width:auto!important;
- --stage-h:min(100dvh,calc((100vw - ${WIDTH}px) / 2.06));background:#0a0c1c url("assets/hd13/ui-stone.webp") center/340px}
-body:not(.mapedit-closed) #scr-game #phaser-wrap{top:calc((100dvh - var(--stage-h)) * .4)!important;bottom:auto!important;height:var(--stage-h)!important}
-`;
-const HTML=`
-<div class="me-row"><h2 style="flex:1">地圖編輯器</h2><button id="me-close" style="flex:0 0 92px">收起</button></div>
-<small class="mut" id="me-where"></small>
-<section><h3>選房間</h3><input id="me-search" placeholder="找房間：打中文名或房號" autocomplete="off"><div id="me-list"></div></section>
-<section><h3 id="me-title">這一間</h3>
- <button id="me-add" class="primary me-wide">在這裡補牆</button>
- <div id="me-note"><small class="mut"></small></div>
- <div id="me-walls"></div>
- <div id="me-edit" hidden>
-  <div id="me-nudge" tabindex="0"></div>
-  <div class="me-row"><button id="me-left">◀ 左移</button><button id="me-right">右移 ▶</button><button id="me-delete">刪掉</button></div>
-  <div class="me-row"><button id="me-full">整面牆</button><button id="me-part">到某高度</button></div>
-  <div class="me-row" id="me-hrow"><button id="me-lower">－ 矮一點</button><button id="me-higher">＋ 高一點</button></div>
- </div>
- <div id="me-terrain"></div>
- <div id="me-things"></div>
- <div id="me-changed" hidden><small class="mut" id="me-changed-title"></small><div id="me-changes"></div><button id="me-reset" class="me-wide">這間回到原樣</button></div>
-</section>
-<section id="me-kept" hidden><h3>接不回來的草稿</h3><div id="me-kept-why"></div><button id="me-drop-kept" class="me-wide">丟掉這些草稿</button></section>
-<div class="me-row"><button id="me-undo">復原</button><button id="me-redo">重做</button><button id="me-save" class="primary">存檔</button></div>
-<button id="me-send" class="primary me-wide">送出這次修改</button>
-<div id="me-status">遊戲載入中…</div>
-<section><h3>檢查</h3><ul id="me-issues"></ul></section>
-<section><h3>試走</h3>
- <div class="me-row" id="me-jobs"></div>
- <div class="me-row"><button id="me-solved"></button><button id="me-mobs"></button></div>
- <div class="me-row"><button id="me-powers"></button><button id="me-again">重進這間</button></div>
-</section>
-<section><h3>這裡有問題</h3><input id="me-problem" maxlength="300" placeholder="一句話寫哪裡怪，例：這裡可以穿牆" autocomplete="off">
- <button id="me-report" class="me-wide">記下這個位置</button></section>
-<div id="me-dialog" hidden><div id="me-box" role="dialog" aria-modal="true" aria-labelledby="me-box-title"><h3 id="me-box-title"></h3><div id="me-box-body"></div>
- <div class="me-row"><button id="me-no"></button><button id="me-yes" class="primary"></button></div></div></div>
-`;
 const esc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 /* 內容沒變就不重畫：按下去的那一刻按鈕會拿到焦點、觸發 render，整段換掉的話那一下就按空了 */
 const put=(el,html)=>{if(el._html!==html){el._html=html;el.innerHTML=html}};
@@ -576,7 +489,7 @@ function render(){
     $$("#me-full").setAttribute("aria-pressed",!wall.to.top);$$("#me-part").setAttribute("aria-pressed",!!wall.to.top);
     $$("#me-hrow").hidden=!wall.to.top;
   }
-  tool?.render();things?.render();
+  tool?.render();things?.render();workspace?.render();
   $$("#me-undo").disabled=off||!past.length;$$("#me-redo").disabled=off||!future.length;
   $$("#me-save").textContent=dirty()?"存檔 ●":"存檔";
   const reds=issues.filter(i=>i.level==="red").length;
@@ -617,6 +530,7 @@ function panelKey(e){
 }
 function selectWall(id){clearTools();selected={room:curKey(),id};drawMarks();render();$$("#me-nudge").focus({preventScroll:true})}
 function build(){
+  const {CSS,HTML}=window.MapEditView(WIDTH);
   const style=document.createElement("style");style.textContent=CSS;document.head.append(style);
   panel=document.createElement("aside");panel.id="mapedit";panel.innerHTML=HTML;
   const tab=document.createElement("button");tab.id="mapedit-open";tab.textContent="打開編輯器";
@@ -628,6 +542,9 @@ function build(){
   tool?.mount($$("#me-terrain"));
   things=window.MapThings?.(api,tool.stage);
   things?.mount($$("#me-things"));
+  workspace=window.MapWorkspace({...api,enter,undo,redo,testMobs:on=>{trialMobs=on},
+    defaultMode:()=>{prefs.drag=prefs.things=false;tool?.clear();things?.clear();remember()}},tool.stage);
+  workspace.mounts($$("#me-workspace"));
   const toggleOpen=open=>{if(!open)tool?.release();prefs.open=open;remember();document.body.classList.toggle("mapedit-closed",!open);dispatchEvent(new Event("resize"))};
   tab.addEventListener("click",()=>{tab.blur();toggleOpen(true)});
   $$("#me-where").textContent=(BOOT.branch?"分支 "+BOOT.branch:"資料夾 "+BOOT.folder)+"・不會動到平常的存檔";
@@ -649,7 +566,7 @@ function build(){
         if(it.index>=0)revertItem(it.room,it.index);
         else for(let n=MAP_EDITS[it.room]?.edits.length;n>0;n--)revertItem(it.room,0)}
       else if(b.dataset.job){prefs.job=b.dataset.job;remember();S.job=prefs.job;applySkillIcons(S.job);refreshChar();reenter()}
-      else if(!tool?.click(b.id)&&!things?.click(b))actions[b.id]?.();
+      else if(!workspace?.click(b)&&!tool?.click(b.id)&&!things?.click(b))actions[b.id]?.();
     }else if(li){
       const it=issues[+li.dataset.i];
       const pick=()=>{if(it.id){clearTools();selected={room:it.room,id:it.id};if(curRoom()?.rise)tool?.pick({x:it.x,top:GROUND});drawMarks();render()}
@@ -689,14 +606,14 @@ async function start(){
     TRIAL.on=false;AIR_JUMP.trial=false;
     Intro.due=()=>false;
     if(typeof Lore!=="undefined")Lore.show=()=>{}; /* 知識卡不要擋住畫面 */
-    FOES.off=!prefs.mobs;
+    FOES.off=!(trialMobs??prefs.mobs);
     await showSelect();S.tutorialDone=true;S.cls="112";
     pickJob(JOBS[prefs.job]?prefs.job:"builder");startGame();
     await waitFor(()=>battleScene?.quest?.key&&battleScene.hero?.body&&!enteringExplore);
     ready=true;saved=text();
     await enter(ZONES.rooms[prefs.room]?prefs.room:"court");
     if(takeDraft())say("接回上次沒存的修改了。看過沒問題就按「存檔」。");
-    else say(MapEdits.report.length?"有項目要再看一次，請看「檢查」。":"走到有問題的地方，按「在這裡補牆」。");
+    else say(MapEdits.report.length?"有項目要再看一次，請看「檢查」。":"從物件選單拖到地圖，或直接點圖上的東西。也可以按「在這裡補牆」。");
     setInterval(tick,250);
     offerSubmitted();
   }catch(e){console.error(e);say("遊戲沒有開成功："+e.message+"。請重新整理。",true)}
@@ -705,9 +622,9 @@ async function start(){
 function tick(){
   if(!ready||busy)return;
   const s=battleScene;if(!s?.sys?.isActive())return;
-  if(!prefs.mobs&&s.mobs)for(const m of s.mobs.getChildren())if(!m.getData("dead"))m.setData("dead",true);
+  if(!(trialMobs??prefs.mobs)&&s.mobs)for(const m of s.mobs.getChildren())if(!m.getData("dead"))m.setData("dead",true);
   const key=curKey();
-  if(key&&key!==shownKey){shownKey=key;prefs.room=key;remember();selected=null;builtSig=sig(key);tool?.entered(false);things?.entered(false);listDirty=true;check();render()}
+  if(key&&key!==shownKey){shownKey=key;prefs.room=key;remember();selected=null;builtSig=sig(key);tool?.entered(false);things?.entered(false);workspace?.entered(false);listDirty=true;check();render()}
   else if(marks.length&&!marks[0].scene)drawMarks();
 }
 /* 這支排在最前面，所以這個 load 會比遊戲的先跑：不讓它去讀試算表（編輯器不連外面） */
