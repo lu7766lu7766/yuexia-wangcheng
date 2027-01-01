@@ -2,6 +2,8 @@
 /* v96 探索場地（使用者：「探索地圖打怪部分我覺得還是不夠」）。設計：docs/設計稿_探索場地.md。
    房間資料多一欄 rise（往上長幾像素）：地面永遠是 GROUND_Y，鏡頭與世界的上緣跟著往上移；沒寫的房間一點都不變。
    場地裡沒有解謎，只有路、怪、寶箱，和一條從上面打通的捷徑。樣板：城牆外壁（城外棧道正上方）。 */
+/* 背景圖底部全黑的列數（原圖像素）。拿新的背景圖做往上長的房間時，先看圖底，有黑的就記在這裡 */
+const FIELD_BG_DEAD={"z-bg-rampart":205};
 const FieldRoom={
   /* 鏡頭：在高層時把人放在畫面中下方，才不會被上緣的目標文字和小地圖擋住；離開後恢復原樣 */
   view(s){
@@ -11,13 +13,14 @@ const FieldRoom={
   },
   /* 遠景：圖放大一點，人往上爬時跟著慢慢往下移，最上層看得到圖的頂端 */
   backdrop(s,im,d){
-    const need=540+Math.min(260,d.rise*.36),k=need/im.displayHeight;
+    /* 有些背景圖最下面是一大塊黑（一般房間在畫面外看不到）：當成沒有那幾列，免得在地面露出一條黑 */
+    const need=540+Math.min(260,d.rise*.36),art=(im.height-(FIELD_BG_DEAD[d.bg]||0))*im.scaleY,k=need/art;
     if(k>1){
       im.setScale(im.scaleX*k);
       const scroll=d.width+s.padL+s.padR-1170,over=im.displayWidth-1170,sf=scroll>0?Math.min(1,over/scroll):0;
       im.setScrollFactor(sf,0);im.x=s.padL?-s.padL*sf:-(over-sf*scroll)/2;
     }
-    const spare=im.displayHeight-540;
+    const spare=(im.height-(FIELD_BG_DEAD[d.bg]||0))*im.scaleY-540;
     im.setOrigin(0,0).setScrollFactor(im.scrollFactorX,spare/d.rise).setY(-spare);
   }
 };
