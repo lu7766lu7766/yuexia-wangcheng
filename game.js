@@ -434,7 +434,7 @@ function portrait(job){
  return `<img class="portrait-art" data-art="${art}" src="${heroPortrait(art)}" decoding="sync" alt="">`;
 }
 function renderPreview(){const j=JOBS[pickedJob];
- $("heroPreview").innerHTML=portrait(pickedJob);
+ $("heroPreview").innerHTML=`<span class="pv-hole">${portrait(pickedJob)}</span>`;
  $("previewName").textContent=j.name+"（"+pickedGender+"）";$("previewRoleText").textContent=j.role+"・"+j.weapon;
  $("previewWeapon").src="assets/hd14/weapon-"+pickedJob+".webp";
  $("btnMale").classList.toggle("sel-gender",pickedGender==="男版");

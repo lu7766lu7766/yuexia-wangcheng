@@ -20,7 +20,8 @@ const MenuNav=(()=>{
    const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
    if(dx&&Math.max(r.top-a.bottom,a.top-r.bottom)>24)continue; /* 左右只在同一排找，不會跳到上面或下面去 */
    const ahead=dx?dx*(dx>0?r.left-a.right:r.right-a.left):dy*(dy>0?r.top-a.bottom:r.bottom-a.top);
-   const side=dx?Math.max(0,r.top-a.bottom,a.top-r.bottom)*3+Math.abs(y-ay)*.6:Math.max(0,r.left-a.right,a.left-r.right)*2+Math.abs(x-ax)*.3;
+   const slant=dy&&from.closest(".title-main")&&e.closest(".title-main"); /* 主選單是斜排的一列：上下只看先後，不看左右差多少 */
+   const side=slant?0:dx?Math.max(0,r.top-a.bottom,a.top-r.bottom)*3+Math.abs(y-ay)*.6:Math.max(0,r.left-a.right,a.left-r.right)*2+Math.abs(x-ax)*.3;
    if(ahead>=-6){const s=Math.max(0,ahead)+side;if(s<score){score=s;best=e}}
    else if(dy){const s=dy*y+side*4;if(s<far){far=s;back=e}} /* 上下到底：繞回同一欄的另一頭 */
   }

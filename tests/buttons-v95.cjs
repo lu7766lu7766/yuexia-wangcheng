@@ -22,7 +22,8 @@ const audit = (page, where) => page.evaluate(where => {
   for (const b of document.querySelectorAll('button')) {
     const r = b.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || b.closest('.touch,#ch1BoardModal') || getComputedStyle(b).visibility === 'hidden') continue;
     const s = getComputedStyle(b), gem = b.querySelector('.hud-gem'), name = where + '：' + (b.id || b.className) + '「' + b.textContent.trim().slice(0, 10) + '」';
-    const art = /hd95\/ui\//.test(s.borderImageSource + s.backgroundImage + (gem ? getComputedStyle(gem).backgroundImage : ''));
+    const tile = b.querySelector('.cap>i'); /* v97 首字花牌 */
+    const art = /hd9[57]\/ui\//.test(s.borderImageSource + s.backgroundImage + (gem ? getComputedStyle(gem).backgroundImage : '') + (tile ? getComputedStyle(tile).backgroundImage : ''));
     const plain = b.matches('.ui-char-nav *,[role=tab],[data-main-tab],[data-tools-tab],[data-student-tab],.key-ico,.job,.room');
     if (!art && !plain) bad.push(name + ' 還是舊方塊');
     if (plain && b.matches('.ui-char-nav *,[role=tab]') && s.borderTopWidth !== '0px') bad.push(name + ' 還有方框');

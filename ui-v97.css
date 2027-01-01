@@ -22,7 +22,8 @@
 
 /* ---------- 面板標題 ---------- */
 .help-panel .help-card>h2:has(.cap){border:0!important;border-image:none!important;padding:0 1.2em .1em 0!important;min-width:0!important;letter-spacing:0!important;text-indent:0!important;overflow:visible!important;line-height:1.1!important}
-.help-panel .help-card>h2 small{margin-left:44px;letter-spacing:.04em;vertical-align:baseline}
+.help-panel .help-card>h2:has(small) .cap{margin-right:2.3em} /* 藤蔓伸到字的右邊，版本號要排在藤蔓後面 */
+.help-panel .help-card>h2 small{margin-left:0;letter-spacing:.04em;vertical-align:baseline}
 #scr-select>h2:has(>.cap){letter-spacing:0!important;text-indent:0!important;align-self:center}
 #scr-select>h2>.dia{display:none!important}
 
@@ -74,18 +75,17 @@
 @media(min-height:800px) and (min-width:1100px){#pausePanel .ui-char-nav .cap{--t:44px;font-size:23px}.ui-char-body{grid-template-columns:320px minmax(0,1fr)!important}}
 
 /* ---------- 牌子上的字也用粗明體；整句的選項、格子裡的說明維持黑體，好讀 ---------- */
-button:where(:not(.skill,.hud-ico,.slot,.job-card,.key-slot,.gear-card,.gear-lack,.lore-chip,.room,.bq-card,.bq-opt,.q-step-opt,.q-ord-card,[data-opt],[data-cat])){font-family:var(--font-title)!important;font-weight:900!important}
+button:where(:not(.skill,.hud-ico,.slot,.job-card,.key-slot,.gear-card,.gear-lack,.lore-chip,.room,.bq-card,.bq-opt,.q-step-opt,.q-ord-card,[data-opt],[data-cat],.g-demo *,.q-demo *,#ch1BoardModal [tabindex="-1"])){font-family:var(--font-title)!important;font-weight:900!important}
 
 /* ---------- 選角：金框半身像 ---------- */
 #scr-select .preview-card{outline:0!important;background:none!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;overflow:visible!important}
-#scr-select .preview-card .arch-wrap{position:relative;flex:1 1 auto!important;min-height:0!important;max-height:none!important;height:auto!important;width:100%!important;display:grid!important;place-items:center}
-#scr-select .hero-preview{position:relative;box-sizing:border-box;height:100%!important;width:auto!important;max-width:100%!important;aspect-ratio:420/672!important;margin:0 auto!important;overflow:hidden;animation:none!important;background:none!important}
-#scr-select .hero-preview::before{content:"";position:absolute;inset:20% 9% 11%;background:radial-gradient(90% 70% at 50% 30%,#3d4f9e,#172052 60%,#080b22)}
+#scr-select .preview-card .arch-wrap{position:relative;flex:1 1 auto!important;min-height:0!important;max-height:none!important;height:auto!important;width:100%!important;display:grid!important;place-items:center;container-type:size}
+/* 框永遠照原比例：寬或高哪個先頂到就用哪個 */
+#scr-select .hero-preview{position:relative;box-sizing:border-box;width:min(100cqw,62.5cqh)!important;height:auto!important;max-width:none!important;max-height:none!important;min-height:0!important;aspect-ratio:380/608!important;margin:0 auto!important;animation:none!important;background:none!important}
 #scr-select .hero-preview::after{content:"";position:absolute;inset:0;background:var(--portrait-frame) center/100% 100% no-repeat}
-#scr-select .hero-preview .portrait-art{position:absolute;max-width:none!important;max-height:none!important;height:auto!important}
-#scr-select .hero-preview .portrait-art{width:118%!important;left:calc(50% - 118%*var(--hx,.5));top:23%;
- /* 只露在框的開口裡：左右照框的內緣切，下緣壓在框底後面 */
- clip-path:inset(0 calc((.655 - var(--hx,.5))*100%) 42% calc((var(--hx,.5) - .345)*100%))!important}
+/* 框的開口：人物只露在裡面，四邊都藏進框的後面 */
+#scr-select .hero-preview .pv-hole{position:absolute;inset:21% 11% 7% 11%;overflow:hidden;background:radial-gradient(90% 70% at 50% 30%,#3d4f9e,#172052 60%,#080b22)}
+#scr-select .hero-preview .portrait-art{position:absolute;max-width:none!important;max-height:none!important;height:auto!important;width:151%!important;left:calc(50% - 151%*var(--hx,.5));top:3%;clip-path:none!important}
 .portrait-art[data-art="appraiser-f"]{--hx:.45}.portrait-art[data-art="appraiser-m"]{--hx:.39}.portrait-art[data-art="builder-f"],.portrait-art[data-art="builder-m"]{--hx:.61}
 .portrait-art[data-art="mechanic-f"]{--hx:.46}.portrait-art[data-art="mechanic-m"]{--hx:.55}
 /* 職業卡：半身頭像，不再是看不清臉的小全身 */
@@ -113,3 +113,7 @@ button:where(:not(.skill,.hud-ico,.slot,.job-card,.key-slot,.gear-card,.gear-lac
 /* 窄手機：職業卡的一句介紹比卡片寬，左右各被切掉一個字 */
 @media(max-width:700px){#scr-select .job .pick{font-size:11.5px!important;letter-spacing:0!important}}
 @media(max-width:620px){#scr-select .job .pick{white-space:normal!important;line-height:1.2!important;text-wrap:balance}}
+
+/* Boss 題目的羊皮紙是整段的字，維持一般粗細 */
+#bossUi .bf-page{font-family:"Songti TC","PMingLiU","MingLiU",Georgia,serif}
+@media(prefers-reduced-motion:reduce){#scr-title .title-main button,#pausePanel .ui-char-nav .cap::before{transition:none!important}#scr-title .title-main button:not(.title-back):is(:hover,:focus-visible){transform:none!important}}
