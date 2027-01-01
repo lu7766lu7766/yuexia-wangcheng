@@ -17,14 +17,14 @@ function editLootGive(s,loot,x,base){
 /* {type:"edit-item",id,x,base,item:"heal"|"moon"|"scraps",n} 放在地上、碰到就撿。
    補血每次進房都在（跟怪一起重來）；兩種碎片一生只撿一次，用代號記在寶箱紀錄裡 */
 function editItemPart(room,d){
-  const s=room.s,x=d.x,base=d.base??GROUND_Y;
+  const s=room.s,x=d.x,base=d.base??GROUND_Y,held=()=>s.time.now<(s.pickupOffUntil||0); /* 地圖編輯器擺東西時不撿 */
   if(d.item==="heal"){ /* 跟打燭台掉的愛心同一套，只是不會掉下去 */
     /* 用程式畫的那顆愛心（game-art.js）：assets/hd12/heart.webp 裁錯了，遊戲裡看起來是一小截法杖 */
     if(!s.textures.exists("edit-heart"))s.textures.addCanvas("edit-heart",fbCanvas(1,48,48,FB.heart));
     const glow=s.add.ellipse(x,base-26,52,52,0xff6a72,.22).setDepth(8.9),h=s.heartsGroup.create(x,base-26,"edit-heart").setDepth(9);
     s.hdFit(h,34);h.once("destroy",()=>glow.destroy());h.body.setSize(30,30);h.body.setAllowGravity(false);h.setVelocity(0,0);
     s.tweens.add({targets:h,scaleX:h.scaleX*1.14,scaleY:h.scaleY*1.14,duration:520,yoyo:true,repeat:-1});
-    return {heart:h};
+    return {heart:h,update(){if(h.body)h.body.enable=!held()}};
   }
   const got=()=>zoneWorld(room.zoneId).chests.includes(d.id);
   if(got())return {taken:true};
@@ -41,7 +41,7 @@ function editItemPart(room,d){
   return {
     get taken(){return taken},
     update(){
-      if(taken||s.dead||QuestUi.open||!runTouch(s,x-22,x+22,base-70,base))return;
+      if(taken||held()||s.dead||QuestUi.open||!runTouch(s,x-22,x+22,base-70,base))return;
       taken=true;
       zoneWorld(room.zoneId).chests.push(d.id);
       s.tweens.killTweensOf(art);for(const o of [glow,art,label])o.destroy();

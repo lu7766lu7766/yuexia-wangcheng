@@ -459,6 +459,7 @@ window.MapWorkspace=(api,stage)=>{
     }
     const vb=[v.x,v.y,v.w,v.h].join(" ");if(svg.getAttribute("viewBox")!==vb)svg.setAttribute("viewBox",vb);
     scene().invulnUntil=Math.max(scene().invulnUntil||0,scene().time.now+350); /* 編輯時陷阱傷不到人，不會被送回入口、鏡頭跳走；試玩才算數 */
+    scene().pickupOffUntil=scene().time.now+350; /* 道具也一樣：擺的時候站上去不撿 */
     if(api.busy()){if(drawn){drawn="";svg.innerHTML=""}return}
     if(drag?.moved&&drag.pointer&&inCanvas(drag.pointer)&&drag.type!=="pan"&&!drag.item?.lock){
       const p=drag.pointer,dx=p.x<r.left+28?-1:p.x>r.right-28?1:0,c=stage.cam();
@@ -492,6 +493,10 @@ window.MapWorkspace=(api,stage)=>{
     const x=Math.round(M.limit(p.x,46,M.width(e.room)-46)),y=M.anchored(e,x-10,x+10,p.y)??M.G;
     playBack={key:e.key,view:snapshot(),hero:{x:hero.x,y:hero.body.bottom}};
     cancel();stage.release();stage.cam().setZoom(1);api.testMobs(true);api.render();
+    /* 每次試玩，新增的道具和寶箱（含改過內容的）都當沒拿過；只動編輯器自己的試玩紀錄 */
+    const again=new Set(getItems(e).items.filter(i=>i.kind==="thing"&&(i.geo.loot||String(i.geo.id).startsWith("edit-"))).map(i=>i.geo.id));
+    const world=zoneWorld(scene().quest.zoneId);
+    world.chests=world.chests.filter(id=>!again.has(id));
     await api.enter(e.key,{startX:x,startY:y,walked:true});
   }
   return {

@@ -107,6 +107,11 @@ test('別區的怪、寶箱內容、道具、機關調整、鐵柵拉桿壓板�
   assert.deepEqual(await page.locator('#me-issues li.red').allTextContents(), []);
   const before = await state(page);
 
+  /* 擺東西時站上去不撿 */
+  const takenEdits = () => page.evaluate(() => zoneWorld(battleScene.quest.zoneId).chests.filter(id => id.startsWith('edit-')));
+  await put(page, 1620); await put(page, 1900);
+  assert.deepEqual(await takenEdits(), [], '編輯中不可以撿走道具');
+
   /* 試玩：打開寶箱、撿道具、扳拉桿 */
   await play(page);
   const blocked = () => page.evaluate(() => battleScene.quest.blocked(760, 600));
@@ -128,6 +133,11 @@ test('別區的怪、寶箱內容、道具、機關調整、鐵柵拉桿壓板�
   await shot(page, '09-鐵柵開了');
   await play(page); /* 結束試玩 */
   assert.deepEqual((await state(page)).data, before.data);
+  await play(page); /* 再試一次：寶箱和道具要回到沒拿過 */
+  assert.deepEqual(await takenEdits(), []);
+  await put(page, 1620);
+  assert.equal((await takenEdits()).length, 1, '再試玩時道具還撿得到');
+  await play(page);
 
   /* 送出、重載 */
   await page.click('#me-send'); await page.waitForSelector('#me-yes', { state: 'visible' });
