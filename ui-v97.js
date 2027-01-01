@@ -9,7 +9,7 @@ const UI97=(()=>{
    if(text.length<2)continue;
    const box=document.createElement("span"),tile=document.createElement("i"),first=document.createElement("b"),rest=document.createElement("span");
    const [head,...tail]=text;first.textContent=head;rest.textContent=tail.join("");
-   box.className="cap";tile.append(first);box.append(tile,rest);
+   box.className="cap";box.setAttribute("role","img");box.setAttribute("aria-label",text); /* 報讀時是一整個詞，不要拆成兩段 */tile.append(first);box.append(tile,rest);
    el.querySelector(":scope>.cap")?.remove();n.replaceWith(box);return;
   }
  }

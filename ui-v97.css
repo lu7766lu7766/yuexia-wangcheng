@@ -13,7 +13,7 @@
 /* ---------- 首字花牌 ---------- */
 .cap{--t:1.75em;position:relative;display:inline-flex;align-items:flex-end;isolation:isolate;font-family:var(--font-title)!important;font-weight:900!important;
  line-height:1.1;letter-spacing:.06em;text-indent:0;white-space:nowrap;color:#fbf6e6!important;text-shadow:var(--ink-edge)!important}
-.cap>i{flex:none;box-sizing:border-box;width:var(--t);height:var(--t);display:grid;place-items:center;margin-right:.22em;font-style:normal;letter-spacing:0;text-indent:0;
+.cap>i{overflow:hidden;flex:none;box-sizing:border-box;width:var(--t);height:var(--t);display:grid;place-items:center;margin-right:.22em;font-style:normal;letter-spacing:0;text-indent:0;
  background:var(--initial) center/100% 100% no-repeat;box-shadow:0 2px 5px #000a}
 .cap>i>b{font:inherit!important;font-size:1.42em!important;line-height:1!important;letter-spacing:0!important;text-indent:0!important;transform:translate(.04em,.05em)}
 .cap>span{position:relative;padding-bottom:.1em}
@@ -37,7 +37,7 @@
 #scr-title .title-main .cap{position:static;letter-spacing:.14em}
 #scr-title .title-main .cap>i{position:absolute;left:0;top:0;width:var(--tile);height:var(--tile)}
 #scr-title .title-main .cap>i>b{font-size:calc(var(--tile)*.74)!important}
-#scr-title .title-main .cap::before{left:calc(var(--tile)*.8);right:-.2em;width:auto;bottom:auto;top:calc(var(--tile)*-.3);height:calc(var(--tile)*1.02)}
+#scr-title .title-main .cap::before{left:calc(var(--tile)*.8);right:0;width:auto;bottom:auto;top:calc(var(--tile)*-.3);height:calc(var(--tile)*1.02)}
 #scr-title .title-main button small{color:#dfe3f6!important;opacity:1!important;text-indent:0!important;font-size:clamp(13px,2.6dvh,20px)!important;letter-spacing:.1em!important;text-shadow:0 1px 2px #000,0 0 5px #000!important;line-height:1.35}
 #scr-title .title-main button:not(.title-back):is(:hover,:focus-visible){transform:translateX(8px)!important;filter:none!important}
 #scr-title .title-main button:not(.title-back):is(:hover,:focus-visible) .cap{color:#ffe9a8!important}
