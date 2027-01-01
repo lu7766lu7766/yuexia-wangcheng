@@ -86,7 +86,7 @@ test('v70 十格各自獨立：蓋掉別格、讀取或開新局會不見的進�
   await page.evaluate(() => { closeSlots(); S.lit.push('pro-04'); });
   assert.equal(await page.evaluate(() => loadFromSlot(0)), false); assert.match(page.asked[1][1], /還沒存進紀錄格/);
   await page.evaluate(() => newAdventure()); assert.match(page.asked[2][1], /還沒存進紀錄格/); assert.equal(await page.evaluate(() => S.lit.length), 4);
-  page.answer = true; await page.evaluate(() => openMenu()); await page.locator('#pausePanel').getByRole('button', { name: '讀取紀錄' }).click();
+  page.answer = true; await page.evaluate(() => openMenu()); await page.click('#menuSystem'); await page.locator('#pausePanel').getByRole('button', { name: '讀取紀錄' }).click();
   await page.locator('#slotList .slot[data-slot="0"]').click(); await page.waitForFunction(() => S.job === 'builder'); await ready(page);
   assert.deepEqual(await page.evaluate(() => [S.job, S.cls, S.lit, Object.keys(S.classes)]), ['builder', '112', ['pro-01'], ['112']]);
   /* 讀回來之後繼續玩，不會動到紀錄格裡的內容 */

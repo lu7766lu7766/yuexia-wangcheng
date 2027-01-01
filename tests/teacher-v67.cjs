@@ -77,7 +77,10 @@ test('v67 打開就是學生版：主選單、選角、選單、房間、線索�
   await play(page);
   await page.click('#btnMenu');
   assert.deepEqual(await seen(page, '.teacher-only'), []);
-  assert.deepEqual(await seen(page, '#pausePanel button'), ['繼續遊戲', '存檔', '讀取紀錄', '地圖', '裝備', '線索', '設定', '操作說明', '聲音開', '全螢幕', '回主選單']);
+  assert.deepEqual(await seen(page, '#pausePanel button'), ['繼續遊戲', '存檔', '裝備', '地圖', '線索', '系統']);
+  await page.click('#menuSystem');
+  assert.deepEqual(await seen(page, '#pausePanel button'), ['讀取紀錄', '設定', '操作說明', '聲音開', '全螢幕', '回主選單', '返回']);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   const r = await page.evaluate(() => {
     const out = {}, shown = () => [...document.querySelectorAll('.teacher-only')].filter(e => e.getClientRects().length).map(e => e.textContent.trim());
@@ -171,8 +174,8 @@ test('v67 密碼：錯的進不去、連錯五次要等、大小寫與連字號�
   await page.reload(); await page.waitForFunction(() => preloadState.done); assert.equal(await page.evaluate(() => Teacher.is()), true);
   const other = await page.context().newPage(); await other.route('**/*', r => { const f = path.join(ROOT, new URL(r.request().url()).pathname.slice(1) || 'index.html'); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 }); });
   await other.goto('http://localhost'); assert.equal(await other.evaluate(() => Teacher.is()), false, '新分頁是學生版'); await other.close();
-  await play(page); await page.click('#btnMenu');
-  assert.deepEqual(await seen(page, '.menu-class button'), ['命運骰', 'EXP 發放', '遺物管理', '教師專區']);
+  await play(page); await page.click('#btnMenu'); await page.click('#menuTeach');
+  assert.deepEqual(await seen(page, '.menu-class button'), ['命運骰', 'EXP 發放', '遺物管理', '換職業', '教師專區', '返回']);
   await page.locator('.menu-class').getByRole('button', { name: '教師專區' }).click(); assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true);
   await page.getByRole('button', { name: '離開教師版' }).click();
   assert.deepEqual(await page.evaluate(() => [Teacher.is(), document.body.dataset.role, phaserGame.scene.isPaused('Explore')]), [false, 'student', false]);
@@ -206,7 +209,7 @@ test('v67 清除本機紀錄：每一班都歸零、測試模式關掉、按鍵�
     localStorage.setItem('yuexia-student-v1', '{"completed":["pro-01"]}'); localStorage.setItem('yuexia-keymap-v1', '{"keep":1}'); localStorage.setItem('wangcheng-muted', '1');
   });
   assert.deepEqual(await page.evaluate(() => [TRIAL.on, relicUnlocked('bat'), airJumpUnlocked()]), [true, true, true]);
-  await page.evaluate(() => openMenu()); await page.locator('.menu-class').getByRole('button', { name: '教師專區' }).click();
+  await page.evaluate(() => openMenu()); await page.click('#menuTeach'); await page.locator('.menu-class').getByRole('button', { name: '教師專區' }).click();
   await page.evaluate(() => { window.yes = confirm; window.confirm = m => { window.asked = m; return false; }; clearDevice(); window.confirm = yes; });
   assert.match(await page.evaluate(() => asked), /10 個紀錄格（目前有 2 個）/); assert.equal(await page.evaluate(() => !!sessionStorage.getItem('wangcheng-live') && readSlots().filter(Boolean).length === 2 && !deviceWiped), true);
   await Promise.all([page.waitForNavigation(), page.click('#btnClearDevice')]);
@@ -258,7 +261,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
     return out; }, [sel, box]), [], what);
   await page.click('#btnTeacher'); await check('登入', '#teacherPanel button,#teacherPw', '.teacher-card');
   await page.keyboard.press('Escape'); await login(page); await check('專區', '#teacherPanel button,#teacherZone p,#teacherZone a', '.teacher-card');
-  await page.click('#teacherClose'); await play(page); await page.evaluate(() => openMenu()); await check('選單', '#pausePanel button', '#pausePanel .help-card');
+  await page.click('#teacherClose'); await play(page); await page.evaluate(() => openMenu()); for (const part of ['main', 'sys', 'class']) { await page.evaluate(p => menuPage(p), part); await check('選單 ' + part, '#pausePanel button', '#pausePanel .help-card'); }
   await page.evaluate(() => { closeMenu(); Teacher.leave(); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openLesson('pro-01'); }); await check('領獎', '.ls-footer button', '.ls-footer');
   await page.evaluate(() => { for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test'); S.moonShards = 9; openTools('equip'); gearTabSet('relic'); });
   assert.equal(await page.locator('.gear-relic .up').count(), 3);

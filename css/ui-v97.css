@@ -43,7 +43,7 @@
 #scr-title .title-main button small{color:#dfe3f6!important;opacity:1!important;text-indent:0!important;font-size:clamp(13px,2.6dvh,20px)!important;letter-spacing:.1em!important;text-shadow:0 1px 2px #000,0 0 5px #000!important;line-height:1.35}
 #scr-title .title-main button:not(.title-back):is(:hover,:focus-visible){transform:translateX(8px)!important;filter:none!important}
 #scr-title .title-main button:not(.title-back):is(:hover,:focus-visible) .cap{color:#ffe9a8!important}
-:is(#scr-title .title-main button,.ui-char-nav button):is(:hover,:focus-visible) .cap>i{box-shadow:0 0 0 1.5px #ffe3a0,0 0 14px #eab64fb0}
+#scr-title .title-main button:is(:hover,:focus-visible) .cap>i{box-shadow:0 0 0 1.5px #ffe3a0,0 0 14px #eab64fb0}
 /* 有進度時的第三項：同樣的花牌，小一號 */
 #scr-title .title-main .title-back{margin:0 0 0 calc(var(--tile)*2.3)!important;padding:0 1.4em 0 0!important;min-height:44px!important;border:0!important;border-image:none!important;background:none!important;box-shadow:none!important;font-size:clamp(16px,3.6dvh,26px)!important;text-align:left!important}
 #scr-title .title-main .title-back .cap{letter-spacing:.05em}
@@ -57,34 +57,6 @@
 #scr-title .title-main b{font-size:clamp(20px,7vw,54px)!important}#scr-title .title-main #btnLoad{margin-left:calc(var(--tile)*.7)!important}
 #scr-title .title-main button small{font-size:clamp(13px,3.6vw,20px)!important}#scr-title .title-main .title-back{margin-left:0!important;font-size:clamp(15px,4.2vw,26px)!important}}
 @media(max-height:350px){#scr-title .title-moon,#scr-title .title-sub{display:none!important}#scr-title .title-main{margin-top:20px!important}}
-
-/* ---------- 暫停選單 ---------- */
-#pausePanel .ui-char-nav button{padding:2px 4px!important;background:none!important;overflow:visible}
-#pausePanel .ui-char-nav button::before{content:none!important}
-#pausePanel .ui-char-nav .cap{--t:34px;font-size:18px;letter-spacing:.05em}
-#pausePanel .ui-char-nav .cap::before{opacity:.72;transition:opacity .12s}
-#pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active):not(:disabled){padding-left:38px!important;background:linear-gradient(90deg,rgba(222,180,98,.3),rgba(222,180,98,.08) 55%,transparent)!important}
-#pausePanel .ui-char-nav button:is(:hover,:focus-visible) .cap::before{opacity:1}
-#pausePanel .ui-char-nav button:is(:hover,:focus-visible) .cap{color:#ffe9a8!important}
-
-@media(min-height:621px){
- #pausePanel .ui-char-nav .cap{--t:38px;font-size:20px}
- body:not([data-role="teacher"]) #pausePanel .menu-grid button{margin-left:calc(var(--n,0)*7px)!important;width:auto!important}
-}
-/* 老師的選單項目多一倍、手機上排三欄：花牌縮小、藤蔓不伸出去，字才放得下 */
-@media(max-height:620px){body[data-role="teacher"] #pausePanel .ui-char-nav .cap{--t:25px;font-size:14px;letter-spacing:0}
- body[data-role="teacher"] #pausePanel .ui-char-nav .cap>i{margin-right:.12em}
- body[data-role="teacher"] #pausePanel .ui-char-nav .cap::before{width:auto;right:0}
- body[data-role="teacher"] #pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active):not(:disabled){padding-left:4px!important}
- body[data-role="teacher"] #pausePanel .ui-char-nav button::after{content:none!important}}
-/* 667×320：三欄的小格子，遊標與左右讓位都收掉，字才放得下（版面在 ui-v94.css） */
-@media(max-height:340px){#pausePanel .ui-char-nav .cap{--t:25px;font-size:14px;letter-spacing:0}
- #pausePanel .ui-char-nav .cap>i{margin-right:.12em}
- #pausePanel .ui-char-nav .cap::before{width:auto;right:0}
- #pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active):not(:disabled){padding-left:4px!important}
- #pausePanel .ui-char-nav button{padding-left:4px!important}
- #pausePanel .ui-char-nav button::after{content:none!important}}
-@media(min-height:800px) and (min-width:1100px){#pausePanel .ui-char-nav .cap{--t:44px;font-size:23px}.ui-char-body{grid-template-columns:320px minmax(0,1fr)!important}}
 
 /* ---------- 牌子上的字也用粗明體；整句的選項、格子裡的說明維持黑體，好讀 ---------- */
 button:where(:not(.skill,.hud-ico,.slot,.job-card,.key-slot,.gear-card,.gear-lack,.lore-chip,.room,.bq-card,.bq-opt,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],.g-demo *,.q-demo *,#ch1BoardModal [tabindex="-1"])){font-family:var(--font-title)!important;font-weight:900!important}
@@ -128,7 +100,7 @@ button:where(:not(.skill,.hud-ico,.slot,.job-card,.key-slot,.gear-card,.gear-lac
 
 /* Boss 題目的羊皮紙是整段的字，維持一般粗細 */
 #bossUi .bf-page{font-family:"Songti TC","PMingLiU","MingLiU",Georgia,serif}
-@media(prefers-reduced-motion:reduce){#scr-title .title-main button,#pausePanel .ui-char-nav .cap::before{transition:none!important}#scr-title .title-main button:not(.title-back):is(:hover,:focus-visible){transform:none!important}}
+@media(prefers-reduced-motion:reduce){#scr-title .title-main button{transition:none!important}#scr-title .title-main button:not(.title-back):is(:hover,:focus-visible){transform:none!important}}
 
 /* ---------- 設定「畫面」：三個選項排成一列，矮手機不用捲就看得到 ---------- */
 #settingsPanel #setPower{display:flex;flex-wrap:wrap;gap:4px 14px}

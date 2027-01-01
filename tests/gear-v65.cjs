@@ -287,14 +287,16 @@ test('v64 右上角三顆圖示鍵與選單（設定收在選單裡）：Esc 開
   await page.keyboard.press('Escape'); assert.ok(!await shown('#pausePanel') && !await paused());
   await page.click('#btnMenu'); await page.click('#menuResume'); assert.ok(!await shown('#pausePanel') && !await paused());
   for (const [label, target] of [['地圖', '#view-map'], ['裝備', '#equip'], ['命運骰', '#diceOut'], ['EXP 發放', '#expSeat'], ['遺物管理', '#relicPanel']]) {
-    await page.click('#btnMenu'); await page.locator('#pausePanel').getByRole('button', { name: label, exact: true }).click();
+    await page.click('#btnMenu'); if (!['地圖', '裝備'].includes(label)) await page.click('#menuTeach');
+    await page.locator('#pausePanel').getByRole('button', { name: label, exact: true }).click();
     assert.ok(await shown(target) && await paused(), label); await page.evaluate(() => closeTools());
   }
-  await page.click('#btnMenu'); await page.locator('#pausePanel').getByRole('button', { name: '設定', exact: true }).click(); assert.ok(await shown('#settingsPanel') && await paused());
+  await page.click('#btnMenu'); await page.click('#menuSystem'); await page.locator('#pausePanel').getByRole('button', { name: '設定', exact: true }).click(); assert.ok(await shown('#settingsPanel') && await paused());
   await page.keyboard.press('Escape'); assert.ok(!await shown('#settingsPanel') && !await shown('#pausePanel') && !await paused(), 'Esc 先關設定，不會又打開選單');
-  await page.click('#btnMenu'); await page.click('#btnMute');
+  await page.click('#btnMenu'); await page.click('#menuSystem'); await page.click('#btnMute');
   assert.ok(await shown('#pausePanel') && await paused(), '切換音效時選單留著、遊戲仍暫停');
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); assert.ok(await shown('#menuResume') && await paused(), '在「系統」按 Esc 先回第一層');
+  await page.keyboard.press('Escape'); assert.ok(!await shown('#pausePanel') && !await paused(), '再按一次才關');
   for (const [w, h] of [[667, 375], [740, 360], [844, 390], [932, 430], [1024, 768], [1280, 720], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => { setMsg('沿長廊往右探索，走到門口點進門按鈕進房間答題。'); openMenu(); });
     const r = await page.evaluate(() => {

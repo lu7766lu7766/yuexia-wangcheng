@@ -173,13 +173,13 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 #scr-main #view-tools:not(.hidden),#view-map:not(.hidden),#view-room:not(.hidden),#view-boss:not(.hidden){animation:ui94-fade 190ms ease-out} /* 整頁只淡入：版面貼著畫面邊，位移會超出去 */
 .q-card .q-box{animation:ui94-rise 190ms ease-out}
 .ui-pop{animation:ui94-pop 200ms cubic-bezier(.2,.8,.3,1) backwards}
-.ui-stagger>*,.ui-opening .ui-stagger>*,.ui-opening .slot-list>*,.ui-opening .ui-char-nav button{animation:ui94-slide 150ms ease-out backwards}
-.ui-stagger>:nth-child(2),.ui-opening .slot-list>:nth-child(2),.ui-opening .ui-char-nav .menu-grid>:nth-child(1){animation-delay:25ms}
-.ui-stagger>:nth-child(3),.ui-opening .slot-list>:nth-child(3),.ui-opening .ui-char-nav .menu-grid>:nth-child(2){animation-delay:50ms}
-.ui-stagger>:nth-child(4),.ui-opening .slot-list>:nth-child(4),.ui-opening .ui-char-nav .menu-grid>:nth-child(3){animation-delay:75ms}
-.ui-stagger>:nth-child(5),.ui-opening .slot-list>:nth-child(5),.ui-opening .ui-char-nav .menu-grid>:nth-child(4){animation-delay:100ms}
-.ui-stagger>:nth-child(6),.ui-opening .slot-list>:nth-child(6),.ui-opening .ui-char-nav .menu-grid>:nth-child(5){animation-delay:125ms}
-.ui-stagger>:nth-child(n+7),.ui-opening .slot-list>:nth-child(n+7),.ui-opening .ui-char-nav .menu-grid>:nth-child(n+6){animation-delay:150ms}
+.ui-stagger>*,.ui-opening .ui-stagger>*,.ui-opening .slot-list>*{animation:ui94-slide 150ms ease-out backwards}
+.ui-stagger>:nth-child(2),.ui-opening .slot-list>:nth-child(2){animation-delay:25ms}
+.ui-stagger>:nth-child(3),.ui-opening .slot-list>:nth-child(3){animation-delay:50ms}
+.ui-stagger>:nth-child(4),.ui-opening .slot-list>:nth-child(4){animation-delay:75ms}
+.ui-stagger>:nth-child(5),.ui-opening .slot-list>:nth-child(5){animation-delay:100ms}
+.ui-stagger>:nth-child(6),.ui-opening .slot-list>:nth-child(6){animation-delay:125ms}
+.ui-stagger>:nth-child(n+7),.ui-opening .slot-list>:nth-child(n+7){animation-delay:150ms}
 /* 關閉時只讓框淡出一下（內容立刻收掉，不擋下一個點擊） */
 .ui-ghost{position:fixed;z-index:81;pointer-events:none;box-sizing:border-box;border:2px solid #3b2c0e;
  border-image:var(--art-frame-panel) 48 / 17px round;background:rgba(14,19,52,.82);animation:ui94-out 170ms ease-in forwards}
@@ -192,142 +192,6 @@ button:active{transition:none}
 /* ---------- 主選單 ---------- */
 #scr-title .title-main button b[data-ico]::before{width:1.05em;height:1.05em;vertical-align:-.14em}
 
-/* ---------- 選單＝角色頁 ---------- */
-#pausePanel .menu-card.ui-char{width:min(800px,96vw);max-height:96dvh;display:flex;flex-direction:column;overflow:hidden;padding:12px 18px 14px}
-#pausePanel .ui-char>h2{flex:0 0 auto;margin:0 auto 8px;font-size:21px}
-#pausePanel .ui-char>.menu-meta{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0;padding:0;border:0}
-.ui-char-body{display:grid;grid-template-columns:minmax(186px,232px) minmax(0,1fr);gap:14px;min-height:0;flex:0 1 auto}
-.ui-char-nav{display:flex;flex-direction:column;gap:5px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:3px 3px 5px}
-#pausePanel .ui-char-nav button{display:flex;align-items:center;justify-content:flex-start;gap:0;margin:0;width:100%;min-height:44px;flex:0 0 auto;padding:0 6px;text-align:left;font-size:16px;letter-spacing:1px;white-space:nowrap}
-#pausePanel .ui-char-nav>button.primary{justify-content:center;font-size:17px}
-#pausePanel .ui-char-nav [hidden]{display:none!important}
-.ui-char-nav .menu-grid{display:flex;flex-direction:column;gap:5px;margin:0}
-.ui-char-nav .menu-boss{margin:0;gap:6px}
-.ui-char-nav .menu-class{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:4px 0 0;padding-top:6px}
-.ui-char-nav .menu-class>span{grid-column:1/-1;font-size:13px}
-#pausePanel.is-boss .ui-char-nav>#menuResume,#pausePanel.is-boss .menu-grid button:not(.in-boss),#pausePanel.is-boss .menu-class{display:none}
-
-.ui-sheet{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;overflow:hidden;padding:8px 12px;text-align:left;
- border:2px solid #3b2c0e;border-image:var(--art-frame-card) 32 / 9px / 0 round;
- background:linear-gradient(180deg,rgba(8,11,32,.62),rgba(14,19,52,.5))}
-.ui-sheet-top{display:flex;gap:12px;align-items:stretch;min-height:0;flex:1 1 auto}
-.ui-portrait{position:relative;flex:0 0 40%;max-width:210px;min-height:120px;border-radius:6px;overflow:hidden;
- background:radial-gradient(120% 80% at 50% 30%,rgba(var(--zone-rgb),.28),rgba(20,28,72,.55) 55%,#070a1e);
- box-shadow:inset 0 0 0 1px rgba(var(--zone-rgb),.55),inset 0 0 18px #000a}
-.ui-portrait img{position:absolute;inset:3px 0 0;width:100%;height:calc(100% - 3px);object-fit:contain;object-position:50% 100%}
-.ui-who{display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;flex:1}
-.ui-who .ui-name{font-family:var(--font-title);font-size:23px;color:var(--ui-gold);line-height:1.2;text-shadow:0 2px 3px #000}
-.ui-who .ui-sub{font-size:14px;color:#c9cfee}
-.ui-lv{display:flex;align-items:center;gap:8px}
-.ui-lv b{font-size:17px;color:#fff;white-space:nowrap}
-.ui-meter{position:relative;flex:1;height:9px;border-radius:6px;overflow:hidden;background:#05071a;box-shadow:inset 0 0 0 1px rgba(201,162,39,.6)}
-.ui-meter>i{position:absolute;inset:1px;border-radius:5px;transform-origin:0 50%;background:linear-gradient(90deg,#8a620e,#f8dc82);transition:transform .35s ease-out}
-.ui-who small{font-size:13px;color:#b9bfe0}
-.ui-equip{display:flex;gap:6px;flex-wrap:nowrap}
-.ui-slot-ico{position:relative;flex:0 1 46px;aspect-ratio:1;min-width:0;border-radius:7px;display:grid;place-items:center;
- background:radial-gradient(circle at 50% 40%,#232d66,#0b0e28);box-shadow:inset 0 0 0 1.5px var(--rare,#5a628e),0 2px 6px #0009}
-.ui-slot-ico img{width:86%;height:86%;object-fit:contain;filter:drop-shadow(0 2px 3px #000)}
-.ui-slot-ico.is-none{box-shadow:none;border:1.5px dashed #5a628e}
-.ui-slot-ico.is-none[data-ico]::before{width:54%;height:54%;margin:0;color:#59608e;vertical-align:0}
-.ui-stats{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:0}
-.ui-stats div{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 8px;border-radius:6px;background:rgba(6,8,28,.6);border:1px solid rgba(var(--zone-rgb),.28)}
-.ui-stats dt{font-size:14px;color:#c9cfee;white-space:nowrap}
-.ui-stats dt::before{color:var(--zone)}
-.ui-stats dd{margin:0;font-size:16px;font-weight:800;color:#fff;white-space:nowrap}
-.ui-where{margin:0;font-size:14px;color:#e6e9fb;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ui-where::before{color:var(--zone)}
-/* 手機橫向：左欄排兩列，右邊精簡 */
-@media(max-height:620px){
- #pausePanel .menu-card.ui-char{width:min(740px,97vw);padding:6px 14px 8px;max-height:98dvh}
- #pausePanel .ui-char>h2{font-size:17px;margin:0 auto 4px}
- .ui-char-body{grid-template-columns:minmax(0,310px) minmax(0,1fr);gap:8px}
- .ui-char-nav{gap:4px;padding:2px}
- .ui-char-nav .menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
- /* 舊版面會讓最後一顆橫跨整列（style.css），兩欄時不需要 */
- #pausePanel .ui-char-nav .menu-grid>button{grid-column:auto!important}
- body:not([data-role="teacher"]) #pausePanel .menu-grid:has(#menuJob[hidden])>button:last-child{grid-column:1/-1!important}
- .ui-char-nav>button.primary{min-height:44px}
- .ui-char-nav .menu-boss{gap:4px}
- .ui-sheet{gap:5px;padding:5px 9px}
- .ui-sheet-top{gap:8px}
- .ui-portrait{flex-basis:36%;min-height:80px}
- .ui-who{gap:2px}
- .ui-who .ui-name{font-size:18px}
- .ui-who .ui-sub,.ui-who small{font-size:12px}
- .ui-lv b{font-size:14px}
- .ui-slot-ico{flex-basis:34px}
- .ui-stats{gap:3px 5px}
- .ui-stats div{padding:1px 6px;gap:4px}
- .ui-stats dt{font-size:12px}.ui-stats dd{font-size:13.5px}
- .ui-stats dt::before{margin-right:3px}
- .ui-where{font-size:12.5px}
- /* 老師版按鈕多：排三欄，右邊只留文字資料 */
- body[data-role="teacher"] .ui-char-body{grid-template-columns:minmax(0,430px) minmax(0,1fr)}
- body[data-role="teacher"] #pausePanel .ui-char-nav .menu-grid{grid-template-columns:repeat(3,1fr)}
- body[data-role="teacher"] #pausePanel .ui-char-nav .menu-class{grid-template-columns:repeat(4,1fr);margin:0;padding-top:4px}
- body[data-role="teacher"] #pausePanel .ui-char-nav .menu-class>span{display:none}
- body[data-role="teacher"] #pausePanel .ui-char-nav button{font-size:14px;letter-spacing:0;padding:0 2px}
- body[data-role="teacher"] .ui-portrait,body[data-role="teacher"] .ui-equip{display:none}
- body[data-role="teacher"] .ui-stats{grid-template-columns:1fr}
-}
-/* 老師版在高螢幕：一欄放不下，改兩欄 */
-@media(min-height:621px){
- body[data-role="teacher"] .ui-char-body{grid-template-columns:minmax(0,340px) minmax(0,1fr)}
- body[data-role="teacher"] #pausePanel .ui-char-nav .menu-grid{display:grid;grid-template-columns:1fr 1fr}
- body[data-role="teacher"] #pausePanel .ui-char-nav .menu-grid>button{grid-column:auto!important}
- body[data-role="teacher"] #pausePanel .ui-char-nav button{font-size:15px;letter-spacing:0;padding:0 6px}
-}
-@media(min-height:621px) and (orientation:portrait){
- body[data-role="teacher"] .ui-char-body{grid-template-columns:minmax(0,300px) minmax(0,1fr)}
-}
-@media(max-height:620px) and (max-width:720px){
- .ui-char-body{grid-template-columns:minmax(0,290px) minmax(0,1fr)}
- .ui-portrait{display:block;flex-basis:34%}
-}
-/* 大螢幕：字和立繪放大 */
-@media(min-height:800px) and (min-width:1100px){
- #pausePanel .menu-card.ui-char{width:min(1000px,90vw);padding:18px 26px 22px}
- #pausePanel .ui-char>h2{font-size:26px;margin-bottom:12px}
- .ui-char-body{grid-template-columns:270px minmax(0,1fr);gap:18px}
- #pausePanel .ui-char-nav button{min-height:52px;font-size:19px;padding:0 12px}
- .ui-char-nav,.ui-char-nav .menu-grid{gap:7px}
- .ui-sheet{gap:12px;padding:14px 20px}
- .ui-portrait{max-width:280px;flex-basis:44%}
- .ui-who .ui-name{font-size:32px}.ui-who .ui-sub{font-size:17px}.ui-lv b{font-size:21px}.ui-who small{font-size:15px}
- .ui-slot-ico{flex-basis:66px}
- .ui-stats dt{font-size:16px}.ui-stats dd{font-size:20px}.ui-stats div{padding:6px 12px}
- .ui-where{font-size:17px}
-}
-/* 667×320 這種矮手機：選單排三欄、角色資料只留文字，不用捲、不切字 */
-@media(max-height:340px){
- #pausePanel .ui-char-body{grid-template-columns:minmax(0,440px) minmax(0,1fr)}
- #pausePanel .ui-char-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;align-content:start}
- #pausePanel .ui-char-nav .menu-grid,#pausePanel .ui-char-nav .menu-boss:not([hidden]){display:contents}
- #pausePanel .ui-char-nav .menu-grid>button{grid-column:auto!important}
- #pausePanel .ui-char-nav .menu-class{grid-column:1/-1}
- #pausePanel .ui-portrait,#pausePanel .ui-equip{display:none}
- #pausePanel .ui-sheet{gap:3px;padding:4px 8px}
- #pausePanel .ui-sheet-top{flex:0 0 auto}
- #pausePanel .ui-who{gap:1px;justify-content:flex-start}
- #pausePanel .ui-stats{grid-template-columns:1fr;gap:2px}
- #pausePanel .ui-stats div{padding:0 6px;line-height:1.35}
-}
-/* 568×320 更窄：角色欄留固定寬度，不然只剩一條、字被切掉 */
-@media(max-height:340px) and (max-width:620px){
- #pausePanel .ui-char-body{grid-template-columns:minmax(0,1fr) 168px}
- #pausePanel .ui-char-nav{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr)}
- #pausePanel .ui-char-nav button{font-size:14px;letter-spacing:0;padding:0 2px}
- #pausePanel .ui-where{display:none}
-}
-
-/* 直拿（平板）：角色資料放右邊，高度跟著左欄 */
-@media(orientation:portrait) and (min-width:700px){
- #pausePanel .menu-card.ui-char{width:96vw}
- .ui-portrait{min-height:240px}
- .ui-sheet-top{flex-direction:column}
- .ui-portrait{flex:1 1 240px;max-width:none}
- .ui-who{flex:0 0 auto}
-}
 
 /* ---------- 存檔格 ---------- */
 #slotPanel .slot-card{display:flex;flex-direction:column;overflow:hidden;max-height:94dvh}

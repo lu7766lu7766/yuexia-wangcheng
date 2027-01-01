@@ -1,0 +1,84 @@
+/* ===== v97 暫停選單（使用者 2027-01-01 挑定的 F 版） =====
+   滿版月夜城堡；左邊花牌斜排，右邊金框放這趟冒險的進度，右下一行主線。
+   規矩：一排只准一個選項（使用者：「選項並排視覺上很怪」）。放不下就收進第二層，不可以改成兩欄。
+   第二層：.menu-sys 系統、.menu-class 課堂工具（老師）；換頁與項數 --n、第幾項 --i 由 menu-nav.js 的 menuPage 算。
+   這份要排在 ui-v97.css、ui-v95.css 前面：層裡的 !important 是「先宣告的贏」。 */
+@layer menu97{
+#pausePanel{--u:min(100dvh/390,100vw/760,2.6px); /* 設計圖是 844×390，1u＝設計圖上的 1px */
+ --row:max(calc(var(--u)*59),46px);--tile:calc(var(--u)*44);--pw:max(calc(var(--u)*214),178px);--ph:max(calc(var(--u)*300),250px);
+ --card:min(100vw,calc(var(--u)*900));
+ --pl:max(calc(var(--u)*64),calc(env(safe-area-inset-left) + var(--u)*44));--pr:max(calc(var(--u)*24),calc(env(safe-area-inset-right) + 4px));
+ --room:calc(var(--card) - var(--pl) - var(--pr) - var(--pw)); /* 花牌可以用的寬度 */
+ background:#050a24!important;padding:0!important;isolation:isolate;overflow:hidden}
+#pausePanel::before{content:"";position:absolute;inset:0;z-index:-1;filter:saturate(1.15);
+ background:linear-gradient(90deg,#050a24b0,#0a164a66 50%,#050a2490),url("../assets/hd94/ui/menu-castle.webp") center/cover}
+#pausePanel .menu-card.ui-char{position:relative;box-sizing:border-box;width:var(--card)!important;max-width:none!important;height:min(100dvh,max(calc(var(--u)*400),320px))!important;max-height:none!important;
+ margin:0!important;padding:calc(var(--u)*6) var(--pr) max(calc(var(--u)*6),env(safe-area-inset-bottom)) var(--pl)!important;
+ border:0!important;border-image:none!important;border-radius:0!important;background:none!important;box-shadow:none!important;overflow:visible!important;display:block!important}
+#pausePanel .ui-char-body{height:100%}
+
+/* 標題只給報讀軟體；畫面上只留左下角的小版號 */
+#pausePanel #menuTitle{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));margin:0!important;padding:0!important;min-width:0!important;border:0!important;background:none!important;box-shadow:none!important}
+#pausePanel #menuTitle>.cap{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);margin:0!important}
+#pausePanel #menuTitle .ver-tag{display:block;line-height:1;text-shadow:0 1px 3px #000}
+#pausePanel #menuMeta{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+
+/* ---------- 哪一層顯示哪些 ---------- */
+#pausePanel .ui-char-nav>div{display:none}
+#pausePanel .ui-char-nav[data-page="main"]>:is(.menu-main,.menu-boss:not([hidden])),
+#pausePanel .ui-char-nav[data-page="sys"]>.menu-sys,
+#pausePanel .ui-char-nav[data-page="class"]>.menu-class{display:contents}
+#pausePanel.is-boss :is(.menu-main,.menu-sys)>button:not(.in-boss),#pausePanel .ui-char-nav [hidden]{display:none!important}
+
+/* ---------- 花牌斜排 ---------- */
+#pausePanel .ui-char-nav{--step:min(calc(var(--u)*56),calc((var(--room) - var(--u)*158)/max(1,var(--n,6) - 1)));
+ height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+#pausePanel .ui-char-nav button{position:relative;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;flex:0 1 var(--row);min-height:0!important;
+ width:auto!important;min-width:calc(var(--tile)*2.8)!important;max-width:none!important;margin:0 0 0 calc(var(--i,0)*var(--step))!important;padding:0 calc(var(--u)*25) 0 0!important;
+ border:0!important;border-radius:0!important;border-image:none!important;outline:0!important;background:none!important;box-shadow:none!important;filter:none!important;
+ text-align:left;font-size:calc(var(--u)*24)!important;letter-spacing:0;transition:translate .13s ease-out!important}
+#pausePanel .ui-char-nav button::before{content:none!important}
+#pausePanel .ui-char-nav .cap{--t:min(var(--tile),42px + (var(--u) - .9px)*99)}
+#pausePanel .ui-char-nav .cap>i>b{font-size:1.5em!important}
+/* 目前這一項：往右一步、花牌發光、左邊一支遊標 */
+#pausePanel .ui-char-nav button::after{content:"";position:absolute;right:calc(100% + var(--u)*4);top:50%;width:calc(var(--u)*42);height:calc(var(--u)*20);margin-top:calc(var(--u)*-10);
+ background:var(--cursor) center/contain no-repeat;opacity:0;pointer-events:none}
+#pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active){translate:calc(var(--u)*10) 0}
+#pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active)::after{opacity:1}
+#pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active) .cap{color:#ffe08a!important}
+#pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active) .cap>i{box-shadow:0 0 0 2px #ffe3a0,0 0 18px #eab64f}
+/* 滑鼠指到別項時，鍵盤停著的那一項先不亮：畫面上只有一支遊標 */
+#pausePanel .ui-char-nav:has(button:hover) button:focus-visible:not(:hover){translate:0 0}
+#pausePanel .ui-char-nav:has(button:hover) button:focus-visible:not(:hover)::after{opacity:0}
+#pausePanel.ui-opening .ui-char-nav button{animation:ui94-slide 150ms ease-out calc(var(--i,0)*25ms) backwards}
+
+/* ---------- 右上金框：這趟冒險 ---------- */
+#pausePanel .ui-sheet{position:absolute;box-sizing:border-box;right:calc(var(--pr) + var(--u)*4);top:calc(var(--u)*4);width:var(--pw);height:var(--ph);
+ --p:calc(var(--pw)/214);padding:calc(var(--p)*70) calc(var(--p)*32) calc(var(--p)*24);display:flex;flex-direction:column;
+ color:#fbf6e6;font-family:var(--font-title);font-weight:900;text-shadow:var(--ink-edge)}
+#pausePanel .ui-sheet::before{content:"";position:absolute;z-index:-1;inset:calc(var(--p)*66) calc(var(--p)*20) calc(var(--p)*18);background:#0a1448f2}
+#pausePanel .ui-sheet::after{content:"";position:absolute;inset:0;background:var(--portrait-frame) center/100% 100% no-repeat;pointer-events:none}
+#pausePanel .ui-who{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+#pausePanel .ui-name{font-size:calc(var(--p)*21);line-height:1.3;color:#ffe08a}
+#pausePanel .ui-lv{font-size:max(13px,calc(var(--p)*15));white-space:nowrap}
+#pausePanel .ui-meter{position:relative;flex:none;height:calc(var(--p)*7);margin:calc(var(--p)*2) 0 calc(var(--p)*4);border:1px solid #b58a35;background:#000a;overflow:hidden}
+#pausePanel .ui-meter>i{position:absolute;inset:0;transform-origin:0 50%;background:linear-gradient(90deg,#8a620e,#f8dc82)}
+#pausePanel .ui-stats{flex:1;min-height:0;margin:0;display:flex;flex-direction:column}
+#pausePanel .ui-stats>div{flex:0 1 calc(var(--p)*25);min-height:0;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #b58a3566;font-size:max(12.5px,calc(var(--p)*14));line-height:1.2;white-space:nowrap}
+#pausePanel .ui-stats>div:last-child{border:0}
+#pausePanel .ui-stats dt{color:#cdd3f2}#pausePanel .ui-stats dt::before{content:none!important}#pausePanel .ui-stats dd{margin:0}
+
+/* ---------- 右下：主線 ---------- */
+#pausePanel #menuStory{position:absolute;right:calc(var(--pr) + var(--u)*4);bottom:max(calc(var(--u)*24),calc(env(safe-area-inset-bottom) + var(--u)*8));max-width:var(--pw);margin:0;text-align:right;text-wrap:balance;
+ font:900 max(13px,calc(var(--u)*14))/1.4 var(--font-title)!important;color:#ffe29a;text-shadow:var(--ink-edge)}
+
+/* 直拿：花牌在上、金框與主線在下 */
+@media(orientation:portrait){
+ #pausePanel{--u:min(100dvh/720,100vw/470,2.6px);--room:calc(var(--card) - var(--pl) - var(--pr))}
+ #pausePanel .menu-card.ui-char{height:min(100dvh,calc(var(--u)*760))!important}
+ #pausePanel .ui-char-nav{height:calc(100% - var(--ph) - var(--u)*14)}
+ #pausePanel .ui-sheet{top:auto;bottom:max(calc(var(--u)*8),env(safe-area-inset-bottom))}
+ #pausePanel #menuStory{right:auto;left:var(--pl);max-width:calc(var(--room) - var(--pw) - var(--u)*16);text-align:left;bottom:calc(var(--u)*90)}
+}
+@media(prefers-reduced-motion:reduce){#pausePanel .ui-char-nav button{transition:none!important;animation:none!important}}
+}

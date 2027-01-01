@@ -30,21 +30,9 @@ const UI94=(()=>{
 
  /* ---------- 角色頁 ---------- */
  const portraitSrc=(job,gender)=>heroPortrait((JOBS[job]?job:"builder")+"-"+(gender==="男版"?"m":"f"));
- function whereText(){
-  if(typeof bossArenaOn!=="undefined"&&bossArenaOn)return "迷途信使・封印戰";
-  if(!castleHere())return "信使長廊";
-  const w=Castle.world(),z=Castle.zone(w.zone),a=z?.prefix||z?.name||"",b=(typeof ZONES!=="undefined"&&ZONES.rooms?.[w.room]?.name)||"";
-  return !b?a:b.startsWith(a)?b:a+"・"+b;
- }
- /* heroBar 的文字開頭已經是「Lv n」，角色頁上面寫過了，這裡只留經驗 */
- const xpText=t=>{const rest=t.replace(/^Lv\s*\d+\s*/,"");return /^\d/.test(rest)?"經驗 "+rest:rest};
  function renderChar(){
   const box=el("charSheet");if(!box||typeof S==="undefined"||!JOBS[S.job])return;
-  const j=JOBS[S.job],bar=heroBar(),src=portraitSrc(S.job,S.gender);
-  const equip=GEAR_SLOTS.map(([slot,label])=>{
-   const g=gearById(wornId(slot));
-   return g?`<span class="ui-slot-ico ui-rare-${g.rare}" title="${label}：${htmlText(g.name)}"><img src="${gearIcon(g)}" alt="${label}：${htmlText(g.name)}"></span>`
-    :`<span class="ui-slot-ico is-none" data-ico="${slot}" title="${label}：沒有" aria-label="${label}：沒有"></span>`}).join("");
+  const bar=heroBar();
   const stats=[["chest","寶物",S.loot.own.length+" 件"]];
   if(typeof Lore!=="undefined"&&typeof LORE_CARDS!=="undefined")stats.push(["card","知識卡",Lore.count()+"／"+LORE_CARDS.length]);
   if(castleHere()){
@@ -52,15 +40,10 @@ const UI94=(()=>{
    stats.push(["map","地圖探索",Castle.evalProgress(z?.chapter==="ch1"?"ch1":"pro").pct+"%"]);
   }
   stats.push(["check","點亮房間",S.lit.length+"／"+ROOMS.length]);
-  const html=`<div class="ui-sheet-top"><div class="ui-portrait"><img src="${src}" alt="${j.name}立繪"></div>
-   <div class="ui-who"><b class="ui-name">${j.name}</b><span class="ui-sub">${htmlText(S.gender)}・${htmlText(S.cls)} 班</span>
-   <div class="ui-lv"><b>Lv ${bar.lv}</b><span class="ui-meter" role="progressbar" aria-label="戰鬥經驗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bar.pct}"><i style="transform:scaleX(${bar.pct/100})"></i></span></div>
-   <small>${htmlText(xpText(bar.text))}</small></div></div>
-   <div class="ui-equip" role="group" aria-label="目前裝備">${equip}</div>
-   <dl class="ui-stats">${stats.map(([ico,k,v])=>`<div><dt data-ico="${ico}">${k}</dt><dd>${htmlText(v)}</dd></div>`).join("")}</dl>
-   <p class="ui-where" data-ico="pin">${htmlText(whereText())}</p>`;
-  box.innerHTML=html;
-  /* 「擊倒」「印記」兩格要同時放好：晚一步補，會多出一排把立繪擠小（使用者 2027-01-01：進選單人物突然縮小） */
+  box.innerHTML=`<div class="ui-who"><b class="ui-name">${JOBS[S.job].name}</b><b class="ui-lv">Lv ${bar.lv}</b></div>
+   <span class="ui-meter" role="progressbar" aria-label="戰鬥經驗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bar.pct}"><i style="transform:scaleX(${bar.pct/100})"></i></span>
+   <dl class="ui-stats">${stats.map(([ico,k,v])=>`<div><dt data-ico="${ico}">${k}</dt><dd>${htmlText(v)}</dd></div>`).join("")}</dl>`;
+  /* 「擊倒」「印記」兩格要同時放好：晚一步補，畫面會跳一下（使用者 2027-01-01） */
   if(typeof Treasure!=="undefined")Treasure.renderStats();
  }
 
@@ -209,7 +192,7 @@ const UI94=(()=>{
   if(card&&window.ResizeObserver)new ResizeObserver(measure).observe(card);
   new MutationObserver(()=>{
    const now=!panel.classList.contains("hidden");if(now===open)return;open=now;
-   if(!now){panel.classList.remove("ui-opening");ghost(rects.get(panel));return}
+   if(!now){panel.classList.remove("ui-opening");if(panel.id!=="pausePanel")ghost(rects.get(panel));return} /* 暫停選單是滿版，不留淡出的框 */
    panel.classList.add("ui-opening");clearTimeout(timers.get(panel));timers.set(panel,setTimeout(()=>panel.classList.remove("ui-opening"),420));
    if(panel.id==="pausePanel")renderChar();
   }).observe(panel,{attributes:true,attributeFilter:["class"]});

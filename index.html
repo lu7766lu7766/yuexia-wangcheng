@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="assets/hd94/ui/art.css?v=97">
 <link rel="stylesheet" href="css/ui-v94.css?v=97">
 <link rel="stylesheet" href="css/story.css?v=97">
+<link rel="stylesheet" href="css/menu-v97.css?v=97">
 <link rel="stylesheet" href="css/ui-v97.css?v=97">
 <link rel="stylesheet" href="css/ui-v95.css?v=97">
 <link rel="stylesheet" href="css/talents.css?v=97">
@@ -235,31 +236,38 @@ if ("serviceWorker" in navigator) {
   <p id="menuStory" class="story-goal"></p>
   <p id="menuMeta" class="menu-meta"></p>
   <div class="ui-char-body">
-  <nav class="ui-char-nav" aria-label="選單">
+  <nav class="ui-char-nav" id="menuNav" data-page="main" aria-label="選單">
   <div class="menu-boss" id="menuBossRow" hidden>
    <button type="button" data-ico="resume" id="menuBossResume" class="primary" onclick="closeMenu()">繼續戰鬥</button>
    <button type="button" data-ico="leave" id="menuBossLeave" onclick="closeMenu(false);quitBossArena()">離場返回</button>
    <button type="button" data-ico="board" id="menuBossBoard" class="teacher-only" onclick="closeMenu(false);returnBossToBoard()">返回黑板</button>
   </div>
-  <button type="button" data-ico="resume" id="menuResume" class="primary" onclick="closeMenu()">繼續遊戲</button>
-  <div class="menu-grid">
+  <div class="menu-main">
+   <button type="button" data-ico="resume" id="menuResume" class="primary" onclick="closeMenu()">繼續遊戲</button>
    <button type="button" data-ico="save" id="menuSave" onclick="menuGo(()=>openSlots('save'))">存檔</button>
-   <button type="button" data-ico="load" onclick="menuGo(()=>openSlots('load'))">讀取紀錄</button>
-   <button type="button" data-ico="map" onclick="menuGo(()=>openTools('map'))">地圖</button>
    <button type="button" data-ico="equip" onclick="menuGo(()=>openTools('equip'))">裝備</button>
+   <button type="button" data-ico="map" onclick="menuGo(()=>openTools('map'))">地圖</button>
    <button type="button" data-ico="clue" onclick="menuGo(()=>{openTools('tools');toolsTab('clues')})">線索</button>
+   <button type="button" data-ico="settings" id="menuSystem" class="in-boss" onclick="menuPage('sys')">系統</button>
+   <button type="button" data-ico="key" id="menuTeach" class="teacher-only" onclick="menuPage('class')">課堂工具</button>
+  </div>
+  <div class="menu-sys">
+   <button type="button" data-ico="load" id="menuLoad" onclick="menuGo(()=>openSlots('load'))">讀取紀錄</button>
    <button type="button" data-ico="settings" id="menuSettings" class="in-boss" onclick="menuGo(openSettings)" title="按鍵・觸控鍵位置">設定</button>
    <button type="button" data-ico="help" class="in-boss" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
-   <button type="button" data-ico="job" id="menuJob" onclick="menuGo(()=>{backToTitle();showSelect()})">換職業</button>
    <button type="button" data-ico="sound-on" id="btnMute" class="in-boss" onclick="toggleMute()" aria-pressed="false">聲音開</button>
    <button type="button" data-ico="fullscreen" class="btn-fullscreen in-boss" onclick="menuGo(goFullscreen,true)">全螢幕</button>
    <button type="button" data-ico="home" onclick="menuGo(backToTitle)">回主選單</button>
+   <button type="button" data-ico="leave" class="menu-back in-boss" onclick="menuPage('main')">返回</button>
   </div>
-  <div class="menu-class teacher-only"><span>課堂工具</span>
+  <div class="menu-class teacher-only">
    <button type="button" data-ico="dice" onclick="menuGo(()=>{openTools('tools');toolsTab('dice')})">命運骰</button>
    <button type="button" data-ico="exp" onclick="menuGo(()=>{openTools('tools');toolsTab('exp')})">EXP 發放</button>
    <button type="button" data-ico="relic" onclick="menuGo(()=>{openTools('tools');toolsTab('relics')})">遺物管理</button>
-   <button type="button" data-ico="key" onclick="menuGo(openTeacher)">教師專區</button></div>
+   <button type="button" data-ico="job" id="menuJob" onclick="menuGo(()=>{backToTitle();showSelect()})">換職業</button>
+   <button type="button" data-ico="key" onclick="menuGo(openTeacher)">教師專區</button>
+   <button type="button" data-ico="leave" class="menu-back" onclick="menuPage('main')">返回</button>
+  </div>
   </nav>
   <aside class="ui-sheet" id="charSheet" aria-label="角色資料"></aside>
   </div>

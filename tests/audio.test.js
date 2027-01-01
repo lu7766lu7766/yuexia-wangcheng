@@ -855,7 +855,7 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
       }, sessionId);
       /* v64 音效開關在遊戲選單裡。尺寸真的換好、選單展開動畫走完才量位置 */
       for (let i = 0; i < 50 && await evalJs("innerWidth") !== vp.width; i++) await new Promise((r) => setTimeout(r, 100));
-      await evalJs("openMenu()"); await new Promise((r) => setTimeout(r, 600));
+      await evalJs("openMenu();menuPage('sys')"); await new Promise((r) => setTimeout(r, 600));
       const ui = await evalJs(`(() => {
         const b = document.getElementById("btnMute");
         const r = b.getBoundingClientRect();

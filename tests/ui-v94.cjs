@@ -54,6 +54,7 @@ const settled = page => page.waitForFunction(() => !document.querySelector('.ui-
   document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
 const PANELS = {
   menu: { open: () => openMenu(), close: () => closeMenu(), root: '#pausePanel .menu-card', main: '#pausePanel .ui-char-nav button' },
+  menuSys: { open: () => { openMenu(); menuPage('sys'); }, close: () => closeMenu(), root: '#pausePanel .menu-card', main: '#pausePanel .ui-char-nav button' },
   save: { open: () => openSlots('save'), close: () => closeSlots(), root: '#slotPanel .slot-card', main: '#slotClose,#slotList .slot:nth-child(-n+2)' },
   load: { open: () => openSlots('load'), close: () => closeSlots(), root: '#slotPanel .slot-card', main: '#slotClose,#slotList .slot:nth-child(-n+2)' },
   settings: { open: () => openSettings(), close: () => closeSettings(), root: '#settingsPanel .settings-card', main: '#settingsPanel .ui-tabs button,#settingsClose' },
@@ -192,7 +193,7 @@ test('v94 介面：文字對比 ≥4.5（量實際畫面的底色）', { timeout
     assert.deepEqual(low, [], name + ' 對比不足');
   };
   await page.evaluate(() => openMenu());
-  await check('選單', '#pausePanel button,#pausePanel h2,#charSheet b,#charSheet span,#charSheet small,#charSheet dt,#charSheet dd,#charSheet p');
+  await check('選單', '#pausePanel button,#menuStory,#charSheet b,#charSheet dt,#charSheet dd');
   await page.evaluate(() => { closeMenu(); openSlots('load'); });
   await check('讀取', '#slotPanel h2 span,#slotStatus,#slotList .slot b,#slotList .slot i,#slotList .slot small,#slotClose');
   await page.evaluate(() => { closeSlots(); openSettings(); });
@@ -280,10 +281,8 @@ test('v94 介面：換區換色、角色頁、裝備剪影、舊紀錄照樣顯�
 
   await page.evaluate(() => openMenu());
   const sheet = await page.locator('#charSheet').textContent();
-  assert.match(sheet, /攻城師/); assert.match(sheet, /Lv 7/); assert.match(sheet, /經驗 30 \/ \d+/);
-  assert.match(sheet, /寶物\d+ 件/); assert.match(sheet, /知識卡0／36/); assert.match(sheet, /地圖探索\d+%/); assert.match(sheet, /底層大廳/);
-  assert.equal(await page.locator('#charSheet .ui-slot-ico').count(), 5);
-  assert.equal(await page.locator('#charSheet .ui-portrait img').evaluate(i => i.complete && i.naturalWidth > 0), true);
+  assert.match(sheet, /攻城師/); assert.match(sheet, /Lv 7/); assert.ok(await page.locator('#charSheet .ui-meter').getAttribute('aria-valuenow') > 0);
+  assert.match(sheet, /寶物\d+ 件/); assert.match(sheet, /知識卡0／36/); assert.match(sheet, /地圖探索\d+%/);
   assert.equal(await page.locator('#menuJob').isVisible(), false, '學生看不到換職業（hidden 要照樣生效）');
   await page.evaluate(() => closeMenu());
 

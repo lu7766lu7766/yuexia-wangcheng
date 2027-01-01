@@ -25,21 +25,15 @@
  #scr-game:has(#btnReset:not([hidden])) .tip-row{right:calc(210px + env(safe-area-inset-right))}
 }
 
-#pausePanel{background:rgba(3,4,14,.66)}
 .menu-card{width:min(440px,94vw);padding:16px 22px 18px}
 .menu-card h2{margin:0 0 10px;font-size:24px;letter-spacing:.3em;text-indent:.3em}
 .menu-card button{margin:0;min-height:46px;width:100%;font-size:17px;justify-content:center;text-align:center}
 .menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.menu-class{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:6px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid rgba(201,162,39,.45)}
-.menu-class span{font-size:14px;color:var(--gold2);white-space:nowrap}
-.menu-class button{min-height:38px;font-size:14.5px;padding:2px 4px;letter-spacing:0}
 @media(max-height:520px){
  .menu-card{width:min(560px,94vw);padding:8px 18px 10px}
  .menu-card h2{font-size:18px;margin:0 0 5px}
  .menu-card button{min-height:40px;font-size:15.5px;padding:2px 8px}
- .menu-grid{grid-template-columns:repeat(4,1fr);gap:7px;margin-top:7px}
- .menu-class{margin-top:9px;padding-top:8px}
- .menu-class button{min-height:36px;font-size:14px}
+ .menu-grid{gap:7px;margin-top:7px}
 }
 
 /* v65 裝備畫面：左邊穿好裝備的角色，右邊部位分頁＋多件卡片 */
@@ -135,11 +129,6 @@
  .gear-stats div{font-size:15px;line-height:1.65}.gear-relic{padding:14px}.gear-relic img{width:56px;height:64px}.gear-relic b{font-size:17px}.gear-relic em{font-size:14.5px}
  .gear-foot{font-size:14px}
 }
-/* 「回主選單」補滿最後一列的空格；有沒有「換職業」會差一顆 */
-@media(pointer:fine){.menu-grid button:last-child{grid-column:1/-1}.menu-grid:has(#menuJob[hidden]) button:last-child{grid-column:auto}}
-@media(pointer:fine) and (max-height:520px){.menu-grid button:last-child{grid-column:span 2}.menu-grid:has(#menuJob[hidden]) button:last-child{grid-column:span 3}}
-@media(pointer:coarse){.menu-grid:has(#menuJob[hidden]) button:last-child{grid-column:1/-1}}
-@media(pointer:coarse) and (max-height:520px){.menu-grid:not(:has(#menuJob[hidden])) button:last-child{grid-column:span 3}}
 @media(max-width:760px) and (max-height:520px){
  .gear-relic b{font-size:12px;line-height:1.2}
  #equip .gear-tab img,#equip .gear-tab .gear-none,#equip .gear-tab .gear-lvico{display:none}
@@ -205,8 +194,6 @@ body:is([data-tab="map"],[data-tab="equip"]) #charCard .char-actions{grid-column
 /* ===== v67 教師版：學生版看不到老師工具 ===== */
 body:not([data-role="teacher"]) .teacher-only{display:none!important}
 [hidden].ls-battle-btn{display:none!important}
-.menu-class{grid-template-columns:auto 1fr 1fr 1fr 1fr}
-@media(min-height:521px){.menu-class{grid-template-columns:1fr 1fr}.menu-class span{grid-column:1/-1}}
 #teacherBadge{display:inline-block;margin-left:8px;padding:1px 10px;border:1px solid #d9b14a;border-radius:9px;background:#3a1620;color:#ffe3a0;font-size:14px;letter-spacing:.1em;text-indent:0;vertical-align:middle}
 #teacherBadge[hidden]{display:none}
 #teacherPanel{background:rgba(3,4,14,.72)}

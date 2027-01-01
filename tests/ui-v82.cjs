@@ -216,6 +216,8 @@ test('v82 四種尺寸主要面板掃描：字級、按鈕高度與關鍵重疊�
 
     await page.evaluate(() => openMenu());
     await checkVisibleButtons('選單', '#pausePanel button', 44);
+    await page.evaluate(() => menuPage('sys'));
+    await checkVisibleButtons('選單・系統', '#pausePanel button', 44);
     await page.evaluate(() => { closeMenu(); openSettings(); });
     await checkVisibleButtons('設定', '#settingsPanel .set-foot button', 44);
     await page.evaluate(() => { closeSettings(); openSlots('save'); });

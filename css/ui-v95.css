@@ -54,19 +54,6 @@ button:where(:not(.skill,.hud-ico)):disabled{filter:grayscale(.85) brightness(.6
 button.primary:where(:not(.slot,.ui-char-nav *,.g-demo *)):disabled{border-image-source:var(--iron)!important;color:#d9d2c2!important;font-weight:700}
 #teacherPanel button.danger{color:#ffb4a6!important}
 
-/* ---------- 選單：一列一列的字，遊標指著目前這一項 ---------- */
-.ui-char-nav button{position:relative;border:0!important;border-radius:0!important;border-image:none!important;outline:0!important;box-shadow:none!important;
- color:#e9e2cf!important;text-shadow:0 1px 3px #000!important;padding-left:12px!important;justify-content:flex-start!important;
- background:linear-gradient(90deg,rgba(214,170,92,.42),rgba(214,170,92,.12) 60%,transparent) left bottom/100% 1px no-repeat!important;
- transition:padding-left .13s ease-out!important}
-.ui-char-nav button::after{content:"";position:absolute;left:0;top:50%;width:40px;height:16px;margin-top:-8px;background:var(--cursor) center/contain no-repeat;opacity:0;transform:translateX(-10px);transition:opacity .1s,transform .13s ease-out;pointer-events:none}
-.ui-char-nav button:is(:hover,:focus-visible,:active):not(:disabled){filter:none!important;color:#fff6da!important;padding-left:44px!important;
- background:linear-gradient(90deg,rgba(214,170,92,.42),rgba(214,170,92,.12) 60%,transparent) left bottom/100% 1px no-repeat,linear-gradient(90deg,rgba(222,180,98,.34),rgba(222,180,98,.1) 55%,transparent)!important}
-.ui-char-nav button:is(:hover,:focus-visible,:active):not(:disabled)::after{opacity:1;transform:none}
-/* 已經有遊標時，滑鼠沒指到、鍵盤停著的那一項先不顯示，畫面上只會有一支遊標 */
-.ui-char-nav:has(button:hover) button:focus-visible:not(:hover){padding-left:12px!important;background:linear-gradient(90deg,rgba(214,170,92,.42),rgba(214,170,92,.12) 60%,transparent) left bottom/100% 1px no-repeat!important}
-.ui-char-nav:has(button:hover) button:focus-visible:not(:hover)::after{opacity:0}
-
 /* ---------- 頁籤：只有字；目前這頁亮起來，底下一道光 ---------- */
 :is([role=tab],[data-main-tab],[data-tools-tab],[data-student-tab],.ls-mode-pill){position:relative;border:0!important;border-radius:0!important;border-image:none!important;outline:0!important;box-shadow:none!important;
  color:#b9b6c4!important;text-shadow:0 1px 3px #000!important;opacity:1!important;filter:none!important;
@@ -120,7 +107,6 @@ input[type=radio]:focus-visible{outline:2px solid #ffe3a0!important;outline-offs
 :is(input:not([type=radio],[type=checkbox],[type=range]),textarea){background:#080b18!important}
 :is(input,textarea)::placeholder{color:#a9a6b6!important;opacity:1}
 
-@media(prefers-reduced-motion:reduce){.ui-char-nav button,.ui-char-nav button::after{transition:none!important}}
 
 /* 有存檔的格子：字不要壓到石板的邊框 */
 .slot-list .slot:has(>.ui-face){padding:11px 12px!important}

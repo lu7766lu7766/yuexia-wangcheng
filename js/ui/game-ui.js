@@ -39,7 +39,7 @@ function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden
  const mm=$("menuMeta");if(mm&&JOBS[S.job])mm.textContent=JOBS[S.job].name+"（"+S.gender+"）・"+S.cls+"班・"+S.lit.length+"/5房・線索 "+(S.clues?S.clues.length:0);
  if(inBoss&&battleScene?.bossFight)battleScene.bossFight.userPaused=true;
  p.classList.remove("hidden");if(battleScene)pauseExplore();
- $("menuSave").textContent=unsaved()?"存檔（有新進度）":"存檔";
+ $("menuSave").textContent=unsaved()?"存檔（有新進度）":"存檔";menuPage("main",false);
  (inBoss?$("menuBossResume"):$("menuResume"))?.focus({preventScroll:true})}
 function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.contains("hidden"))return;
  const wasBoss=p.classList.contains("is-boss");
@@ -53,6 +53,7 @@ function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.conta
 function menuGo(fn,resume=false){const fight=bossArenaOn&&battleScene?.bossFight;closeMenu(resume);if(fight)fight.userPaused=false;fn()} /* 最終 Boss：設定、說明關掉後要能接著打 */
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.repeat)return;
  if(typeof KeyCapture!=="undefined"&&KeyCapture.slot)return;
+ if(menuPage.sub()){menuPage("main");return}
  if(overlayOpen()){closeMenu();toggleHelp(false);closeSettings();closeTeacher();closeSlots();closeRoomPanel();closeBossMissing();if(typeof closeJobPanel==="function")closeJobPanel();if(typeof closeProof==="function")closeProof();return}
  toggleHelp(false);
  if(!$("scr-game").classList.contains("hidden"))openMenu()});
