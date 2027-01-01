@@ -119,7 +119,7 @@ test('crawl：中途停下、受擊、能力被放回、重置、倒下、離房
   assert.equal(await run(page, () => { const q = battleScene.quest; q.resetRoute(); T.step(10); return T.at().done; }), false);
   /* 做完 → 倒下：回門口、紀錄清掉、前面照擋 */
   r = await pass(); assert.equal(r.done, true);
-  await run(page, () => { T.wake(); T.put(600); battleScene.hp = 1; T.hurt(); });
+  await run(page, () => { delete Castle.world().savepoint; /* v96 解謎房一進門就記住復活點；這裡驗的是還沒有存檔點時回本房入口 */ T.wake(); T.put(600); battleScene.hp = 1; T.hurt(); });
   await page.waitForFunction(() => !battleScene.dead && battleScene.hero.body.blocked.down, null, { timeout: 10000 });
   r = await run(page, () => { T.freeze(); return T.at(); });
   assert.ok(!r.done && r.x < 800 && r.room === 'lab', JSON.stringify(r));
