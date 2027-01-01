@@ -4942,7 +4942,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const b=this.hero.body;
     if(this.flying){ /* 每個物理子步都守住上下界，掉幀時也不會衝過頭 */
       const top=GROUND_Y-formStats(this.form).cap-(this.rise||0);
-      if(b.bottom>GROUND_Y){b.position.y=GROUND_Y-b.height;b.updateCenter();if(b.velocity.y>0)b.setVelocityY(0)}
+      if(b.bottom>GROUND_Y&&!this.flySink){b.position.y=GROUND_Y-b.height;b.updateCenter();if(b.velocity.y>0)b.setVelocityY(0)}
       else if(b.velocity.y<0&&b.bottom<top){
         if(b.prev.y+b.height>=top){b.position.y=top-b.height;b.updateCenter()}
         b.setVelocityY(0);
@@ -6072,10 +6072,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(b.bottom<=top+2&&y<0&&this.form==="霧"&&this.hero.x>DEMO.fenceX&&!this.flyCapTold){this.flyCapTold=true;setMsg("霧飄不到高台，要用蝠飛上去。",true)}
     if(b.bottom<top)v=Math.max(v,Math.min(160,(top-b.bottom)*6)); /* 超過上限就緩緩降回來 */
     else if(v<0)v=Math.max(v,(top-b.bottom)*1000/dt);
-    if(b.bottom>=GROUND_Y&&!this.quest?.passage?.holes.some(h=>h.lid&&!h.lid.body?.enable&&this.hero.x>h.x0&&this.hero.x<h.x1&&h.y>=GROUND_Y-1)){
+    const hole=!!this.quest?.passage?.holes.some(h=>h.lid&&!h.lid.body?.enable&&this.hero.x>h.x0&&this.hero.x<h.x1&&h.y>=GROUND_Y-1);
+    if(b.bottom>=GROUND_Y&&!hole){
       if(b.bottom>GROUND_Y){this.hero.y-=b.bottom-GROUND_Y;this.syncHeroBody()}
       v=Math.min(v,0);
-    }else if(v>0)v=Math.min(v,(GROUND_Y-b.bottom)*1000/dt);
+    }else if(v>0&&!(hole&&y>0))v=Math.min(v,(GROUND_Y-b.bottom)*1000/dt);
+    this.flySink=hole&&y>0; /* 開著的地板缺口上按著下：蝠與霧掉得下去（stepHeroMotion 的地板夾限一起放行） */
     this.hero.setVelocityY(v);
     this.batRising=this.form==="蝙蝠"&&y<0;
     if(this.form==="霧"&&b.bottom<GROUND_Y-8&&!b.blocked.down)this.airJumped=true; /* 飄過霧就要落地才能再二段跳（中途換成狼也一樣），否則不用蝠也上得了高台 */

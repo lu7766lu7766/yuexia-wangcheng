@@ -784,7 +784,8 @@ const Passage={
     b.setAllowGravity(!s.flying);
     if(B.pass==="flight"){ /* 從口子出來：停在口子外緣、還沒待命，離開一段才算 */
       s.hero.setPosition(x,this.seam(B)+(B.dir==="up"?PASSAGE.rearm-12:12-PASSAGE.rearm));
-      s.hero.setVelocity(0,0);
+      /* 人從上面掉出口子：接著原本的速度落，不要停一下再掉。飛著的照舊停住（帶著速度會又飛回口子裡） */
+      s.hero.setVelocity(0,B.dir==="up"&&!s.flying?Phaser.Math.Clamp(carry.vy,...PASSAGE.fallV):0);
     }else if(B.dir==="down"){ /* 從下面上來 */
       s.hero.setPosition(x,y+12);s.hero.setVelocity(0,Math.min(carry.vy,PASSAGE.riseV));
       const P=this.ledgeZone(room,...this.range(B),y);
