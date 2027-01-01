@@ -163,4 +163,5 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-04")&&typeof ZONES!=="undefined
   const side=(id,dir,to,at)=>({id,dir,to,at});
   Castle.setOpenings("pro-04","sort-6",[...Castle.openings("sort-6"),side("to-field","left",F.room,"to-sort6")]);
   Castle.setOpenings("pro-04",F.room,[side("to-sort6","right","sort-6","to-field")]);
+  ZONES.rooms["sort-6"].things.push({type:"zone-sign",id:"sign-field",x:130,y:300,text:"← 輸送塔"});
 }
