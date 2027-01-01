@@ -484,12 +484,12 @@ test('職技與魔法鍵圖示隨職業切換', async t => {
     }, job);
     const got = await p.evaluate(() => ['tDash', 'tMagic'].map(id => {
       const svg = document.querySelector('#' + id + ' .skill-ico');
-      return {icon: svg.dataset.icon, html: svg.innerHTML, box: svg.getBoundingClientRect().width};
+      return {icon: svg.dataset.icon, html: getComputedStyle(svg).backgroundImage, box: svg.getBoundingClientRect().width};
     }));
     assert.equal(got[0].icon, job + '-skill');
     assert.equal(got[1].icon, job + '-magic');
     for (const g of got) {
-      assert.ok(g.html.length > 150 && g.box > 10, g.icon);
+      assert.ok(g.html.includes('/' + g.icon + '.webp') && fs.existsSync(path.join(__dirname, '../assets/hd97/skill', g.icon + '.webp')) && g.box > 10, g.icon);
       assert.ok(!seen.has(g.html), g.icon + ' 與 ' + seen.get(g.html) + ' 相同');
       seen.set(g.html, g.icon);
     }
