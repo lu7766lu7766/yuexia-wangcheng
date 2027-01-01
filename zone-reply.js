@@ -982,8 +982,14 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
   }
   Object.assign(ZONES.rooms,{
     "reply-1":{name:"抄寫前廳",width:1580,safe:true,padR:250,earlyFight:true,mobs:[[1150,"grimoire"],[1305,"gargoyle"]],entry:"to-trunk",bg:"r-bg-front",ledge:"stone",gaps:[],platforms:[],hints:[],
-      goal:()=>S.lit.includes("pro-05")?"目標：回信室已點亮，可自由探索或回上層迴廊":zoneWorld("pro-05").solved.includes("reply-8")?"目標：到失控長廊盡頭的守衛房":"目標：往右探索回信室",
-      intro:()=>S.lit.includes("pro-05")?"石門都恢復平靜了，往右或回上層迴廊都可以。":zoneWorld("pro-05").solved.includes("reply-8")?"失控長廊的機關收好了，往盡頭的守衛房去吧！":"這裡是抄寫前廳，可以和抄寫師聊聊再往右走。",
+      goal:textTable(
+        [()=>S.lit.includes("pro-05"),"目標：回信室已點亮，可自由探索或回上層迴廊"],
+        [()=>zoneWorld("pro-05").solved.includes("reply-8"),"目標：到失控長廊盡頭的守衛房"],
+        "目標：往右探索回信室"),
+      intro:textTable(
+        [()=>S.lit.includes("pro-05"),"石門都恢復平靜了，往右或回上層迴廊都可以。"],
+        [()=>zoneWorld("pro-05").solved.includes("reply-8"),"失控長廊的機關收好了，往盡頭的守衛房去吧！"],
+        "這裡是抄寫前廳，可以和抄寫師聊聊再往右走。"),
       things:[
         {type:"reply-npc",id:"npc",x:620},
         {type:"reply-slab",id:"slab",x:780},
@@ -1044,9 +1050,16 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
         riseText:"墨水庫中間的石座升起來了！",hint:"石座的紋樣暗著。跳起來以後再跳一次，踩上左邊的高台。"},
       abilityRoute:{id:"reply-boots",key:"airJump",kind:"doubleJump",fromX:340,toX:140,top:275,markX:240,safeBefore:470,safeAfter:180,refill:false,
         reason:"上面的缺口，要二段跳踩上左邊的高台才會伸出石台。",where:"石座在房間中間，打退怪物就升起來。",doneText:"踩上落台了！往上的石台伸出來了。"},
-      goal:(w,room)=>!zoneWorld("pro-05").solved.includes("reply-ambush")?"目標：打退墨水庫的怪物":"目標：打退怪物後前往左邊",
-      doneGoal:(w,room)=>room.routeDone("reply-boots")||room.opened("reply-wall")?"目標：踩著石台跳進上面的缺口":abilityUsable("airJump")?"目標：二段跳上左邊的高台":"目標：到石座拿月影之靴",
-      intro:(w,room)=>room.done("reply-ambush")?"左邊高台上方有一個缺口。":"空氣裡都是濃墨味，小心周圍動靜！",
+      goal:textTable(
+        [(w,room)=>!zoneWorld("pro-05").solved.includes("reply-ambush"),"目標：打退墨水庫的怪物"],
+        "目標：打退怪物後前往左邊"),
+      doneGoal:textTable(
+        [(w,room)=>room.routeDone("reply-boots")||room.opened("reply-wall"),"目標：踩著石台跳進上面的缺口"],
+        [(w,room)=>abilityUsable("airJump"),"目標：二段跳上左邊的高台"],
+        "目標：到石座拿月影之靴"),
+      intro:textTable(
+        [(w,room)=>room.done("reply-ambush"),"左邊高台上方有一個缺口。"],
+        "空氣裡都是濃墨味，小心周圍動靜！"),
       doneText:"伏擊清空了！左邊的石門開了，裡面高台上方有缺口。",
       things:[
         {type:"reply-decor",id:"decor",x:585},
@@ -1056,8 +1069,12 @@ if(typeof Castle!=="undefined"&&typeof PuzzleGates!=="undefined"&&typeof ZONES!=
       ]},
     "reply-7":replyGateRoom(7,"r-bg-gate",1624,{
       entry:"to-reply6", /* v93 沒帶入口時站在缺口右邊 */
-      goal:()=>replyBypass(7)?"目標：裂牆一破石頭都鬆開了，往右走":"目標：抵達右邊的出口閘門",
-      intro:()=>replyBypass(7)?"飛頁長廊的牆一破，這裡的石頭和閘門也鬆開了。想解題也可以。":"上下兩層交錯著不同的石頭，頂上還有機關。",
+      goal:textTable(
+        [()=>replyBypass(7),"目標：裂牆一破石頭都鬆開了，往右走"],
+        "目標：抵達右邊的出口閘門"),
+      intro:textTable(
+        [()=>replyBypass(7),"飛頁長廊的牆一破，這裡的石頭和閘門也鬆開了。想解題也可以。"],
+        "上下兩層交錯著不同的石頭，頂上還有機關。"),
       doneText:"出口開了！往右進失控長廊。",
       doneGoal:"目標：往右進失控長廊",
       hints:[

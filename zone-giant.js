@@ -445,8 +445,14 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
         ...candles(320,1420)]}),
 
     "giant-6":room("修石工地",{width:1400,bg:"c1g-bg-works",alias:{"stairs-down":"to-7"},
-      goal:(w,r)=>!w.solved.includes("giant-ambush")?"目標：打退怪物":Ch1Route.passed(r)?"目標：從前面的井口下去":abilityUsable("wolf")?"目標：化狼鑽過低石樑":"目標：到石座拿疾行獸印",
-      intro:w=>w.solved.includes("giant-ambush")?"工地安靜下來了。低石樑後方有個落井，最右邊牆角有一道很窄的石縫。":"工地裡有動靜！前面的低石樑擋住了路。",
+      goal:textTable(
+        [(w,r)=>!w.solved.includes("giant-ambush"),"目標：打退怪物"],
+        [(w,r)=>Ch1Route.passed(r),"目標：從前面的井口下去"],
+        [(w,r)=>abilityUsable("wolf"),"目標：化狼鑽過低石樑"],
+        "目標：到石座拿疾行獸印"),
+      intro:textTable(
+        [w=>w.solved.includes("giant-ambush"),"工地安靜下來了。低石樑後方有個落井，最右邊牆角有一道很窄的石縫。"],
+        "工地裡有動靜！前面的低石樑擋住了路。"),
       ambush:{flag:"giant-ambush",say:"怪物從石料堆裡爬出來！打退牠們，井口才會打開。",mobs:[[520,"boneguard"],[640,"rollbug"],[760,"boneguard"]]},foes:["boneguard","rollbug"],
       /* v92 打退怪物升起狼石座；低石樑要化狼鑽過，煞車停在 x1000～1090 實心地板，落井在 1090～1210，1210～1270 往密室 */
       abilityPickup:{key:"wolf",x:720,ready:()=>zoneWorld("ch1-giant").solved.includes("giant-ambush"),riseText:"工地的石座升起來了！",hint:"石樑底下有一道低低的抓痕。"},
@@ -459,7 +465,10 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
 
     "giant-7":room("兩個巨人",{solve:"giant-7",smallMap:true,padR:250,width:1700+OX7,entry:"to-6",carry:true,platforms:[{x1:1540+OX7,x2:1950+OX7,top:240}],
       steps:[{x1:220,x2:380,top:360},{x1:240,x2:400,top:250},{x1:220,x2:380,top:140}],
-      goal:(w,r)=>w.solved.includes("giant-7")?"目標：在高廊上往右走":r.giant?.state.on.latch_down?"目標：走上高廊":"目標：打開高廊上的門",
+      goal:textTable(
+        [(w,r)=>w.solved.includes("giant-7"),"目標：在高廊上往右走"],
+        [(w,r)=>r.giant?.state.on.latch_down,"目標：走上高廊"],
+        "目標：打開高廊上的門"),
       intro:"上面的門被門閂扣著。兩尊巨人，石頭只有一份。",doneText:"你上到高廊了。",
       hints:[{at:90,text:"左邊那尊站起來會壓到門閂。壓下去就永遠扣住了。"},
              /* 指下一步：先拆左邊的、裝到右邊空位，三塊都裝好才指右邊的桿子 */

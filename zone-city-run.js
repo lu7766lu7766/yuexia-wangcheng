@@ -224,7 +224,9 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&["bridge","tower1","tower
   swap("belfry3",hole("to-belfry2","up","belfry2","to-belfry3",100,250,{arriveOnly:true,needMsg:"雙升降台的地板口：只能從上面下來。"}),
     edge("to-clock","left","clockhall","to-belfry3",at(2910)));
   /* 舊台詞還指著原本的下一間：改成現在走得到的說法 */
-  for(const key of ["tower2","water2","belfry2"])ZONES.rooms[key].doneGoal=w=>w.solved.includes(key+"-fight")?"目標：從右邊的地板口跳下去":"目標：打退怪物";
+  for(const key of ["tower2","water2","belfry2"])ZONES.rooms[key].doneGoal=textTable(
+    [w=>w.solved.includes(key+"-fight"),"目標：從右邊的地板口跳下去"],
+    "目標：打退怪物");
   Object.assign(ZONES.rooms.water2,{goal:"目標：讓箱子浮在發亮的卡槽上",intro:"高台上放著寶箱，跳不上去。地上有個會浮的箱子，和一格發亮的卡槽。"});
   ZONES.rooms.tower1.keeperTalk=["做得好。屋脊盡頭跳上石台，上面有一間兩面鏡子的房。"];
   ZONES.rooms.water1.keeperTalk=["閥門轉一下水就動，不用等誰。墓道盡頭的石台上面，還有個會浮的箱子。"];

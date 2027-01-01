@@ -58,7 +58,9 @@
       foes:["rubble","snakehead","boneguard","rollbug"],
       gaps:[{from:1300,to:1800},{from:2220,to:2700}],
       steps:[step(1320,1400,360),step(1600,1690,250),step(1810,2140,250),step(1960,2040,160),step(2380,2460,160),step(2500,2690,250),step(2710,3260,160)],
-      goal:w=>w.solved.includes("stack-title")?"目標：爬到最高的肋骨台，從頂口跳上去":"目標：讓擋路的大石變回原來大小",
+      goal:textTable(
+        [w=>w.solved.includes("stack-title"),"目標：爬到最高的肋骨台，從頂口跳上去"],
+        "目標：讓擋路的大石變回原來大小"),
       intro:"公告石碑沒寫完，後面的字全變得跟標題一樣大。看看掉在地上的石塊。",
       things:[
         mood("mood",0xff8a24,.12),
@@ -103,7 +105,10 @@
     "frames-r2":run("倒影展廳",2600,{skipTex:/^f-wall-(crow|deer)$/,bg:"f-wall-moon",
       foes:["portrait","boneguard","rollbug"],
       steps:[step(660,760,360),step(830,930,250),step(1010,1130,160),step(1210,1400,160),step(1480,1600,160),step(1690,1790,250),step(1860,1960,360)],
-      goal:(w,room)=>room.s.hero.x>2500&&!room.done("frames-blank")?"目標：兩扇門只差門牌上一行字，選對那一扇拿鑰匙開寶箱":room.s.hero.x>2650?"目標：回左邊，踩石台跳上頂口":"目標：看著倒影走過地刺，踩石台跳上頂口（再往右有寶箱）",
+      goal:textTable(
+        [(w,room)=>room.s.hero.x>2500&&!room.done("frames-blank"),"目標：兩扇門只差門牌上一行字，選對那一扇拿鑰匙開寶箱"],
+        [(w,room)=>room.s.hero.x>2650,"目標：回左邊，踩石台跳上頂口"],
+        "目標：看著倒影走過地刺，踩石台跳上頂口（再往右有寶箱）"),
       intro:"地板亮得像鏡子。倒影裡的地刺，比上面的早半拍伸出來。",
       things:[
         mood("mood",0x06244f,.22),

@@ -88,7 +88,9 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&typeof ZONES!=="undefined
       step(1010,1110,M-90),step(1130,1880,U),step(1900,2000,M-90), /* 暗道頂上的鷹架，兩頭各墊一階 */
       step(2480,2620,M-110),step(2440,2600,T), /* 右邊往上：中間那一段靠上下動的吊板 */
       step(1660,2300,T),step(1200,1380,T),step(300,880,T)], /* 中間是兩塊會崩的石台 */
-    goal:(w,room)=>room.done(F.flag)?"目標：到處看看，從左邊的地板口可以直接回棧道起點":"目標：往上爬，找到最上層的絞盤",
+    goal:textTable(
+      [(w,room)=>room.done(F.flag),"目標：到處看看，從左邊的地板口可以直接回棧道起點"],
+      "目標：往上爬，找到最上層的絞盤"),
     intro:"城牆外面搭著三層鷹架。最上層有一座絞盤，轉開它，就能從左邊直接回棧道起點。",
     things:[
       {type:"run-veil",id:"veil",tint:0x071233,alpha:.2,fog:0x6f8fd8,fogAlpha:.3},

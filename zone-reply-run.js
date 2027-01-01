@@ -82,7 +82,9 @@ function replyRunRooms(){
       foes:["quill","grimoire","gargoyle","inkslime"],
       gaps:[{from:2100,to:2260},{from:1350,to:1520},{from:780,to:940}],
       steps:[step(1740,1860,360),step(1560,1700,250)],
-      goal:()=>zoneWorld("pro-05").solved.includes("reply-wall")?"目標：拉總閘絞盤，從地板缺口跳回墨水庫":"目標：穿過長廊，打破左端的裂牆",
+      goal:textTable(
+        [()=>zoneWorld("pro-05").solved.includes("reply-wall"),"目標：拉總閘絞盤，從地板缺口跳回墨水庫"],
+        "目標：穿過長廊，打破左端的裂牆"),
       intro:"風把紙吹得到處飛。頭上的吊燈鬆了，看到它晃就快走。",
       entry:"to-reply6",
       things:[

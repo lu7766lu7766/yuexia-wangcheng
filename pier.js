@@ -95,8 +95,12 @@
 
   Object.assign(ZONES.rooms,{
     "cloud-pier":{name:"碼頭",node:"cloud-pier",width:1700,bg:"p-bg-ferry",bgTop:true,ledge:"stone",gaps:[],platforms:[],bgm:"explore",hints:[],
-      goal:()=>Castle.gateStatus("pro-01").open?"目標：往右走，去城門":"目標：上渡船，去主幹",
-      intro:()=>Castle.gateStatus("pro-01").open?"剛下船。右邊是城門吊橋，往右走。":"城門那邊暫時過不去。往右走到船上，"+useHint()+"就能去主幹。",
+      goal:textTable(
+        [()=>Castle.gateStatus("pro-01").open,"目標：往右走，去城門"],
+        "目標：上渡船，去主幹"),
+      intro:textTable(
+        [()=>Castle.gateStatus("pro-01").open,"剛下船。右邊是城門吊橋，往右走。"],
+        ()=>"城門那邊暫時過不去。往右走到船上，"+useHint()+"就能去主幹。"),
       things:[
         {type:"candle",id:"a",x:420},
         {type:"ferryman",id:"boatman",x:820},
