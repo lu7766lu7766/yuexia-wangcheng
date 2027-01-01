@@ -282,3 +282,22 @@ test('刪掉線上資料：要再確認；兩份都刪、登出，這台的進�
   assert.deepEqual([world.save('stu-a'), world.player('stu-a')], [null, null]);
   await clean();
 });
+
+test('打開遊戲時剛好連不上：有網路後自己接上，不用重開', { timeout: 200000 }, async t => {
+  const { world, device, clean } = await setup(t), a = await started(world, device);
+  a.dev.noSdk = true; await a.page.close();
+  const page = await a.dev.open(); await status(page, 'load');
+  await page.click('#btnContinue'); await C.ready(page); await earn(page, 'gate');
+  a.dev.noSdk = false; await page.evaluate(() => dispatchEvent(new Event('online')));
+  await until(() => n(world) === 2, '接上後補傳');
+  assert.deepEqual(cloudKeys(world), ['bridge', 'gate']); await status(page, 'ok');
+  await clean();
+});
+
+test('戰鬥中自己打開面板按登出：馬上問，不會按了沒反應', { timeout: 200000 }, async t => {
+  const { world, device, clean } = await setup(t), a = await started(world, device);
+  await a.page.evaluate(() => { battleScene.quest.ambushOn = true; CloudEntry.open(); });
+  await view(a.page, 'home'); await press(a.page, 'logout'); await view(a.page, 'logout'); await press(a.page, 'later'); await closed(a.page);
+  await a.page.evaluate(() => { battleScene.quest.ambushOn = false; });
+  await clean();
+});

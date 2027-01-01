@@ -32,7 +32,8 @@ const CloudUI=(()=>{
 
  /* 問一件事，回傳玩家按的那顆；按 Esc 回傳 later。一次只問一件 */
  function ask(view,html,{later=null,answer,setup}={}){
-  return queue=queue.then(calm).then(()=>new Promise(done=>{
+  return queue=queue.then(()=>home&&shown()?null:calm()).then( /* 玩家自己開著面板（遊戲已暫停）：馬上問，不用等打完 */
+   ()=>new Promise(done=>{
    home=false;asking={later,answer,done};draw(view,html);setup?.();show();
   }));
  }

@@ -110,6 +110,7 @@ async function device(browser, world, options = {}) {
     if (url.hostname === 'docs.google.com') return route.abort(); /* 遊戲本來就有的「關卡開關」試算表，跟線上存檔無關：擋掉、不算 */
     dev.outside.push(url.href);
     const module = url.href.match(/^https:\/\/www\.gstatic\.com\/firebasejs\/13\.5\.1\/firebase-(app|auth|firestore)\.js$/);
+    if (module && dev.noSdk) return route.abort(); /* 登入元件載不到 */
     if (module) return route.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: { app: APP, auth: AUTH, firestore: STORE }[module[1]] });
     if (url.origin === 'https://accounts.google.com') {
       dev.google_urls.push(url);

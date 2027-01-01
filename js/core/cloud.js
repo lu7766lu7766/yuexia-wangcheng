@@ -9,7 +9,7 @@ const Cloud=(()=>{
  const json=(store,key)=>{try{return JSON.parse(store.getItem(key))}catch(e){return null}};
  const readInfo=()=>[json(sessionStorage,KEY),json(localStorage,KEY)].find(v=>v&&typeof v.uid==="string"&&v.uid)||null;
  let info=readInfo(),loading=null,live=null,user=null,state=info?"wait":"out";
- let lastPush=0,lastStats=0,lastSync=0,pausedUntil=0,mile=null,needSync=false,queued=false,told=false,skipProfile=false,chain=Promise.resolve();
+ let lastPush=0,lastStats=0,lastSync=0,pausedUntil=0,mile=null,needSync=false,queued=false,told=false,skipProfile=false,triedAt=0,chain=Promise.resolve();
  const later=new Set(); /* 這次開遊戲已經問過、玩家說等一下的（帳號:哪一局） */
  const student=()=>new URLSearchParams(location.search).get("mode")==="student";
  const random=()=>[...crypto.getRandomValues(new Uint8Array(20))].map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -68,7 +68,7 @@ const Cloud=(()=>{
   const before=info;
   if(back?.idToken)info={uid:"",shared:back.shared};
   set("wait");
-  try{await load()}catch(e){info=before;set(info?"load":"out");if(back?.idToken)CloudUI.notice("線上存檔這次連不上，進度先存在這台。下次打開再試。");return}
+  try{await load()}catch(e){info=before;triedAt=Date.now();set(info?"load":"out");if(back?.idToken)CloudUI.notice("線上存檔這次連不上，進度先存在這台。下次打開再試。");return}
   let signedNow=false;
   if(back?.idToken){
    try{
@@ -390,7 +390,13 @@ const Cloud=(()=>{
  }
 
  /* ---- 什麼時候傳 ---- */
+ /* 打開遊戲那一刻剛好連不上：有網路時再試，不用等玩家重開 */
+ function retryBoot(gap){
+  if(state!=="load"||!info||live||navigator.onLine===false||Date.now()-triedAt<gap)return;
+  triedAt=Date.now();boot();
+ }
  function tick(){
+  retryBoot(CloudPlan.GAP);
   if(!user||!live||queued||student())return;
   if(needSync){if(navigator.onLine!==false&&Date.now()>=pausedUntil&&Date.now()-lastSync>=CloudPlan.GAP)wantSync();return} /* 有網路回來的事件會立刻接；其他失敗隔 2 分鐘再試 */
   const a=readAuto();if(!a||!hasProgress(a.data))return;
@@ -408,7 +414,7 @@ const Cloud=(()=>{
   else if(!$("scr-title").classList.contains("hidden")&&Date.now()-lastSync>RECHECK)wantSync(); /* 放在背景很久、停在主選單：再看一次線上 */
  });
  addEventListener("pagehide",()=>{if(user)push(true)});
- addEventListener("online",()=>{if(!user)return;if(needSync)wantSync();else push(true)});
+ addEventListener("online",()=>{if(!user){retryBoot(0);return}if(needSync)wantSync();else push(true)});
  addEventListener("offline",()=>{if(user)set("offline")});
  addEventListener("storage",e=>{
   if(e.key!==OUT||!e.newValue)return;
