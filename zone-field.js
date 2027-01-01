@@ -74,9 +74,12 @@ function fieldFramePart(room,d){
 }
 if(typeof Castle!=="undefined")for(const [type,part] of [["field-winch",fieldWinchPart],["field-shade",fieldShadePart],["field-frame",fieldFramePart]])Castle.registerPart(type,part);
 
+/* 每一塊探索場地 {room,flag,chests}：都放不進密語，密語提示與測試看這份清單 */
+const FIELD_BLOCKS=[];
 const FIELD_WALL={room:"outerwall",flag:"wall-winch",chests:["wall-ledge","wall-tunnel","wall-top"],low:470,mid:120,scaffold:-60,top:-260};
 if(typeof Castle!=="undefined"&&Castle.zone("pro-01")&&typeof ZONES!=="undefined"&&ZONES.rooms.rampart&&typeof CITY_RUN!=="undefined"){
-  const F=FIELD_WALL,M=F.mid,U=F.scaffold,T=F.top,step=(x1,x2,top)=>({x1,x2,top,mat:"stone",...(x2-x1>260?{tile:true}:{})});
+  const F=FIELD_WALL,M=F.mid,U=F.scaffold,T=F.top;FIELD_BLOCKS.push(F);
+  const step=(x1,x2,top)=>({x1,x2,top,mat:"stone",...(x2-x1>260?{tile:true}:{})});
   const candle=(id,x,y)=>({type:"candle",id,x,...(y!==undefined?{y}:{})}),decor=(name,x,y)=>({type:"run-decor",id:"decor-"+name+x+(y??""),name,x,...(y!==undefined?{y}:{})});
   const chest=(id,x,base)=>({type:"run-cache",id,x,base});
   ZONES.rooms[F.room]={name:"城牆外壁",width:3200,rise:560,bg:"z-bg-rampart",bgTop:true,ledge:"stone",hints:[],gaps:[],

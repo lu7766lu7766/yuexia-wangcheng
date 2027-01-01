@@ -108,7 +108,8 @@ function fieldChutePart(room,d){
 if(typeof Castle!=="undefined")for(const [type,part] of [["field-belt",fieldBeltPart],["field-chute",fieldChutePart]])Castle.registerPart(type,part);
 
 if(typeof Castle!=="undefined"&&Castle.zone("pro-04")&&typeof ZONES!=="undefined"&&ZONES.rooms["sort-6"]&&typeof FieldRoom!=="undefined"){
-  const F=FIELD_SORT,M=F.mid,A=F.fast,T=F.top,step=(x1,x2,top,more)=>({x1,x2,top,mat:"iron",...(x2-x1>260?{tile:true}:{}),...more});
+  const F=FIELD_SORT,M=F.mid,A=F.fast,T=F.top;FIELD_BLOCKS.push(F);
+  const step=(x1,x2,top,more)=>({x1,x2,top,mat:"iron",...(x2-x1>260?{tile:true}:{}),...more});
   const candle=(id,x,y)=>({type:"candle",id,x,...(y!==undefined?{y}:{})}),decor=(name,x,y,k)=>({type:"run-decor",id:"decor-"+name+x+(y??""),name,x,...(y!==undefined?{y}:{}),...(k?{k}:{})});
   const chest=(id,x,base)=>({type:"run-cache",id,x,base});
   const belt=(id,x1,x2,top,dir,speed,more)=>({type:"field-belt",id,x1,x2,top,dir,speed,...more});
