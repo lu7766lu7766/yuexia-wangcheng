@@ -4,7 +4,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..'), SHOTS = process.env.SHOTS_DIR;
 const read = name => fs.readFileSync(path.join(ROOT, name), 'utf8');
-const { STORY_BEATS, STORY_GOAL_AFTER_CH1 } = new Function(read('story-beats.js') + ';return {STORY_BEATS,STORY_GOAL_AFTER_CH1}')();
+const { STORY_BEATS, STORY_GOAL_AFTER_CH1 } = new Function(read('js/story/story-beats.js') + ';return {STORY_BEATS,STORY_GOAL_AFTER_CH1}')();
 const textOf = l => typeof l === 'string' ? l : l.text;
 
 /* 每一區的「進區」是提燈少女那一間，「守衛倒下」是守衛房（序章的句子在 STORY.lantern／STORY.guards） */

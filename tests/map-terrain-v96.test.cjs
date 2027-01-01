@@ -47,7 +47,7 @@ test('A 搬到 B 原本的位置，再搬 B：各找各的；新石台跟房間�
 });
 
 test('翻面房（map-r3、sort-r3 的做法）：畫面上的座標寫進修改，套得到翻面後那一座', () => {
-  const mirrorRoom = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'run-parts.js'), 'utf8') + ';mirrorRoom', {});
+  const mirrorRoom = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js/fields/run-parts.js'), 'utf8') + ';mirrorRoom', {});
   const made = mirrorRoom({ width: 2800, gaps: [gap(360, 1280)], steps: [{ ...step(2100, 2380, 160), mat: 'iron' }], things: [] });
   const room = JSON.parse(JSON.stringify(made)), rooms = { 'map-r3': room };
   assert.deepEqual([room.gaps[0], step(room.steps[0].x1, room.steps[0].x2, room.steps[0].top)], [gap(1520, 2440), step(420, 700, 160)]);

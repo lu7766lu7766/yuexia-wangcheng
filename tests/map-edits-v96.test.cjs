@@ -125,7 +125,7 @@ test('線上版只多載 map-edits.js：首頁與離線清單沒有任何編輯�
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const html = read('index.html'), sw = read('sw.js');
   assert.ok(!html.includes('map-edit/') && !sw.includes('map-edit/'));
-  const order = [...html.matchAll(/<script src="([\w-]+\.js)\?v=/g)].map(m => m[1]);
-  assert.equal(order.indexOf('map-edits.js'), order.indexOf('run-packs.js') + 1);
-  assert.equal(order.indexOf('flinch.js'), order.indexOf('map-edits.js') + 1);
+  const order = [...html.matchAll(/<script src="([\w/-]+\.js)\?v=/g)].map(m => m[1]);
+  assert.equal(order.indexOf('map-edits.js'), order.indexOf('js/foes/run-packs.js') + 1);
+  assert.equal(order.indexOf('js/foes/flinch.js'), order.indexOf('map-edits.js') + 1);
 });

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const TRACKS = JSON.parse(read('music.js').match(/\/\*MUSIC\*\/(.*?)\/\*MUSIC\*\//)[1]);
+const TRACKS = JSON.parse(read('js/audio/music.js').match(/\/\*MUSIC\*\/(.*?)\/\*MUSIC\*\//)[1]);
 const NEW = ['title', 'explore', 'gate', 'hall', 'atlas', 'sort', 'reply', 'search', 'gallery', 'giant', 'rest', 'battle', 'battle2', 'boss'], DRUMMED = ['gate', 'hall', 'search', 'atlas', 'sort', 'reply', 'explore', 'gallery', 'giant', 'crypt'], JINGLES = ['solved', 'legend', 'lore'];
 const fileOf = n => `${TRACKS[n].dir || 'assets/bgm77/'}${n}.mp3`;
 

@@ -5,12 +5,12 @@ const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(R
 
 const pure = () => {
   const box = {}; vm.createContext(box);
-  vm.runInContext(read('weakness.js') + ';globalThis.out={WEAK_MUL,WEAK_TYPES,WEAK_GEAR,weakCategory,weakMatch}', box);
+  vm.runInContext(read('js/foes/weakness.js') + ';globalThis.out={WEAK_MUL,WEAK_TYPES,WEAK_GEAR,weakCategory,weakMatch}', box);
   return box.out;
 };
 /* 從原始碼抓出怪表的名字（新增怪忘了分類就會在這裡紅） */
 const keys = (file, name, field) => {
-  const src = file === 'game.js' ? require('../tools/game-source.cjs').gameSource() : read(file), from = src.indexOf('const ' + name + '={'), body = src.slice(from + name.length + 7, src.indexOf('};', from));
+  const src = file === 'js/core/game.js' ? require('../tools/game-source.cjs').gameSource() : read(file), from = src.indexOf('const ' + name + '={'), body = src.slice(from + name.length + 7, src.indexOf('};', from));
   assert.ok(from >= 0, name);
   return [...body.matchAll(new RegExp('(?:^|[{,])\\s*(\\w+):\\{\\s*' + field + ':', 'gm'))].map(m => m[1]);
 };
@@ -18,7 +18,7 @@ const keys = (file, name, field) => {
 test('弱點分類表', () => {
   const { WEAK_MUL, WEAK_TYPES, weakCategory, weakMatch } = pure();
   assert.equal(WEAK_MUL, 1.3);
-  const basic = keys('game.js', 'MOB_KINDS', 'sheet');
+  const basic = keys('js/core/game.js', 'MOB_KINDS', 'sheet');
   assert.deepEqual(basic.sort(), ['gargoyle', 'grimoire', 'imp', 'skeleton']);
   const all = Object.values(WEAK_TYPES).flatMap(t => t.kinds);
   assert.equal(new Set(all).size, all.length, '同一種怪不可以分兩類');

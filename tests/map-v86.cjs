@@ -148,11 +148,11 @@ test('v86 地圖室：全 10 房註冊、分區檢查、離線清單、無網頁
   assert.equal(r.r4Player, 'hub');
   assert.equal(r.r4Saved.ac, 'G');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const f of [...r.tex, 'puzzle-rails.js', 'zone-map.js']) {
+  for (const f of [...r.tex, 'js/puzzles/puzzle-rails.js', 'js/zones/zone-map.js']) {
     assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
     assert.ok(fs.existsSync(path.join(ROOT, f)), '沒有檔案 ' + f);
   }
-  const src = fs.readFileSync(path.join(ROOT, 'zone-map.js'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'js/zones/zone-map.js'), 'utf8');
   const lits = src.match(/(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)/g) || [];
   for (const lit of lits) {
     assert.doesNotMatch(lit.replace(/\$\{[^}]*\}/g, ''), /瀏覽器|伺服器|請求|回應|網址|網域|DNS|狀態碼|HTML|HTTP|\b404\b|\b500\b|\b301\b/i, 'zone-map.js 字串不可含網頁名詞: ' + lit);

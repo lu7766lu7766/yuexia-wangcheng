@@ -433,7 +433,7 @@ test('裝圖工具：放進資料夾、跑一次就換上，壞掉的圖不裝',
   put('archer', meta); put('rubble', { ...meta, w: meta.w + 1 });
   const r = spawnSync(process.execPath, [path.join(ROOT, 'tools/foe-art.cjs'), src, '--root=' + root], { encoding: 'utf8' });
   assert.equal(r.status, 1, r.stdout + r.stderr); assert.match(r.stdout, /✓ archer/); assert.match(r.stdout, /✗ rubble/);
-  const sheets = fs.readFileSync(path.join(root, 'foes-more-art.js'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const sheets = fs.readFileSync(path.join(root, 'js/foes/foes-more-art.js'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sheets, /archer:\{w:\d+/); assert.doesNotMatch(sheets, /rubble/);
   assert.ok(sw.includes('"assets/hd94/foes/foe-archer-s.webp"') && !sw.includes('foe-rubble'), 'sw.js 清單');
   assert.ok(fs.existsSync(path.join(root, 'assets/hd94/foes/foe-archer-idle.webp')));

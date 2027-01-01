@@ -273,8 +273,8 @@ for (const [name, size] of Object.entries(SIZES)) test(`信紙面板 ${name}：�
 
 test('離線清單：程式檔都登記；新圖放進 repo 就要同時登記在 STORY_ART 與離線清單', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), list = sw.slice(sw.indexOf('const OFFLINE_ASSETS = [\n'));
-  assert.ok(sw.includes('"lantern.js?v=') && sw.includes('lantern\\.js'));
-  const listed = JSON.parse(/const STORY_ART=(\[[^\]]*\]);/.exec(fs.readFileSync(path.join(ROOT, 'story.js'), 'utf8'))[1].replace(/'/g, '"'));
+  assert.ok(sw.includes('"js/story/lantern.js?v=') && sw.includes('lantern\\.js'));
+  const listed = JSON.parse(/const STORY_ART=(\[[^\]]*\]);/.exec(fs.readFileSync(path.join(ROOT, 'js/story/story.js'), 'utf8'))[1].replace(/'/g, '"'));
   for (const file of NEW_ART) {
     const there = fs.existsSync(path.join(ROOT, file)), name = path.basename(file, '.webp');
     assert.equal(listed.includes(name), there, name + '：檔案和 story.js 的 STORY_ART 要一致');

@@ -6,7 +6,7 @@ const ROOT = path.join(__dirname, '..');
 
 const pure = () => {
   const box = {}; vm.createContext(box);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'difficulty.js'), 'utf8') + ';globalThis.out={DIFFICULTY,roomTune,difficultyId}', box);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/foes/difficulty.js'), 'utf8') + ';globalThis.out={DIFFICULTY,roomTune,difficultyId}', box);
   return box.out;
 };
 

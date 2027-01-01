@@ -11,7 +11,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const PW = 'Test-pass 99', SALT = '00112233445566778899aabbccddeeff';
 const TEACHER_KEY = JSON.stringify({ salt: SALT, rounds: 1000, hash: crypto.pbkdf2Sync('testpass99', Buffer.from(SALT, 'hex'), 1000, 32, 'sha256').toString('hex') });
-const teacherSource = fs.readFileSync(path.join(__dirname, '..', 'teacher.js'), 'utf8');
+const teacherSource = fs.readFileSync(path.join(__dirname, '..', 'js/story/teacher.js'), 'utf8');
 
 const ROSTER = ['builder', 'appraiser', 'mechanic'].flatMap(job => ['男版', '女版'].map(gender => [job, gender]));
 const browsers = new WeakMap();
@@ -35,7 +35,7 @@ async function open(t, { viewport = { width: 1280, height: 720 }, touch = false,
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (block.includes(file)) return route.abort();
-    if (file === 'teacher.js' && !rewrite[file]) {
+    if (file === 'js/story/teacher.js' && !rewrite[file]) {
       return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: teacherSource.replace(/\/\*KEY\*\/.*?\/\*KEY\*\//, TEACHER_KEY) });
     }
     const name = path.join(__dirname, '..', file);
@@ -1428,7 +1428,7 @@ test('信件銷毀後不留循環 Tween：撞到主角、倒下復活、答題�
 });
 
 test('boss.js 或 lesson.js 單檔載入失敗：長廊正常、學生端不退回黑板、教師版黑板照常可用', { timeout: 240000 }, async t => {
-  for (const file of ['boss.js', 'lesson.js']) {
+  for (const file of ['js/foes/boss.js', 'js/story/lesson.js']) {
     const { page, errors } = await open(t, { block: [file] });
     await page.waitForFunction(() => preloadState.done);
     await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; S.lit = ROOMS.map(r => r.id); save(); startGame(); });
@@ -1449,7 +1449,7 @@ test('boss.js 或 lesson.js 單檔載入失敗：長廊正常、學生端不退�
     assert.ok(await page.locator('#view-boss').isVisible(), file + ' 黑板開得了');
     assert.ok(await page.locator('#btnBossBattle').isHidden(), file + ' 沒有開戰鈕');
     assert.equal(await page.evaluate(() => { startBossBattle(); return bossArenaOn; }), false);
-    if (file === 'boss.js') assert.ok(await page.locator('#bossInteractiveHost button').first().isVisible(), '黑板互動照常');
+    if (file === 'js/foes/boss.js') assert.ok(await page.locator('#bossInteractiveHost button').first().isVisible(), '黑板互動照常');
     /* 直接呼叫開戰也只會跳出缺檔提示；從提示回長廊就能繼續走 */
     assert.ok(await page.locator('#bossMissingPanel').isVisible());
     await page.evaluate(() => closeBossMissing());
@@ -1536,7 +1536,7 @@ test('急件前搖 750ms、一般信 650ms；手機點一下跳躍的躲避窗�
 });
 
 test('新版 game.js 配舊版 lesson.js（沒有 Boss 題庫）：學生不退黑板、教師黑板照常可用', { timeout: 180000 }, async t => {
-  const { page, errors } = await open(t, { rewrite: { 'lesson.js': code => code.replace(/\n\s*BOSS_BANK,(?=\r?\n)/, '') } });
+  const { page, errors } = await open(t, { rewrite: { 'js/story/lesson.js': code => code.replace(/\n\s*BOSS_BANK,(?=\r?\n)/, '') } });
   await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; S.lit = ROOMS.map(r => r.id); save(); startGame(); });
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && battleScene.kbReady, null, { timeout: 20000 });
@@ -2424,7 +2424,7 @@ test('固定選最長、最短、中間長度：第一到三階段的通關率�
 test('新首頁配到 v96.1 的整包 game.js：跳出更新提示，按重新整理就恢復、進度不見不了', { timeout: 60000 }, async t => {
   const old = require('node:child_process').execFileSync('git', ['show', '3cfb1bd:game.js'], { cwd: path.join(__dirname, '..'), maxBuffer: 64 << 20 }).toString();
   let stale = true;
-  const { page, errors } = await open(t, { rewrite: { 'game.js': now => stale ? old : now } });
+  const { page, errors } = await open(t, { rewrite: { 'js/core/game.js': now => stale ? old : now } });
   await page.waitForFunction(() => document.getElementById('updateNotice').open);
   await page.evaluate(() => localStorage.setItem('mixed-update', 'kept'));
   stale = false; await page.click('#updateReload');
@@ -2434,8 +2434,8 @@ test('新首頁配到 v96.1 的整包 game.js：跳出更新提示，按重新�
 });
 
 /* 上線版 v49 的真正檔案混搭（service worker 更新到一半時會發生）：黑板答對照樣扣血，一次只扣一條路、獎勵只領一次。 */
-const v49 = file => require('node:child_process').execFileSync('git', ['show', 'cdffc6d:' + file], { cwd: path.join(__dirname, '..'), maxBuffer: 64 << 20 }).toString();
-for (const file of ['lesson.js', 'style.css']) {
+const v49 = file => require('node:child_process').execFileSync('git', ['show', 'cdffc6d:' + path.basename(file)] /* 那時候檔案都在根目錄 */, { cwd: path.join(__dirname, '..'), maxBuffer: 64 << 20 }).toString();
+for (const file of ['js/story/lesson.js', 'css/style.css']) {
   test(`新舊檔混用：只有 ${file} 還是 v49，教師黑板三階段照樣扣血、不重複、不顯示開戰鈕`, { timeout: 240000 }, async t => {
     const { page, errors } = await open(t, { rewrite: { [file]: () => v49(file) } });
     await page.waitForFunction(() => preloadState.done);

@@ -2,7 +2,7 @@
    輸入新密碼後，會直接把新的雜湊寫進 teacher.js；密碼本身不會存下來。
    只看英文字母與數字，大小寫、空白、連字號都不計較。 */
 const fs=require("fs"),path=require("path"),crypto=require("crypto"),readline=require("readline");
-const file=path.join(__dirname,"../teacher.js"),rl=readline.createInterface({input:process.stdin,output:process.stderr});
+const file=path.join(__dirname,"../js/story/teacher.js"),rl=readline.createInterface({input:process.stdin,output:process.stderr});
 rl.question("新的教師版密碼（至少 8 個英文字母或數字）：",text=>{
  rl.close();
  const clean=text.toLowerCase().replace(/[^a-z0-9]/g,"");

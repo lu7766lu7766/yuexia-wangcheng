@@ -80,7 +80,7 @@ function inspect({ data, meta, airborne }) {
     /* 尺寸資料＝專案裡目前有的全部（之前裝過的照留） */
     const have = KINDS.filter(k => find(dst, k));
     const rows = have.map(k => { const m = JSON.parse(fs.readFileSync(find(dst, k).meta, 'utf8')); return `  ${k}:{w:${m.w},h:${m.h},foot:${m.foot},stature:${m.stature}}`; });
-    fs.writeFileSync(path.join(ROOT, 'foes-more-art.js'), '"use strict";\n/* 新怪圖集的尺寸：由 tools/foe-art.cjs 產生，不要手改。沒列到的怪用獵犬圖頂著。 */\nconst MORE_FOE_SHEETS={\n' + rows.join(',\n') + '\n};\n');
+    fs.writeFileSync(path.join(ROOT, 'js/foes/foes-more-art.js'), '"use strict";\n/* 新怪圖集的尺寸：由 tools/foe-art.cjs 產生，不要手改。沒列到的怪用獵犬圖頂著。 */\nconst MORE_FOE_SHEETS={\n' + rows.join(',\n') + '\n};\n');
     /* sw.js：放進「下載全部」清單（首次載入不抓） */
     const file = path.join(ROOT, 'sw.js'), anchor = '  "assets/hd90/chars/foe-rollbug-idle.webp",\n';
     let sw = fs.readFileSync(file, 'utf8').replace(/  "assets\/hd94\/foes\/[^"]+",\n/g, '');

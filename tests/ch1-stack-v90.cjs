@@ -4,7 +4,7 @@
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
-const P = require(path.join(ROOT, 'puzzle-stack.js'));
+const P = require(path.join(ROOT, 'js/puzzles/puzzle-stack.js'));
 const ROOMS = ['2', '3', '4', '5', '7', '8'];
 const PHONE = { width: 844, height: 390 };
 

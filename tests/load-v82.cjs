@@ -288,7 +288,7 @@ test('v87 地圖室：礦坑伏擊與冒牌站跳出來的怪，讀檔直接進�
 });
 
 test('v87 舊長廊（大地圖關掉）照常：石牆、亮門、四種小怪開場就在', { timeout: 180000 }, async t => {
-  const off = (f, b) => f === 'castle.js' ? Buffer.from(b.toString().replace(/const CASTLE=\{\s*on:true/, 'const CASTLE={on:false')) : b;
+  const off = (f, b) => f === 'js/rooms/castle.js' ? Buffer.from(b.toString().replace(/const CASTLE=\{\s*on:true/, 'const CASTLE={on:false')) : b;
   const srv = await serve(t, { transform: off }), page = await open(t, srv.base);
   await start(page, 'builder', '女版');
   assert.equal(await page.evaluate(() => CASTLE.on), false);
@@ -330,8 +330,8 @@ test('v82 從 v81 直接更新到現在這版：裝到一半缺檔時舊版照�
   t.after(() => fs.rmSync(old, { recursive: true, force: true }));
   execFileSync('tar', ['-x', '-C', old], { input: execFileSync('git', ['archive', '05300a2'], { cwd: ROOT, maxBuffer: 1 << 28 }) });
   let from = old, broken = false;
-  const now = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/const GAME_VERSION="([\d.]+)"/)[1];
-  const srv = await serve(t, { root: () => from, missing: f => broken && f === 'pass.js' }), page = await open(t, srv.base);
+  const now = fs.readFileSync(path.join(ROOT, 'js/core/game.js'), 'utf8').match(/const GAME_VERSION="([\d.]+)"/)[1];
+  const srv = await serve(t, { root: () => from, missing: f => broken && f === 'js/core/pass.js' }), page = await open(t, srv.base);
   await controlled(page);
   assert.equal(await page.evaluate(() => GAME_VERSION), '81');
   await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('mechanic'); pickGender('男版'); startGame(); });

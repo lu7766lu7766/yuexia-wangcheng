@@ -12,8 +12,8 @@ test('首頁多掛一支沒登記的檔：兩份清單都說出檔名；重新�
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   fs.writeFileSync(path.join(tmp, 'index.html'), fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') + '<script src="brand-new.js?v=97"></script>');
   const files = codeFiles(tmp);
-  assert.ok(files.includes('brand-new.js') && files.includes('game.js') && files.includes('manifest.webmanifest'));
-  assert.ok(!files.some(f => f.includes('/')), 'assets/ 底下的手動列');
+  assert.ok(files.includes('brand-new.js') && files.includes('js/core/game.js') && files.includes('manifest.webmanifest'));
+  assert.ok(!files.some(f => f.startsWith('assets/')), 'assets/ 底下的手動列');
   assert.deepEqual(problems(sw, files.filter(f => codeFiles().includes(f) || f === 'brand-new.js')), ['PRECACHE 缺 brand-new.js', '網路優先缺 brand-new.js']);
   assert.deepEqual(problems(build(sw, files), files), []);
 });

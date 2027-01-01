@@ -1,5 +1,5 @@
 /* v94 主線劇情：開場圖卡、信紙、信紙浮字、信封鈕。面板框用介面改版的 ui-frame／ui-btn／ui-title。 */
-@font-face{font-family:"CloudLetter";src:url(assets/story/letter-kai.woff2) format("woff2");font-display:swap} /* 霞鶩文楷 TC 只取信上的字（OFL，授權見 assets/story/OFL.txt） */
+@font-face{font-family:"CloudLetter";src:url(../assets/story/letter-kai.woff2) format("woff2");font-display:swap} /* 霞鶩文楷 TC 只取信上的字（OFL，授權見 assets/story/OFL.txt） */
 
 /* ---------- 開場五張圖卡 ---------- */
 #introLayer{--bar:calc(clamp(108px,27vh,200px) + env(safe-area-inset-bottom));position:fixed;inset:0;z-index:2000;background:#05040c;overflow:hidden;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}

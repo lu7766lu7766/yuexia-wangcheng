@@ -10,7 +10,7 @@ const ROOT = path.join(__dirname, '..');
 
 const pure = expr => {
   const ctx = vm.createContext({ Math });
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'level.js'), 'utf8') + '\n;globalThis.out=(' + expr + ')', ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/hero/level.js'), 'utf8') + '\n;globalThis.out=(' + expr + ')', ctx);
   return JSON.parse(JSON.stringify(ctx.out));
 };
 

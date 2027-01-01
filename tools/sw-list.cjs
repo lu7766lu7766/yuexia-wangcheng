@@ -4,17 +4,18 @@
    新增 js／css：寫進 index.html（帶 ?v=）後跑一次。圖、音效、assets/ 底下的檔照舊手動列在 sw.js。 */
 "use strict";
 const fs = require("node:fs"), path = require("node:path");
+const { codeFiles: allCode } = require("./code-files.cjs");
 const ROOT = path.join(__dirname, "..");
 const START = "  /* sw-list:PRECACHE 開始（tools/sw-list.cjs 產生，不要手改） */", END = "  /* sw-list:PRECACHE 結束 */";
 const MARK = "  /* sw-list:網路優先（tools/sw-list.cjs 產生，不要手改） */";
-const CODE = /^[\w.-]+\.(?:js|css|webmanifest)$/; /* 只管根目錄的程式檔 */
+const CODE = /^(?:(?:js|css)\/[\w./-]+\.(?:js|css)|[\w.-]+\.(?:js|webmanifest))$/; /* js/、css/ 與根目錄的程式檔，不含 assets/ */
 
 /* 首頁掛的，加上程式裡用「檔名?v=版號」載入的 */
 function codeFiles(root = ROOT) {
   const read = f => fs.readFileSync(path.join(root, f), "utf8"), out = new Set();
   for (const m of read("index.html").matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="([^"?#]+)(?:\?[^"]*)?"/g)) if (CODE.test(m[1])) out.add(m[1]);
-  for (const f of fs.readdirSync(root)) if (f.endsWith(".js") && f !== "sw.js")
-    for (const m of read(f).matchAll(/["'`]([\w.-]+\.(?:js|css))\?v=/g)) if (fs.existsSync(path.join(root, m[1]))) out.add(m[1]);
+  for (const f of allCode(/\.js$/, root))
+    for (const m of read(f).matchAll(/["'`]([\w./-]+\.(?:js|css))\?v=/g)) if (CODE.test(m[1]) && fs.existsSync(path.join(root, m[1]))) out.add(m[1]);
   return [...out];
 }
 function parts(sw) {
@@ -26,7 +27,7 @@ function parts(sw) {
 function build(sw, files) {
   const { version, line } = parts(sw);
   const list = files.map(f => '  "' + f + "?v=" + version + '",').join("\n");
-  const next = "  if (/\\/(" + files.map(f => f.replace(/\./g, "\\.")).join("|") + ")$/.test(url.pathname)) {";
+  const next = "  if (/\\/(" + files.map(f => f.replace(/[./]/g, "\\$&")).join("|") + ")$/.test(url.pathname)) {";
   const out = sw.replace(line, () => next), now = parts(out);
   return out.slice(0, now.a) + START + "\n" + list + "\n" + out.slice(now.b);
 }

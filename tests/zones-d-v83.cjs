@@ -382,7 +382,7 @@ test('v83 續玩時 quest.js 沒載到：跳「重新載入」，不當掉也不
   await page.route('**/*', route => {
     const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
-    return url.pathname !== '/quest.js' && fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
+    return url.pathname !== '/js/foes/quest.js' && fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.click('#updateNotice button'); await page.click('#btnContinue');

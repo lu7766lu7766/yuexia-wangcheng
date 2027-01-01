@@ -7,10 +7,10 @@
    新增按鈕：什麼都不用寫就是鐵牌；要金的加 .primary；一排選項加進下面「石板」那組。 */
 @layer ui95{
 :root{
- --iron-l:url("assets/hd95/ui/plate-iron.webp");--brass-l:url("assets/hd95/ui/plate-brass.webp");
- --iron:url("assets/hd95/ui/plate-iron-s.webp");--brass:url("assets/hd95/ui/plate-brass-s.webp");
- --tile:url("assets/hd95/ui/tile.webp");--tile-gold:url("assets/hd95/ui/tile-gold.webp");
- --medal:url("assets/hd95/ui/medal.webp");--cursor:url("assets/hd95/ui/cursor.webp")}
+ --iron-l:url("../assets/hd95/ui/plate-iron.webp");--brass-l:url("../assets/hd95/ui/plate-brass.webp");
+ --iron:url("../assets/hd95/ui/plate-iron-s.webp");--brass:url("../assets/hd95/ui/plate-brass-s.webp");
+ --tile:url("../assets/hd95/ui/tile.webp");--tile-gold:url("../assets/hd95/ui/tile-gold.webp");
+ --medal:url("../assets/hd95/ui/medal.webp");--cursor:url("../assets/hd95/ui/cursor.webp")}
 
 /* ---------- 鐵牌與銅牌 ----------
    尖角往外伸 3px，不佔版面；只動 transform 與 filter，不重排。 */
@@ -79,7 +79,7 @@ button.primary:where(:not(.slot,.ui-char-nav *,.g-demo *)):disabled{border-image
  border:1.5px solid transparent!important;border-radius:3px!important;border-image:var(--tile) 24 / 9px / 1px stretch!important}
 :is(.key-slot,.gear-lv button,.bq-card,.bq-opt,.slot-list .slot,#jobPanel .job-card,#loreBook .lore-chip),
 :is(.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat]):not([aria-pressed=true]){
- background:linear-gradient(180deg,rgba(58,74,96,.62),rgba(17,23,36,.86)),url("assets/hd13/ui-stone.webp") center/260px #1a2230!important;color:#f0e8d4!important}
+ background:linear-gradient(180deg,rgba(58,74,96,.62),rgba(17,23,36,.86)),url("../assets/hd13/ui-stone.webp") center/260px #1a2230!important;color:#f0e8d4!important}
 #equip .gear-card{background:radial-gradient(90% 120% at 22% 50%,rgba(120,150,190,.24),transparent 60%),linear-gradient(180deg,#2b374a,#131a28)!important}
 #equip .gear-lack{background:linear-gradient(180deg,#141a27,#0c101a)!important}
 #equip .gear-lack,#loreBook .lore-chip.is-locked,.slot-list .slot.is-empty{opacity:1!important}

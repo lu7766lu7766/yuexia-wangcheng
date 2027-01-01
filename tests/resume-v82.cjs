@@ -19,7 +19,7 @@ async function open(t, { w = 844, h = 390, singleRoom = false } = {}) {
     await page.route('**/*', r => {
       const u = new URL(r.request().url()); if (u.origin !== 'http://localhost') return r.abort();
       /* v89 五關皆已分區化：此參數僅用於測試自備「單房關卡」樣本（略過分區註冊，保留原 QUEST_ROOMS['pro-05']） */
-      if (singleRoom && u.pathname.endsWith('/zone-reply.js')) return r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: '' });
+      if (singleRoom && u.pathname.endsWith('/js/zones/zone-reply.js')) return r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: '' });
       const f = path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname.slice(1));
       return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 });
     });

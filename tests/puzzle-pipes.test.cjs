@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { test } = require("node:test");
 const vm = require("node:vm");
-const pipes = require("../puzzle-pipes.js");
+const pipes = require("../js/puzzles/puzzle-pipes.js");
 
 const limits = {
   learn: { minimum: 2, maximum: 4, random: 1, destinations: 4, controls: 3 },
@@ -382,7 +382,7 @@ test("循環遇到同一格同一管口即停；同一份腳本可直接在瀏�
   assert.equal(loop.path.length, 6);
   assert.ok(loop.durationMs <= 2500);
 
-  const code = readFileSync(require.resolve("../puzzle-pipes.js"), "utf8");
+  const code = readFileSync(require.resolve("../js/puzzles/puzzle-pipes.js"), "utf8");
   const context = vm.createContext({});
   vm.runInContext(code, context);
   assert.equal(vm.runInContext("PuzzlePipes.start(2).room", context), 2);

@@ -53,7 +53,7 @@ test('圖集資料：每個姿勢都有圖、格子裝得下、離線清單齊�
   assert.deepEqual(info.bad, []); assert.equal(info.cells.length, 27); /* v81 的 14 張＋v94 十三種新怪 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   for (const f of info.cells) assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
-  assert.ok(sw.includes('"foes.js?v=') && html.indexOf('"foes.js?v=') > html.indexOf('id="gameScript"'));
+  assert.ok(sw.includes('"js/foes/foes.js?v=') && html.indexOf('"js/foes/foes.js?v=') > html.indexOf('id="gameScript"'));
 });
 
 for (const [id, kind] of [['pro-01', 'gargoyle'], ['pro-02', 'imp'], ['pro-03', 'grimoire'], ['pro-04', 'skeleton'], ['pro-05', 'ink']])

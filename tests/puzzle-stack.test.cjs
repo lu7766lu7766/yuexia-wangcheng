@@ -3,7 +3,7 @@ const { readFileSync, mkdirSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { test } = require("node:test");
 const vm = require("node:vm");
-const puzzle = require("../puzzle-stack.js");
+const puzzle = require("../js/puzzles/puzzle-stack.js");
 
 const limits = {
   learn: { steps: [2, 4], rate: 1, destinations: 4, mechanisms: 3, items: 4 },
@@ -406,6 +406,6 @@ test("支撐物承重、手上只抱一件，存檔不含動畫且瀏覽器全�
   saved.at.big = "home:pile";
   assert.equal(occupied.at.big, "base-slot");
   const context = vm.createContext({});
-  vm.runInContext(readFileSync(join(__dirname, "../puzzle-stack.js"), "utf8"), context);
+  vm.runInContext(readFileSync(join(__dirname, "../js/puzzles/puzzle-stack.js"), "utf8"), context);
   assert.equal(context.PuzzleStack.start(7).room, "7");
 });

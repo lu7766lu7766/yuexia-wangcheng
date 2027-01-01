@@ -146,7 +146,7 @@ test('v94 讀不懂的自動存檔先留原文：遊戲照常開、之後的自�
   await play(page);
   await page.evaluate(() => { S.lit.push('pro-01'); save(); flushAuto(); });
   assert.equal(await page.evaluate(() => !!readAuto()), true, '新的一局照樣自動存檔'); assert.equal(await kept(), '{"data":{"job":');
-  assert.match(await page.evaluate(() => fetch('teacher.js').then(r => r.text())), /AUTO_STORE\+"-broken"/, '清除清單要包含這份備份');
+  assert.match(await page.evaluate(() => fetch('js/story/teacher.js').then(r => r.text())), /AUTO_STORE\+"-broken"/, '清除清單要包含這份備份');
 });
 
 test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級、匯入 CSV、上次沒存成，都不算「目前這局」', { timeout: 120000 }, async t => {

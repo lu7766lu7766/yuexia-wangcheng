@@ -159,7 +159,7 @@ test('老師：關卡載入失敗改用教材帶課，照舊能點亮', { timeou
   assert.equal(await page.evaluate(() => S.lit.includes('pro-02')), true);
 });
 
-for (const missing of ['quest-rooms.js', 'boss.js']) test(`實際缺少 ${missing}，探索門顯示重載提示且不記通行`, { timeout: 60000 }, async t => {
+for (const missing of ['js/foes/quest-rooms.js', 'js/foes/boss.js']) test(`實際缺少 ${missing}，探索門顯示重載提示且不記通行`, { timeout: 60000 }, async t => {
   const page = await open(t, { block: [missing] });
   const update = page.locator('#updateNotice[open] button');
   if (await update.isVisible()) await update.click();

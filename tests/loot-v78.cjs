@@ -9,7 +9,7 @@ const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 const box = { document: {}, window: {} }; vm.createContext(box);
-vm.runInContext(fs.readFileSync(path.join(ROOT, 'gear.js'), 'utf8') + ';globalThis.G={GEAR,GEAR_SLOTS,WEAPON_TUNE,LOOT,LOOT_MOBS,GUARD_THEME,LEGEND_ARM,lootTable,rollLoot,gainLoot,freshLoot,forgePool,forgeCost,gearById,gearIcon,weaponFile}', box);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/hero/gear.js'), 'utf8') + ';globalThis.G={GEAR,GEAR_SLOTS,WEAPON_TUNE,LOOT,LOOT_MOBS,GUARD_THEME,LEGEND_ARM,lootTable,rollLoot,gainLoot,freshLoot,forgePool,forgeCost,gearById,gearIcon,weaponFile}', box);
 const { GEAR, WEAPON_TUNE, LOOT, LOOT_MOBS, GUARD_THEME, LEGEND_ARM, lootTable, rollLoot, gainLoot, freshLoot, forgePool, forgeCost, gearById, gearIcon } = box.G;
 const JOBS = ['builder', 'mechanic', 'appraiser'], GUARDS = Object.keys(GUARD_THEME);
 const seeded = (seed = 11) => () => (seed = (seed * 16807) % 2147483647) / 2147483647, sum = t => t.reduce((n, e) => n + e.pct, 0);

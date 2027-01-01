@@ -84,11 +84,11 @@ textarea{width:100%;height:180px;font-family:monospace}iframe{width:100%;height:
 /* ===== 高品質版：概念圖背景（assets/bg/*.webp，缺圖時漸層底色自動接手）＋半透明面板 ===== */
 body{background-color:#070818;background-size:cover;background-position:center top;background-attachment:fixed;
  transition:background-image .5s}
-body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 75%),url("assets/hd97/ui/select-hall.webp")}
-body[data-bg="map"]{background-image:linear-gradient(180deg,rgba(7,8,24,.45),rgba(7,8,24,.78) 78%),url("assets/hd12/room-clean.webp")}
-body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.72),rgba(7,8,24,.9) 75%),url("assets/hd12/room-clean.webp")}
-body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.4),rgba(7,8,24,.75) 78%),url("assets/hd12/boss-clean.webp")}
-body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.78),rgba(7,8,24,.92) 75%),url("assets/hd12/corridor-mid.webp")}
+body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 75%),url("../assets/hd97/ui/select-hall.webp")}
+body[data-bg="map"]{background-image:linear-gradient(180deg,rgba(7,8,24,.45),rgba(7,8,24,.78) 78%),url("../assets/hd12/room-clean.webp")}
+body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.72),rgba(7,8,24,.9) 75%),url("../assets/hd12/room-clean.webp")}
+body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.4),rgba(7,8,24,.75) 78%),url("../assets/hd12/boss-clean.webp")}
+body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.78),rgba(7,8,24,.92) 75%),url("../assets/hd12/corridor-mid.webp")}
 header{background:linear-gradient(180deg,rgba(19,26,68,.82),rgba(10,14,46,.88));}
 .card{background:linear-gradient(180deg,rgba(23,30,74,.86),rgba(14,19,52,.9));}
 .sel{background:linear-gradient(180deg,rgba(35,44,104,.92),rgba(20,27,72,.94))}
@@ -110,7 +110,7 @@ h2{text-shadow:0 2px 6px #000}
 }
 
 /* ===== v3 流程：主選單 / 立繪選角 / 探索 ===== */
-body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.35),rgba(7,8,24,.78) 78%),url("assets/hd94/ui/menu-castle.webp")}
+body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.35),rgba(7,8,24,.78) 78%),url("../assets/hd94/ui/menu-castle.webp")}
 .title-screen{min-height:calc(100vh - 40px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 12px;position:relative}
 .title-moon{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#fff6d8,#f3d27a 55%,#c9a227);box-shadow:0 0 60px #f3d27a99,0 0 140px #f3d27a55;margin-bottom:6px}
 .title-sub{letter-spacing:6px;color:var(--mut);margin:10px 0 0}
@@ -319,8 +319,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 
 /* ---- 按鈕：石材 + 金屬雕花邊（border-image）+ hover/按下/選中箭頭 ---- */
 button{position:relative;border:9px solid transparent;border-radius:2px;outline:1px solid #000;outline-offset:-1px;
- border-image:url("assets/ui/frame-button.png") 24 stretch;
- background-color:#141b48;background-image:linear-gradient(180deg,rgba(52,66,140,.55),rgba(10,13,40,.72)),url("assets/ui/stone-tile.png");
+ border-image:url("../assets/ui/frame-button.png") 24 stretch;
+ background-color:#141b48;background-image:linear-gradient(180deg,rgba(52,66,140,.55),rgba(10,13,40,.72)),url("../assets/ui/stone-tile.png");
  background-size:auto,128px 128px;color:var(--bone);min-height:48px;padding:6px 16px;
  font-family:"Noto Serif TC","PMingLiU",serif;font-weight:700;letter-spacing:2px;
  text-shadow:0 2px 3px #000;box-shadow:inset 0 2px 0 #ffffff30,inset 0 -8px 14px #000a,0 4px 10px #0009;
@@ -329,7 +329,7 @@ button:hover{filter:brightness(1.22)}
 button:active{transform:translateY(2px);box-shadow:inset 0 4px 12px #000c,inset 0 -2px 6px #0008}
 button:disabled{filter:grayscale(.75) brightness(.72);cursor:not-allowed}
 /* 開始遊戲對比修正：低對比金石紋理、無格線、深色粗字 */
-button.primary{background-color:#c9a227;background-image:linear-gradient(180deg,rgba(255,244,200,.28),rgba(122,86,8,.18)),url("assets/ui/stone-gold-tile.png");
+button.primary{background-color:#c9a227;background-image:linear-gradient(180deg,rgba(255,244,200,.28),rgba(122,86,8,.18)),url("../assets/ui/stone-gold-tile.png");
  background-size:auto,128px 128px;color:#201503;font-weight:900;text-shadow:0 1px 0 #fff3c4}
 .big.primary::before{content:"";position:absolute;left:12px;top:50%;width:0;height:0;
  border-top:8px solid transparent;border-bottom:8px solid transparent;border-left:13px solid var(--gold2);
@@ -339,19 +339,19 @@ button.primary{background-color:#c9a227;background-image:linear-gradient(180deg,
 
 /* ---- 面板：雙線金框雕花角 + 鉚釘 + 石板紋理 + 內陰影 ---- */
 .card,.student-menu{border:13px solid transparent;border-radius:2px;outline:1px solid #000;outline-offset:-1px;
- border-image:url("assets/ui/frame-panel.png") 30 stretch;
- background-color:#10163c;background-image:linear-gradient(180deg,rgba(28,36,88,.82),rgba(9,12,38,.9)),url("assets/ui/stone-tile.png");
+ border-image:url("../assets/ui/frame-panel.png") 30 stretch;
+ background-color:#10163c;background-image:linear-gradient(180deg,rgba(28,36,88,.82),rgba(9,12,38,.9)),url("../assets/ui/stone-tile.png");
  background-size:auto,128px 128px;padding:16px 18px;
  box-shadow:0 14px 34px #000d,inset 0 3px 0 #ffffff24,inset 0 -14px 24px #000b,inset 12px 0 24px #0007,inset -12px 0 24px #0007}
 .card::before{top:16px;left:18px}.card::after{bottom:16px;right:18px}
 h2{letter-spacing:3px;text-shadow:0 2px 0 #000,0 0 14px #c9a22755}
 h3{color:var(--gold2);letter-spacing:2px;text-shadow:0 2px 3px #000}
-.h2-rule{height:22px;background:url("assets/ui/divider.png") center/contain no-repeat;margin:0 0 8px;opacity:.95}
-input,select,textarea{background:#070b26 url("assets/ui/stone-tile.png");background-size:128px 128px;
+.h2-rule{height:22px;background:url("../assets/ui/divider.png") center/contain no-repeat;margin:0 0 8px;opacity:.95}
+input,select,textarea{background:#070b26 url("../assets/ui/stone-tile.png");background-size:128px 128px;
  border:2px solid var(--gold);outline:1px solid #000;border-radius:2px;min-height:48px;
  box-shadow:inset 0 4px 10px #000,inset 0 -2px 0 #ffffff1f;color:var(--bone)}
 input:focus,textarea:focus{border-color:var(--gold2);box-shadow:inset 0 4px 10px #000,0 0 0 2px #c9a22766}
-header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 128px;border-bottom:3px double var(--gold)}
+header{background:#0d1233 url("../assets/ui/stone-tile.png");background-size:128px 128px;border-bottom:3px double var(--gold)}
 .head-in button,.game-top button{min-height:48px;padding:4px 12px;font-size:15px}
 #hud,#gameHud{background:rgba(5,6,20,.72);border:1px solid var(--gold);outline:1px solid #000;
  padding:5px 12px;color:var(--gold2);letter-spacing:1px;box-shadow:inset 0 0 12px #000}
@@ -362,7 +362,7 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
 
 /* ---- 主選單標題美術字：金字紅影 + 月亮徽記 + 裝飾線 ---- */
 .title-moon{display:block;width:min(124px,16dvh);height:min(124px,16dvh);border-radius:0;
- background:url("assets/ui/moon-emblem.png") center/contain no-repeat;box-shadow:none;
+ background:url("../assets/ui/moon-emblem.png") center/contain no-repeat;box-shadow:none;
  filter:drop-shadow(0 0 18px #c9a22788)}
 .title-sub{color:var(--gold2);text-shadow:0 2px 4px #000;letter-spacing:8px;text-indent:8px}
 .game-title{background:linear-gradient(180deg,#fff4d6 0,#f3d27a 38%,#c9a227 62%,#8a6410 100%);
@@ -370,29 +370,29 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
  text-shadow:none;filter:drop-shadow(4px 4px 0 var(--wine)) drop-shadow(0 0 22px #c9a22766);
  letter-spacing:.14em;text-indent:.14em;font-weight:900}
 .title-rule{width:min(560px,86vw);height:clamp(20px,4dvh,34px);
- background:url("assets/ui/divider.png") center/contain no-repeat;margin:2px 0}
+ background:url("../assets/ui/divider.png") center/contain no-repeat;margin:2px 0}
 .title-chapter{position:relative;display:inline-block;text-indent:10px;color:var(--bone);text-shadow:0 2px 4px #000}
 .title-foot{background:rgba(5,6,20,.66);border:1px solid #c9a22788;padding:7px 16px;color:#d8dcf2}
 
 /* ---- 選角：拱窗框 + 職業徽記寶石 + 寶石刻度條 ---- */
 .arch-wrap{position:relative;width:fit-content;max-width:100%;margin:2px auto;padding:16px 30px 6px;
- background:linear-gradient(180deg,rgba(7,8,24,.55),rgba(7,8,24,.82)),url("assets/ui/stained-glass.png");
+ background:linear-gradient(180deg,rgba(7,8,24,.55),rgba(7,8,24,.82)),url("../assets/ui/stained-glass.png");
  background-size:auto,128px 128px;box-shadow:inset 0 0 34px #000}
 .arch-wrap::after{content:"";position:absolute;inset:0;pointer-events:none;
- background:url("assets/ui/arch-frame.png") center/100% 100% no-repeat}
+ background:url("../assets/ui/arch-frame.png") center/100% 100% no-repeat}
 .hero-preview{width:min(250px,38dvh);height:min(330px,50dvh)}
-.job{border:13px solid transparent;border-image:url("assets/ui/frame-panel.png") 30 stretch}
+.job{border:13px solid transparent;border-image:url("../assets/ui/frame-panel.png") 30 stretch}
 .job .portrait{position:relative;margin:-16px -18px 6px;padding:14px 10px 2px;border-bottom:3px double var(--gold);
- background:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.78)),url("assets/ui/stained-glass.png");
+ background:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.78)),url("../assets/ui/stained-glass.png");
  background-size:auto,128px 128px;box-shadow:inset 0 -16px 22px #000c,inset 0 3px 0 #ffffff22}
 .job .portrait::after{content:"";position:absolute;inset:4px 16px 0;pointer-events:none;
- background:url("assets/ui/arch-frame.png") center/100% 100% no-repeat}
+ background:url("../assets/ui/arch-frame.png") center/100% 100% no-repeat}
 .job .mini-hero{position:relative;z-index:1}
 .job h2::before{content:"";display:inline-block;width:22px;height:22px;margin-right:8px;vertical-align:-3px;
  background:center/contain no-repeat;image-rendering:auto;filter:drop-shadow(0 2px 3px #000)}
-#jobs .job:nth-child(1) h2::before{background-image:url("assets/ui/gem-blue.png")}
-#jobs .job:nth-child(2) h2::before{background-image:url("assets/ui/gem-green.png")}
-#jobs .job:nth-child(3) h2::before{background-image:url("assets/ui/gem-purple.png")}
+#jobs .job:nth-child(1) h2::before{background-image:url("../assets/ui/gem-blue.png")}
+#jobs .job:nth-child(2) h2::before{background-image:url("../assets/ui/gem-green.png")}
+#jobs .job:nth-child(3) h2::before{background-image:url("../assets/ui/gem-purple.png")}
 .job.sel{filter:brightness(1.14);box-shadow:0 0 0 2px var(--gold2),0 0 30px #c9a22799,inset 0 -14px 24px #000b}
 .job.sel .portrait::before{content:"";position:absolute;z-index:2;left:50%;top:2px;transform:translateX(-50%);
  border-left:11px solid transparent;border-right:11px solid transparent;border-top:15px solid var(--gold2);
@@ -438,10 +438,10 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
 .bar span{z-index:4;line-height:30px;color:#fff4d6;font-family:"Noto Serif TC",serif}
 .bar-gem{position:absolute;top:50%;width:26px;height:26px;z-index:5;transform:translateY(-50%);
  background:center/contain no-repeat;image-rendering:auto;filter:drop-shadow(0 2px 3px #000)}
-.bar-gem.gem-l{left:-13px;background-image:url("assets/ui/gem-red.png")}
-.bar-gem.gem-r{right:-13px;background-image:url("assets/ui/gem-red.png")}
-.mp-bar .bar-gem{background-image:url("assets/ui/gem-purple.png")}
-.exp-bar .bar-gem{background-image:url("assets/ui/gem-gold.png")}
+.bar-gem.gem-l{left:-13px;background-image:url("../assets/ui/gem-red.png")}
+.bar-gem.gem-r{right:-13px;background-image:url("../assets/ui/gem-red.png")}
+.mp-bar .bar-gem{background-image:url("../assets/ui/gem-purple.png")}
+.exp-bar .bar-gem{background-image:url("../assets/ui/gem-gold.png")}
 @keyframes barWhiteFlash{0%{filter:brightness(2.6) saturate(.2)}100%{filter:brightness(1)}}
 .bar-flash .bar-fill,.bar-flash #bossHpBar{animation:barWhiteFlash .38s ease-out}
 @keyframes barLowPulse{0%,100%{box-shadow:inset 0 4px 10px #000,0 0 4px #e5484d66}
@@ -453,24 +453,24 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
 /* ---- DOM HUD 浮層（已整併至檔尾 WP3 區塊） ---- */
 .tutorial-msg{top:calc(58px + env(safe-area-inset-top));max-width:min(540px,44vw);
  border:2px solid var(--gold);outline:1px solid #000;border-radius:2px;
- background:linear-gradient(180deg,rgba(16,20,56,.92),rgba(8,10,34,.94)),url("assets/ui/stone-tile.png");
+ background:linear-gradient(180deg,rgba(16,20,56,.92),rgba(8,10,34,.94)),url("../assets/ui/stone-tile.png");
  background-size:auto,128px 128px;color:var(--gold2);padding:7px 18px;box-shadow:0 8px 20px #000b}
 #battleMsg,#battleResult{background:rgba(5,6,20,.68);border:1px solid #c9a22777;padding:3px 14px}
 .kb-help{background:rgba(5,6,20,.66);border:1px solid #c9a22777;padding:5px 14px}
-.kbd{background:#141b48 url("assets/ui/stone-tile.png");background-size:128px 128px;
+.kbd{background:#141b48 url("../assets/ui/stone-tile.png");background-size:128px 128px;
  border:1px solid var(--gold);border-bottom-width:3px;border-radius:2px;color:var(--gold2)}
 
 /* ---- 對話/答題面板：羊皮紙 + 哥德框 ---- */
 .story,.motto{font-style:normal}
-.story{background:url("assets/ui/parchment.png");background-size:160px 160px;color:#3a2c18;
+.story{background:url("../assets/ui/parchment.png");background-size:160px 160px;color:#3a2c18;
  border:2px solid var(--gold);outline:1px solid #000;padding:12px 16px;font-weight:700;
  box-shadow:inset 0 0 24px #8a641055}
 #view-room .big,#scr-student .big{color:var(--gold2);text-shadow:0 2px 4px #000;letter-spacing:1px}
-#hintOut:not(:empty){background:url("assets/ui/parchment.png");background-size:160px 160px;color:#3a2c18;
+#hintOut:not(:empty){background:url("../assets/ui/parchment.png");background-size:160px 160px;color:#3a2c18;
  border:2px solid var(--gold);padding:10px 14px;font-weight:700}
 .motto{color:var(--gold2);padding-bottom:26px;
- background:url("assets/ui/divider.png") center bottom/min(420px,80%) 24px no-repeat}
-#clues{background:url("assets/ui/parchment.png");background-size:160px 160px;color:#3a2c18;
+ background:url("../assets/ui/divider.png") center bottom/min(420px,80%) 24px no-repeat}
+#clues{background:url("../assets/ui/parchment.png");background-size:160px 160px;color:#3a2c18;
  border:2px solid var(--gold);border-left:8px solid var(--wine);border-radius:2px;font-weight:700}
 #expLog{background:rgba(5,6,20,.6);border:1px solid #c9a22777;padding:8px 12px;margin-top:8px}
 
@@ -488,18 +488,18 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
 .dice-card button{margin-top:8px}
 .dice-out{display:flex;align-items:center;justify-content:center;margin:6px auto 14px;
  width:min(210px,64vw);height:168px;color:var(--gold2);font-weight:900;letter-spacing:2px;
- background:url("assets/ui/dice-medallion.png") center/contain no-repeat;
+ background:url("../assets/ui/dice-medallion.png") center/contain no-repeat;
  text-shadow:0 3px 5px #000,0 0 16px #c9a22777}
 .eq div{position:relative;border:2px solid var(--gold);outline:1px solid #000;border-radius:2px;
- background:linear-gradient(180deg,rgba(24,30,70,.88),rgba(9,12,38,.94)),url("assets/ui/stone-tile.png");
+ background:linear-gradient(180deg,rgba(24,30,70,.88),rgba(9,12,38,.94)),url("../assets/ui/stone-tile.png");
  background-size:auto,128px 128px;box-shadow:inset 0 0 16px #000b,inset 0 2px 0 #ffffff22;padding-top:16px}
 .eq div::before{content:"";position:absolute;left:50%;top:-11px;width:20px;height:20px;transform:translateX(-50%);
- background:url("assets/ui/gem-gold.png") center/contain no-repeat;image-rendering:auto}
-.eq div:nth-child(3n+2)::before{background-image:url("assets/ui/gem-blue.png")}
-.eq div:nth-child(3n)::before{background-image:url("assets/ui/gem-purple.png")}
+ background:url("../assets/ui/gem-gold.png") center/contain no-repeat;image-rendering:auto}
+.eq div:nth-child(3n+2)::before{background-image:url("../assets/ui/gem-blue.png")}
+.eq div:nth-child(3n)::before{background-image:url("../assets/ui/gem-purple.png")}
 .eq .slot{color:var(--gold2)}
-.room{border:13px solid transparent;border-image:url("assets/ui/frame-panel.png") 30 stretch}
-.room svg{background:linear-gradient(180deg,rgba(7,8,24,.35),rgba(7,8,24,.72)),url("assets/ui/stained-glass.png");
+.room{border:13px solid transparent;border-image:url("../assets/ui/frame-panel.png") 30 stretch}
+.room svg{background:linear-gradient(180deg,rgba(7,8,24,.35),rgba(7,8,24,.72)),url("../assets/ui/stained-glass.png");
  background-size:auto,128px 128px;border:2px solid var(--gold);padding:6px;
  clip-path:polygon(50% 0,92% 18%,100% 34%,100% 100%,0 100%,0 34%,8% 18%)}
 .room b{color:var(--gold2);letter-spacing:2px;text-shadow:0 2px 3px #000}
@@ -508,7 +508,7 @@ header{background:#0d1233 url("assets/ui/stone-tile.png");background-size:128px 
 
 #phaser-wrap{box-shadow:inset 0 0 0 3px #000}
 #rotateHint{background:radial-gradient(420px 300px at 50% 38%,#1a2050,#05060f)}
-.rotate-phone{border-color:var(--gold);background:#10163c url("assets/ui/stone-tile.png");background-size:128px 128px}
+.rotate-phone{border-color:var(--gold);background:#10163c url("../assets/ui/stone-tile.png");background-size:128px 128px}
 
 /* ---- 矮螢幕（手機橫向）不捲動保底 ---- */
 @media(max-height:520px){
@@ -862,27 +862,27 @@ main>section{height:100%;max-height:100dvh;min-height:0}
    本層在手機版明確重申並放大紋理對比，不用扁平色塊。 */
 
 /* ---- 背景：降低暗覆蓋，讓挖空透月/彩繪玻璃/城堡滿月真的看得見 ---- */
-body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.55) 82%),url("assets/hd94/ui/menu-castle.webp")}
-body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.22),rgba(7,8,24,.58) 82%),url("assets/hd97/ui/select-hall.webp")}
-body[data-bg="map"],body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.34),rgba(7,8,24,.68) 82%),url("assets/hd12/room-clean.webp")}
-body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.22),rgba(7,8,24,.58) 82%),url("assets/hd12/boss-clean.webp")}
-body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 82%),url("assets/hd12/corridor-mid.webp")}
+body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.55) 82%),url("../assets/hd94/ui/menu-castle.webp")}
+body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.22),rgba(7,8,24,.58) 82%),url("../assets/hd97/ui/select-hall.webp")}
+body[data-bg="map"],body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.34),rgba(7,8,24,.68) 82%),url("../assets/hd12/room-clean.webp")}
+body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.22),rgba(7,8,24,.58) 82%),url("../assets/hd12/boss-clean.webp")}
+body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 82%),url("../assets/hd12/corridor-mid.webp")}
 
 /* ---- 石板面板/按鈕：雕花金框 border-image + 石紋放大、覆蓋減半 ---- */
 button,.main-tabs button,.sub-tabs button,.game-top button,.head-in button{
- border:9px solid transparent;border-image:url("assets/ui/frame-button.png") 24 stretch;
+ border:9px solid transparent;border-image:url("../assets/ui/frame-button.png") 24 stretch;
  background-color:rgba(16,20,52,.72);
- background-image:linear-gradient(180deg,rgba(66,82,160,.34),rgba(8,10,34,.48)),url("assets/ui/stone-tile.png");
+ background-image:linear-gradient(180deg,rgba(66,82,160,.34),rgba(8,10,34,.48)),url("../assets/ui/stone-tile.png");
  background-size:auto,96px 96px;
  box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -8px 14px rgba(0,0,0,.62),0 4px 10px rgba(0,0,0,.55)}
 button.primary{
  background-color:rgba(168,124,24,.9);
- background-image:linear-gradient(180deg,rgba(255,244,200,.34),rgba(122,86,8,.22)),url("assets/ui/stone-gold-tile.png");
+ background-image:linear-gradient(180deg,rgba(255,244,200,.34),rgba(122,86,8,.22)),url("../assets/ui/stone-gold-tile.png");
  background-size:auto,96px 96px}
 .card,.student-menu,.job,.room,.install-card,.tutorial-msg{
- border:13px solid transparent;border-image:url("assets/ui/frame-panel.png") 30 stretch;
+ border:13px solid transparent;border-image:url("../assets/ui/frame-panel.png") 30 stretch;
  background-color:rgba(13,17,46,.78);
- background-image:linear-gradient(180deg,rgba(40,50,112,.42),rgba(7,9,32,.58)),url("assets/ui/stone-tile.png");
+ background-image:linear-gradient(180deg,rgba(40,50,112,.42),rgba(7,9,32,.58)),url("../assets/ui/stone-tile.png");
  background-size:auto,112px 112px;
  box-shadow:0 14px 34px rgba(0,0,0,.62),inset 0 3px 0 rgba(255,255,255,.18),
   inset 0 -14px 24px rgba(0,0,0,.62),inset 12px 0 24px rgba(0,0,0,.42),inset -12px 0 24px rgba(0,0,0,.42)}
@@ -891,12 +891,12 @@ button.primary{
 .room-card,.student-card{padding:8px 14px}
 .preview-card{padding:4px 8px}
 .job .portrait,.arch-wrap{
- background-image:linear-gradient(180deg,rgba(7,8,24,.24),rgba(7,8,24,.52)),url("assets/ui/stained-glass.png");
+ background-image:linear-gradient(180deg,rgba(7,8,24,.24),rgba(7,8,24,.52)),url("../assets/ui/stained-glass.png");
  background-size:auto,112px 112px}
 /* 羊皮紙：紋理放大 + 內陰影邊，不用扁平米色 */
 .story,#clues,#hintOut:not(:empty){
- background-image:url("assets/ui/parchment.png");background-size:220px 220px;
- border:9px solid transparent;border-image:url("assets/ui/frame-button.png") 24 stretch;
+ background-image:url("../assets/ui/parchment.png");background-size:220px 220px;
+ border:9px solid transparent;border-image:url("../assets/ui/frame-button.png") 24 stretch;
  box-shadow:inset 0 0 30px rgba(122,86,8,.45),inset 0 2px 0 rgba(255,255,255,.5),0 6px 16px rgba(0,0,0,.5);
  color:#3a2c18;font-weight:600;text-shadow:none}
 /* 寶石血條 */
@@ -912,9 +912,9 @@ button.primary{
 .tutorial-msg{top:calc(52px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
  transition:opacity .8s ease}
 #battleMsg,#battleResult{left:50%;transform:translateX(-50%);bottom:auto;
- background-image:linear-gradient(180deg,rgba(40,50,112,.42),rgba(7,9,32,.58)),url("assets/ui/stone-tile.png");
+ background-image:linear-gradient(180deg,rgba(40,50,112,.42),rgba(7,9,32,.58)),url("../assets/ui/stone-tile.png");
  background-size:auto,96px 96px;border:7px solid transparent;
- border-image:url("assets/ui/frame-button.png") 24 stretch;
+ border-image:url("../assets/ui/frame-button.png") 24 stretch;
  padding:2px 14px;transition:opacity .8s ease}
 #battleMsg{top:calc(96px + env(safe-area-inset-top))}
 #battleResult{top:calc(140px + env(safe-area-inset-top))}
@@ -974,7 +974,7 @@ button.primary{
 /* --- 5) 搖桿球頭像素質感：金石像素紋理 + 硬邊高光 --- */
 #joyKnob{image-rendering:auto;
  background-image:radial-gradient(circle at 36% 30%,rgba(255,244,214,.55),rgba(201,162,39,.28) 52%,rgba(90,61,4,.5) 100%),
-  url("assets/ui/stone-gold-tile.png");
+  url("../assets/ui/stone-gold-tile.png");
  background-size:auto,30px 30px;
  box-shadow:0 6px 18px rgba(0,0,0,.55),inset 0 0 0 3px rgba(90,61,4,.55),
   inset 0 -10px 0 rgba(90,61,4,.35),inset 0 6px 0 rgba(255,244,214,.35),
@@ -1103,7 +1103,7 @@ button.primary{
 
 /* ===== v16 Gemini 真實截圖退件修復 ===== */
 /* Boss 像素 sprite（boss-messenger 16幀 idle0-3），取代向量佔位 */
-#bossFace{aspect-ratio:1/1;background-image:url("assets/sprites2/boss-messenger.png");
+#bossFace{aspect-ratio:1/1;background-image:url("../assets/sprites2/boss-messenger.png");
  background-repeat:no-repeat;background-size:1600% 100%;background-position:0% 50%;
  image-rendering:auto;animation:bossFloat 3.2s ease-in-out infinite,bossIdle .8s steps(4) infinite}
 @keyframes bossIdle{from{background-position-x:0%}to{background-position-x:26.666%}}
@@ -1230,13 +1230,13 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 #phaser-wrap canvas{filter:contrast(1.03) saturate(1.05)}
 #bossFace{filter:contrast(1.06) saturate(1.07) drop-shadow(0 12px 16px rgba(0,0,0,.75))}
 /* ===== v12 高解析現代精緻哥德繪畫風（撤馬賽克/柔焦） ===== */
-body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.16),rgba(7,8,24,.52) 82%),url("assets/hd94/ui/menu-castle.webp")}
-body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.2),rgba(7,8,24,.55) 82%),url("assets/hd97/ui/select-hall.webp")}
-body[data-bg="map"],body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.32),rgba(7,8,24,.66) 82%),url("assets/hd12/room-clean.webp")}
-body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.2),rgba(7,8,24,.55) 82%),url("assets/hd12/boss-clean.webp")}
-body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.4),rgba(7,8,24,.7) 82%),url("assets/hd97/ui/select-hall.webp")}
+body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.16),rgba(7,8,24,.52) 82%),url("../assets/hd94/ui/menu-castle.webp")}
+body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.2),rgba(7,8,24,.55) 82%),url("../assets/hd97/ui/select-hall.webp")}
+body[data-bg="map"],body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.32),rgba(7,8,24,.66) 82%),url("../assets/hd12/room-clean.webp")}
+body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.2),rgba(7,8,24,.55) 82%),url("../assets/hd12/boss-clean.webp")}
+body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.4),rgba(7,8,24,.7) 82%),url("../assets/hd97/ui/select-hall.webp")}
 
-#bossFace{aspect-ratio:426/900;background-image:url("assets/hd12/boss-messenger.webp");background-size:contain;background-repeat:no-repeat;background-position:center bottom;filter:drop-shadow(0 12px 16px rgba(0,0,0,.75))}
+#bossFace{aspect-ratio:426/900;background-image:url("../assets/hd12/boss-messenger.webp");background-size:contain;background-repeat:no-repeat;background-position:center bottom;filter:drop-shadow(0 12px 16px rgba(0,0,0,.75))}
 .hero-preview,.job .mini-hero{background-size:contain;background-repeat:no-repeat;background-position:center bottom;filter:drop-shadow(0 8px 12px rgba(0,0,0,.65))}
 img{image-rendering:auto}
 #bossFace{width:min(104px,26dvh)}
@@ -1247,14 +1247,14 @@ button,.main-tabs button,.sub-tabs button,.game-top button,.head-in button,
 .card,.student-menu,.job,.room,.install-card,.tutorial-msg,#battleMsg,#battleResult{
  border-image:none!important;border:1.5px solid rgba(201,162,39,.75)!important;border-radius:6px;
  background-color:rgba(13,17,46,.82);
- background-image:linear-gradient(180deg,rgba(28,36,88,.55),rgba(7,9,32,.72)),url("assets/hd13/ui-stone.webp")!important;
+ background-image:linear-gradient(180deg,rgba(28,36,88,.55),rgba(7,9,32,.72)),url("../assets/hd13/ui-stone.webp")!important;
  background-size:auto,340px 340px!important;
  box-shadow:inset 0 1px 0 rgba(255,244,214,.28),inset 0 0 0 1px rgba(0,0,0,.55),inset 0 -10px 18px rgba(0,0,0,.5),0 6px 16px rgba(0,0,0,.5)}
 button.primary{
- background-image:linear-gradient(180deg,rgba(255,244,200,.32),rgba(122,86,8,.28)),url("assets/hd13/ui-stone.webp")!important;
+ background-image:linear-gradient(180deg,rgba(255,244,200,.32),rgba(122,86,8,.28)),url("../assets/hd13/ui-stone.webp")!important;
  background-size:auto,340px 340px!important;border-color:rgba(255,244,214,.9)!important}
-input,select,textarea,header,.kbd{background-image:url("assets/hd13/ui-stone.webp")!important;background-size:340px 340px!important}
-.job .portrait,.arch-wrap{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.5)),url("assets/hd97/ui/select-hall.webp")!important;background-size:auto,cover!important}
+input,select,textarea,header,.kbd{background-image:url("../assets/hd13/ui-stone.webp")!important;background-size:340px 340px!important}
+.job .portrait,.arch-wrap{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.5)),url("../assets/hd97/ui/select-hall.webp")!important;background-size:auto,cover!important}
 .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff4d6,#e5484d 45%,#7a0f24 100%)!important;border-radius:50%}
 .mp-bar .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff,#a87ef0 45%,#3b1d7a 100%)!important}
 .exp-bar .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff4d6,#f3d27a 45%,#7a5608 100%)!important}
@@ -1627,7 +1627,7 @@ body[data-input="touch"] .touch{display:block}
 #sh{color:var(--gold2);font-size:clamp(16px,2.5dvh,26px)}
 #sh:empty{display:none}
 #view-room .room-card,#scr-student .student-card,#bossWrap{
- background-image:radial-gradient(ellipse at 50% 15%,#22315dd4 0%,#0e1534ed 57%,#090d22f5 100%),url("assets/hd12/room-clean.webp")!important;
+ background-image:radial-gradient(ellipse at 50% 15%,#22315dd4 0%,#0e1534ed 57%,#090d22f5 100%),url("../assets/hd12/room-clean.webp")!important;
  background-size:cover!important;background-position:center}
 #view-room .reveal{padding:.55em 1em;border:1px solid #edc77888;border-radius:6px;background:#0c11299e}
 #view-room .story{color:#392817}
@@ -1699,7 +1699,7 @@ body[data-input="touch"] .touch{display:block}
 .weapon-icon{display:inline-grid;place-items:center;vertical-align:middle;flex:none}
 .weapon-icon img{grid-area:1/1;object-fit:contain}
 .weapon-icon:has(img[src$="weapon-mechanic.webp"])::after{
- content:"";grid-area:1/1;width:100%;height:100%;background:center/contain no-repeat url("assets/hd14/weapon-mechanic.webp");
+ content:"";grid-area:1/1;width:100%;height:100%;background:center/contain no-repeat url("../assets/hd14/weapon-mechanic.webp");
  transform:rotate(-37deg)}
 .weapon-icon img[src$="weapon-mechanic.webp"]{transform:rotate(37deg)}
 #tAtk .weapon-icon{height:calc(var(--vis)*.76);width:calc(var(--vis)*.76)}
@@ -1864,9 +1864,9 @@ body.layout-editing #scr-game #dashHint,body.layout-editing #scr-game #battleRes
 .skill-transform .skill-ico{width:calc(var(--vis)*.62);height:calc(var(--vis)*.62)}
 .ico-wolf,.ico-bat,.ico-mist{background:center/contain no-repeat;
  filter:brightness(1.8) saturate(1.4) drop-shadow(0 0 4px rgba(243,210,122,.7)) drop-shadow(0 1px 2px #000)}
-.ico-wolf{background-image:url("assets/hd94/ui/ico-wolf.webp")}
-.ico-bat{background-image:url("assets/hd94/ui/ico-bat.webp")}
-.ico-mist{background-image:url("assets/hd94/ui/ico-mist.webp")}
+.ico-wolf{background-image:url("../assets/hd94/ui/ico-wolf.webp")}
+.ico-bat{background-image:url("../assets/hd94/ui/ico-bat.webp")}
+.ico-mist{background-image:url("../assets/hd94/ui/ico-mist.webp")}
 .skill-jump .ico-jump{position:relative;width:calc(var(--vis)*.5);height:calc(var(--vis)*.5);filter:none}
 .skill-jump .ico-jump::before{content:"";position:absolute;left:6%;top:12%;width:88%;height:76%;
  background:linear-gradient(180deg,#fff3c4,#f3c94f 55%,#b97f14);clip-path:polygon(0 78%,50% 8%,100% 78%,100% 100%,50% 34%,0 100%);
@@ -3497,7 +3497,7 @@ body.in-puzzle .tip-row .tutorial-msg.hint-faded::after{font-size:14px;line-heig
  #scr-game{--stage-h:calc(100vw / 2.06);--stage-gap:calc(100% - var(--stage-h));
   --stage-bottom:calc(var(--stage-gap)*.7);--stage-top:calc(var(--stage-gap) - var(--stage-bottom));
   background-color:#0a0c1c;
-  background-image:linear-gradient(180deg,rgba(4,5,16,.52) 0,rgba(10,12,34,.22) 30%,rgba(10,12,34,.26) 70%,rgba(2,3,10,.74) 100%),url("assets/hd13/ui-stone.webp");
+  background-image:linear-gradient(180deg,rgba(4,5,16,.52) 0,rgba(10,12,34,.22) 30%,rgba(10,12,34,.26) 70%,rgba(2,3,10,.74) 100%),url("../assets/hd13/ui-stone.webp");
   background-size:100% 100%,340px 340px}
  body[data-input="keyboard"] #scr-game{--stage-bottom:min(46px,calc(var(--stage-gap)*.45))}
  #scr-game #phaser-wrap{top:var(--stage-top);bottom:auto;height:var(--stage-h)!important}

@@ -2,7 +2,7 @@
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.join(__dirname, '..'), box = { document: {}, window: {} };
 vm.createContext(box);
-vm.runInContext(fs.readFileSync(path.join(root, 'gear.js'), 'utf8') + ';globalThis.out={GEAR,GEAR_SLOTS,GEAR_RARE,GEAR_SETS,LOOT,LOOT_MOBS,GUARD_THEME,LEGEND_ARM,lootTable,gearById}', box);
+vm.runInContext(fs.readFileSync(path.join(root, 'js/hero/gear.js'), 'utf8') + ';globalThis.out={GEAR,GEAR_SLOTS,GEAR_RARE,GEAR_SETS,LOOT,LOOT_MOBS,GUARD_THEME,LEGEND_ARM,lootTable,gearById}', box);
 const { GEAR, GEAR_SLOTS, GEAR_RARE, GEAR_SETS, LOOT, LOOT_MOBS, GUARD_THEME, LEGEND_ARM, lootTable, gearById } = box.out;
 const MOB = { skeleton: '骷髏兵', grimoire: '飛魔書', gargoyle: '石像鬼', imp: '信件小鬼', 'pro-01': '城門守衛', 'pro-02': '信使大廳守衛', 'pro-03': '地圖室守衛', 'pro-04': '分揀室守衛', 'pro-05': '回信室守衛', 'ch1-stack': '疊石庭守衛', 'ch1-frames': '懸門畫廊守衛', 'ch1-giant': '石巨人之廳守衛', boss: '迷途信使（獎勵戰）' };
 const ROOM = { 'pro-01': '城門', 'pro-02': '信使大廳', 'pro-03': '地圖室', 'pro-04': '分揀室', 'pro-05': '回信室' };

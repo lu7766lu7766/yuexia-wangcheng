@@ -4,10 +4,10 @@
    2. 首字花牌 .cap：第一個字放大，壓在藍底金花磚上，金色藤蔓從後面長出來。
       哪些地方要用，寫在 ui-v97.js 的清單，不用改 HTML。
    這份要排在 ui-v95.css 前面：層裡的 !important 是「先宣告的贏」。 */
-@font-face{font-family:"Noto Serif TC";src:url("assets/hd97/font/wangcheng-serif-900.woff2") format("woff2");font-weight:400 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Noto Serif TC";src:url("../assets/hd97/font/wangcheng-serif-900.woff2") format("woff2");font-weight:400 900;font-style:normal;font-display:swap}
 @layer ui97,ui95;
 @layer ui97{
-:root{--vine:url("assets/hd97/ui/vine.webp");--initial:url("assets/hd97/ui/initial.webp");--portrait-frame:url("assets/hd97/ui/frame-gold.webp");
+:root{--vine:url("../assets/hd97/ui/vine.webp");--initial:url("../assets/hd97/ui/initial.webp");--portrait-frame:url("../assets/hd97/ui/frame-gold.webp");
  --ink-edge:0 0 2px #000,1px 1px 0 #05061a,-1px 1px 0 #05061a,1px -1px 0 #05061a,-1px -1px 0 #05061a,0 3px 5px #000c}
 
 /* ---------- 首字花牌 ---------- */

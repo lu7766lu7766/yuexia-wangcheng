@@ -24,7 +24,7 @@ async function open(t, { w = 844, h = 390, touch = true, live = false } = {}) {
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     const full = path.join(ROOT, file);
-    if (live && file === 'game.js') {
+    if (live && file === 'js/core/game.js') {
       return route.fulfill({
         contentType: 'text/javascript; charset=utf-8',
         body: fs.readFileSync(full, 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}').replace('trial:true}', 'trial:false}')

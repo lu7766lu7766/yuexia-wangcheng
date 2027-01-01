@@ -1,7 +1,7 @@
 /* v97 T-47②：戰士鐵鎚每一格都有透視，揮擊時鎚頭會轉，不是一直側面朝人。純資料檢查，不開瀏覽器。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const ctx = vm.createContext({ Math, console });
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'gear.js'), 'utf8') + ';globalThis.A=WEAPON_ANCHORS', ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/hero/gear.js'), 'utf8') + ';globalThis.A=WEAPON_ANCHORS', ctx);
 for (const art of ['builder-m', 'builder-f']) test('戰士鐵鎚透視：' + art, () => {
   for (const act of ['atk1', 'atk2', 'atk3', 'quake']) {
     const list = ctx.A[art][act].filter(Boolean), w = list.map(a => a[3]);

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const TRACKS = JSON.parse(read('music.js').match(/\/\*MUSIC\*\/(.*?)\/\*MUSIC\*\//)[1]);
+const TRACKS = JSON.parse(read('js/audio/music.js').match(/\/\*MUSIC\*\/(.*?)\/\*MUSIC\*\//)[1]);
 
 async function open(t, { noMusic = false, init } = {}) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
@@ -95,13 +95,13 @@ test('v77 音樂與音效可以分開調，記得住；靜音一次管兩種；�
 
 test('v77 敵人預警、答對、答錯、領獎各有自己的聲音，不再互借', () => {
   const game = require('../tools/game-source.cjs').gameSource();
-  const src = [game, ...['quest.js', 'quest-foes.js', 'boss.js', 'level.js', 'gear.js', 'slots.js', 'music.js'].map(read)].join('\n');
+  const src = [game, ...['js/foes/quest.js', 'js/foes/quest-foes.js', 'js/foes/boss.js', 'js/hero/level.js', 'js/hero/gear.js', 'js/core/slots.js', 'js/audio/music.js'].map(read)].join('\n');
   assert.ok(!/playSfx\("reveal"\)/.test(src), '「領獎」音不再到處借用');
   const files = JSON.parse(game.match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
   const used = new Set([...src.matchAll(/playCue\("([a-z-]+)"/g)].map(m => m[1]));
   for (const n of used) assert.ok(files[n], '沒有音檔：' + n);
   assert.ok(used.size >= 22, '情境音效 ' + used.size);
-  assert.match(read('quest.js'), /this\.boss\.setFlipX\(dir>0\);playCue\("foe-warn"\)/); assert.match(read('quest.js'), /this\.fails\+\+;this\.fires=\[0,0\];playCue\("quiz-wrong"\)/);
+  assert.match(read('js/foes/quest.js'), /this\.boss\.setFlipX\(dir>0\);playCue\("foe-warn"\)/); assert.match(read('js/foes/quest.js'), /this\.fails\+\+;this\.fires=\[0,0\];playCue\("quiz-wrong"\)/);
 });
 
 test('v77 過關短句播放中也能關音樂、老師開教材就停；看過教材再開地圖只退小聲；切背景時不播舊曲；解碼環境只開一個', { timeout: 120000 }, async t => {

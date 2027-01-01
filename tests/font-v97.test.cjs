@@ -5,7 +5,7 @@ const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(R
 const body = t => t.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, '');
 
 test('粗明體涵蓋畫面上所有的中文字', () => {
-  const css = read('ui-v97.css'), file = css.match(/url\("(assets\/[^"]+\.woff2)"\)/)[1], have = new Set(read(file.replace('.woff2', '.txt')));
+  const css = read('css/ui-v97.css'), file = css.match(/url\("\.\.\/(assets\/[^"]+\.woff2)"\)/)[1], have = new Set(read(file.replace('.woff2', '.txt')));
   assert.ok(fs.statSync(path.join(ROOT, file)).size > 100e3);
   const html = read('index.html'), files = [...html.matchAll(/<script\b[^>]*?\ssrc="([^"?]+)/g)].map(m => m[1]).filter(f => !/phaser/.test(f));
   assert.ok(files.length > 50);

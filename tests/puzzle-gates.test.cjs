@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
-const Gates = require("../puzzle-gates.js");
+const Gates = require("../js/puzzles/puzzle-gates.js");
 
 const FORBID_WEB_TERMS = /瀏覽器|伺服器|請求|回應|網址|網域|DNS|狀態碼|HTML|標籤|HTTP|\bIP\b|\bURL\b/i;
 const SVG_DIR = process.env.SVG_DIR || require("node:path").join(require("node:os").tmpdir(), "yunxia-gate-svg");
@@ -108,7 +108,7 @@ function play(state, ...seq) {
 }
 
 test("基本規範：瀏覽器載入、無網頁名詞、盤面上限、把手對齊與間距、單跳 ≤115px、交叉 ≤1", () => {
-  const src = fs.readFileSync(path.join(__dirname, "..", "puzzle-gates.js"), "utf8");
+  const src = fs.readFileSync(path.join(__dirname, "..", "js/puzzles/puzzle-gates.js"), "utf8");
   assert.doesNotMatch(src.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, "").replace(/url\(#/g, ""), FORBID_WEB_TERMS);
   const ctx = vm.createContext({});
   vm.runInContext(src, ctx);

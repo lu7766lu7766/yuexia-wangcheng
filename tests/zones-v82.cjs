@@ -457,7 +457,7 @@ test('隨時可中斷：重新整理、關掉分頁再繼續都回到停下的�
   let page = await open(t); const ctx = page.context(), errors = [];
   t.after(() => assert.deepEqual(errors, []));
   /* 正式開關還關著：測試裡重新載入也要是打開的 */
-  const prepare = p => p.route('**/zones.js*', r => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(ROOT, 'zones.js'), 'utf8').replace('on:false,stage', 'on:true,stage') }));
+  const prepare = p => p.route('**/zones.js*', r => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(ROOT, 'js/rooms/zones.js'), 'utf8').replace('on:false,stage', 'on:true,stage') }));
   await prepare(page); await start(page); await jump(page, 'water1', 'back');
   await page.evaluate(() => battleScene.quest.solve('water1'));
   const auto = () => page.evaluate(() => { const d = JSON.parse(localStorage.getItem(AUTO_STORE)).data; return [d.resumeAt.id, d.quest['pro-01'].world.here, d.quest['pro-01'].world.solved]; });

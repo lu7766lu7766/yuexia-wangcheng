@@ -168,7 +168,7 @@ test('v88 回信室：全 10 房註冊、Castle.check、離線清單、無網頁
   for (const f of fs.readdirSync(path.join(ROOT, 'assets/hd88')).filter(n => n.endsWith('.webp'))) {
     assert.ok(sw.includes(`assets/hd88/${f}`), 'sw.js 缺 ' + f);
   }
-  const src = fs.readFileSync(path.join(ROOT, 'zone-reply.js'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'js/zones/zone-reply.js'), 'utf8');
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*/g, '').replace(/\$\{[^}]*\}/g, '');
   for (const bad of ['HTTP', 'HTML', '<h1>', '<p>', '瀏覽器', '伺服器', '標籤']) {
     const re = /^[A-Za-z]+$/.test(bad) ? new RegExp('\\b' + bad + '\\b') : null;

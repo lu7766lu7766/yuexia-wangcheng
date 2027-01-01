@@ -11,7 +11,7 @@ console.log('受測目錄：', ROOT);
 
 const PW = 'Test-pass 99', SALT = '00112233445566778899aabbccddeeff';
 const KEY = JSON.stringify({ salt: SALT, rounds: 1000, hash: crypto.pbkdf2Sync('testpass99', Buffer.from(SALT, 'hex'), 1000, 32, 'sha256').toString('hex') });
-const teacherSource = fs.readFileSync(path.join(ROOT, 'teacher.js'), 'utf8');
+const teacherSource = fs.readFileSync(path.join(ROOT, 'js/story/teacher.js'), 'utf8');
 
 async function open(t, { w = 1280, h = 720, touch = false, block = [] } = {}) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] });
@@ -29,7 +29,7 @@ async function open(t, { w = 1280, h = 720, touch = false, block = [] } = {}) {
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (block.includes(file)) return route.abort();
-    if (file === 'teacher.js') return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: teacherSource.replace(/\/\*KEY\*\/.*?\/\*KEY\*\//, KEY) });
+    if (file === 'js/story/teacher.js') return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: teacherSource.replace(/\/\*KEY\*\/.*?\/\*KEY\*\//, KEY) });
     const full = path.join(ROOT, file);
     return fs.existsSync(full) ? route.fulfill({ path: full }) : route.fulfill({ status: 404, body: '' });
   });
@@ -62,7 +62,7 @@ test('v82 學生端沒有黑板捷徑：呼叫 showBoss 直進戰場；缺資源
   assert.deepEqual(r, { viewBossHidden: true, boardButtons: 0, topVis: true, menuBtnVis: true, oldBtnsGone: true });
 
   // 缺題庫資源（攔截 boss.js）→ 絕不退回黑板，顯示 #bossMissingPanel
-  const bare = await open(t, { block: ['boss.js'] });
+  const bare = await open(t, { block: ['js/foes/boss.js'] });
   await bare.evaluate(async () => {
     await showSelect(); pickJob('builder'); pickGender('男版');
     S.tutorialDone = true; FOES.off = true; S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; save();

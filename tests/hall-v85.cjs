@@ -185,7 +185,7 @@ test('v85 大廳：分區資料檢查通過、素材、音效與程式列進離�
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   assert.ok(r.sfx.every(Boolean), '大廳音效都要登記在 SFX_FILES');
   r.tex.push(...r.sfx);
-  for (const f of [...r.tex, 'puzzle-pipes.js', 'zone-puzzle.js', 'zone-guard.js', 'zone-hall-pipes.js', 'zone-hall.js']) {
+  for (const f of [...r.tex, 'js/puzzles/puzzle-pipes.js', 'js/rooms/zone-puzzle.js', 'js/rooms/zone-guard.js', 'js/zones/zone-hall-pipes.js', 'js/zones/zone-hall.js']) {
     assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
     assert.ok(fs.existsSync(path.join(ROOT, f)), '沒有檔案 ' + f);
   }

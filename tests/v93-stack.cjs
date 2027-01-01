@@ -3,7 +3,7 @@
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
-const P = require(path.join(ROOT, 'puzzle-stack.js'));
+const P = require(path.join(ROOT, 'js/puzzles/puzzle-stack.js'));
 const JOBS = ['builder', 'mechanic', 'appraiser'];
 const SHOTS = process.env.SHOTS || '';
 const COLUMNS = ['城門', '信使大廳', '地圖室', '分揀室', '回信室', '疊石庭', '懸門畫廊', '石巨人之廳'];
