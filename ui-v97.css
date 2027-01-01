@@ -125,3 +125,10 @@ button:where(:not(.skill,.hud-ico,.slot,.job-card,.key-slot,.gear-card,.gear-lac
 /* Boss 題目的羊皮紙是整段的字，維持一般粗細 */
 #bossUi .bf-page{font-family:"Songti TC","PMingLiU","MingLiU",Georgia,serif}
 @media(prefers-reduced-motion:reduce){#scr-title .title-main button,#pausePanel .ui-char-nav .cap::before{transition:none!important}#scr-title .title-main button:not(.title-back):is(:hover,:focus-visible){transform:none!important}}
+
+/* ---------- 設定「畫面」：三個選項排成一列，矮手機不用捲就看得到 ---------- */
+#settingsPanel #setPower{display:flex;flex-wrap:wrap;gap:4px 14px}
+#settingsPanel #setPower legend{float:left;width:100%}
+#settingsPanel #setPower label{flex:1 1 0;min-width:150px}
+#setPower label span{display:grid;line-height:1.25}
+#setPower small{font-size:12px;opacity:.8}

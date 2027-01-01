@@ -22,7 +22,7 @@ async function open(t, job = 'builder', lv = 20, viewport = { width: 1280, heigh
     const run = n => { for (let i = 0; i < n; i++) step(); };
     const mobs = s.mobs.getChildren(); mobs.forEach(m => { m.body.enable = false; m.setPosition(-900, 0); });
     const m = mobs[0], hits = [], old = s.damageMob;
-    s.damageMob = function (t, dmg, face, crit, stage) { hits.push({ t, dmg, stage }); return old.call(this, t, dmg, face, crit, stage, 0); };
+    s.damageMob = function (t, dmg, face, crit, stage, knock, impact, hit) { hits.push({ t, dmg, stage }); return old.call(this, t, dmg, face, crit, stage, 0, impact, hit); }; /* hit 一定要傳：弱點看它 */
     const put = x => { m.body.enable = true; m.body.moves = false; m.setPosition(x, 416).setData({ hp: 1e6, maxhp: 1e6, home: x, dead: false, lockUntil: Infinity }); m.body.updateFromGameObject(); };
     const ready = () => {
       s.clearBoomerang?.(); s.clearAttacks(); s.clearClassActions(); s.cast = null; s.comboRestUntil = 0; s.atkPoseUntil = 0; s.comboStage = -1; s.lastAtk = -1e9;
@@ -147,13 +147,16 @@ for (const job of JOBS)
     const r = await page.evaluate(() => {
       const { s, step, m, put, ready, run } = tv, job = S.job, dist = job === 'appraiser' ? 210 : 80;
       S.loot.own = GEAR.map(g => g.id);
-      const measure = low => {
-        const target = () => { ready(); s.hp = low ? s.maxhp * .3 : s.maxhp; put(s.hero.x + dist); };
+      /* kind：三類弱點各量一種；會飛的用跳擊打（弱點），其餘站著連打 */
+      const measure = (low, kind = 'skeleton') => {
+        const jump = kind === 'imp';
+        const target = () => { ready(); s.hp = low ? s.maxhp * .3 : s.maxhp; s.invulnUntil = 1e15; put(s.hero.x + dist); m.setData('kind', kind); if (jump) { m.setPosition(m.x, GROUND_Y - 118); m.body.updateFromGameObject(); } };
         target(); s.startMagic(1); const from = s.time.now; let spent = 0; step();
         while (s.time.now - from < 3000) { if (!spent && !s.cast && s.time.now >= s.atkPoseUntil && s.time.now >= (s.lockUntil || 0)) spent = s.time.now - from; step(); }
         const ult = 1e6 - m.getData('hp');
         target(); const start = s.time.now; if (Talents.has('riposte')) s.riposteUntil = start + 1500;
-        while (s.time.now - start < spent + 400) { if (s.time.now - start < spent) s.attack(1); step(); }
+        while (s.time.now - start < spent + 400) { if (s.time.now - start < spent) { if (jump && s.hero.body.blocked.down) BattleInput.jump = BattleInput.jumpTap = true; else s.attack(1); } step(); }
+        BattleInput.jump = false;
         return +(ult / (1e6 - m.getData('hp'))).toFixed(2);
       };
       const rows = [];
@@ -164,6 +167,7 @@ for (const job of JOBS)
           S.loot.temper = Object.fromEntries([S.loot.wear.weapon[job], o, b, c, a].filter(id => id && Temper.can(gearById(id))).map(id => [id, 2]));
           S.hero.picks = picks; s.applyGear(); rows.push([w, o, picks[20], measure()]);
           if (c === 'c-rage') rows.push([w, o + '血少', picks[20], measure(true)]);
+          if (picks[20] === 'b' && (w === 0 || c === 'c-fire')) for (const kind of ['imp', 'grimoire']) rows.push([w, o + kind, 'b', measure(false, kind)]);
         }
       return rows;
     });
@@ -179,6 +183,10 @@ test('v97 裝備畫面的等級分頁：亮點、按兩下選定、小螢幕放�
     assert.ok(await page.locator('[data-gear-tab="level"].talent-dot').count(), '還沒選要有亮點');
     /* 只看有沒有 class 不夠：樣式分層曾經把亮點蓋掉 */
     assert.deepEqual(await page.evaluate(() => ['[data-gear-tab="level"]', '[data-main-tab="equip"]'].map(q => getComputedStyle(document.querySelector(q), '::after').content)), ['""', '""'], '亮點要真的畫得出來');
+    /* 暫停選單的「裝備」旁邊也要看得到（以前被遊標的樣式蓋成透明） */
+    assert.deepEqual(await page.evaluate(() => { closeTools(); openMenu(); const i = document.querySelector('.ui-char-nav [data-ico="equip"] .talent-mark'), r = i.getBoundingClientRect(), c = getComputedStyle(i), top = document.elementFromPoint(r.x + 5, r.y + 5); closeMenu();
+      return [c.opacity, c.visibility, r.width >= 10, !!top.closest('[data-ico="equip"]')]; }), ['1', 'visible', true, true]);
+    await page.evaluate(() => { openTools('equip'); gearTabSet('level'); });
     const opt = page.locator('[data-talent="5a"]');
     await opt.scrollIntoViewIfNeeded(); await opt.click();
     await page.evaluate(() => { closeTools(); openTools('equip'); gearTabSet('level'); });

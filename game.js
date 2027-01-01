@@ -2392,7 +2392,8 @@ function sceneData(mode,questId){
    現在：畫面被收回、進場停住、或載入中又重新進場，都把 Phaser 整個拆掉重建。 */
 const BOOT_STALL=15,LOAD_STALL=10,LOAD_RETRY=2,REBUILD_MAX=2; /* 秒、秒、每張圖重試次數、一分鐘內自動重建次數 */
 let bootTimer=0,bootIdle=0,rebuildAt=[];
-function gameLost(){return !!phaserGame?.renderer?.gl?.isContextLost?.()}
+/* 繪圖環境在別的畫面時被收走、又自己還回來：gl 說正常，裡面的圖卻都沒了，要看引擎自己的記號 */
+function gameLost(){const r=phaserGame?.renderer;return !!r?.gl&&(!!r.contextLost||!!r.gl.isContextLost?.())}
 /* 場景還沒跑起來（引擎沒開好、載入中、建立中）；5＝Phaser 的 RUNNING */
 function exploreBooting(){return !!phaserGame&&!(phaserGame.scene.getScene("Explore")?.sys.settings.status>=5)}
 function gameOnScreen(){return !document.hidden&&!$("scr-game").classList.contains("hidden")}
@@ -4422,7 +4423,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.time.delayedCall(300,()=>AudioSfx.prepare(S.job)); /* 場面出來就補齊音效：第一下揮擊、跳躍、命中都要是正式的聲音 */
     this.events.once("shutdown", () => { if (battleScene === this) battleScene = null; });
     this.game.events.once("postrender",()=>{
-      if(!this.game.renderer?.gl?.isContextLost?.()){
+      if(!gameLost()){
         setBooting(false);bootDone();
         if((this.mode==="explore"||castleOn()&&typeof ZoneRoom!=="undefined"&&this.quest instanceof ZoneRoom)&&pendingJournalRoom){
           const id=pendingJournalRoom;pendingJournalRoom=null;
@@ -6191,7 +6192,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     h.setPosition(x,h.y);this.syncHeroBody();return false;
   }
   wolfHurt(fromX){
-    const hp=this.hp;this.hurtHero(8,fromX);
+    const hp=this.hp;this.hurtHero(this.foeDmg(8),fromX);
     if(this.hp===hp)return false;
     if(!this.dead)setMsg("還沒衝到急速就撞到怪，會受傷、狼衝也會中斷。先拉開距離助跑，出現狼影就無敵！");
     return true;
@@ -8169,7 +8170,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   damageMob(m,dmg,face,crit,stage,knock=190,impact,hit){
     if(!m.body?.enable||m.getData("dead")||m.getData("untouchable"))return;
-    const foe=(this.stoneFoeHit?.(m,face,hit)??1)*(this.moreFoeHit?.(m,face,hit)??1),blocked=foe<1,weak=blocked?null:this.weakFoeHit(m,hit,impact),mul=weak?foe*WEAK_MUL:foe; /* v97 弱點（weakness.js） */
+    const foe=(this.stoneFoeHit?.(m,face,hit)??1)*(this.moreFoeHit?.(m,face,hit)??1),blocked=foe<1,weak=blocked?null:this.weakFoeHit(m,hit,impact),mul=weak||!blocked&&this.weakUlt(m,hit,impact)?foe*WEAK_MUL:foe; /* v97 弱點（weakness.js） */
     if(mul!==1)dmg=Math.max(1,Math.round(dmg*mul));
     m.setData("hp",m.getData("hp")-dmg);
     m.setData("hpUntil",this.time.now+3000);

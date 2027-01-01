@@ -34,6 +34,29 @@ test('v97 省電：選單、地圖、裝備、主選單蓋住時幾乎不重畫�
   await page.evaluate(() => backToTitle());
   const n = await drawn(page); assert.ok(n <= 6, '主選單兩秒內重畫 ' + n + ' 次');
 });
+test('v97 省電：守衛出題時減半重畫，關掉題目就恢復', { timeout: 90000 }, async t => {
+  const page = await open(t, 844, 390, 2, true);
+  await page.evaluate(() => { Lantern.off = true; battleScene.quest.old = true; Zones.enter('square', 'back'); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'square' && !battleScene.quest.old && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, null, { timeout: 30000 });
+  await page.evaluate(() => battleScene.quest.ask()); await page.waitForFunction(() => QuestUi.mode === 'quiz' && Power.resting);
+  assert.equal(await page.evaluate(() => Power.every), 2);
+  const quiz = await drawn(page);
+  await page.evaluate(() => QuestUi.close()); await page.waitForFunction(() => !Power.resting);
+  const play = await drawn(page);
+  assert.ok(quiz <= 62 && quiz < play * .7, `出題 ${quiz}、平常 ${play}`);
+});
+test('v97 在主選單時畫布被系統收走又還回來：回遊戲會重建，不會一片黑', { timeout: 90000 }, async t => {
+  const page = await open(t, 844, 390, 2, true);
+  const lost = await page.evaluate(async () => {
+    backToTitle(); const g = window.oldGame = phaserGame, x = g.renderer.gl.getExtension('WEBGL_lose_context'), wait = ms => new Promise(r => setTimeout(r, ms));
+    await wait(200); x.loseContext(); await wait(300); x.restoreContext(); await wait(500);
+    return [g.renderer.gl.isContextLost(), gameLost()];
+  });
+  assert.deepEqual(lost, [false, true]);
+  await page.evaluate(() => startGame());
+  await page.waitForFunction(() => phaserGame && phaserGame !== oldGame && battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
+  assert.equal(await page.evaluate(() => gameLost()), false);
+});
 test('v97 省電：停住時轉向，畫面會補畫，不會留一片空白', { timeout: 90000 }, async t => {
   const page = await open(t, 1180, 820, 2, true);
   await page.evaluate(() => openMenu()); await page.waitForTimeout(300);

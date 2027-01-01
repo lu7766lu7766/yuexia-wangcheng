@@ -64,6 +64,9 @@ if(typeof BattleScene!=="undefined"&&BattleScene){
    }
    return weakMatch(cat,a)?cat:null;
   },
+  /* 大絕打任何一類都吃同一份加成，不然普攻一直打弱點就會追過大絕（最高守則：大絕要勝過同時間的普攻）。
+     不跳「弱點」兩字：弱點的玩法還是要靠第三下、跳擊、職業魔法自己找出來 */
+  weakUlt(m,hit,impact){return !!(hit&&impact!=="proc"&&(hit.ultimate||hit.spell)&&weakCategory(m.getData("kind"))&&!m.getData("practice")&&!m.getData("gold"))},
   /* 打中的當下：回傳傷害字前面要加的字（同一隻短時間內只跳一次）、一聲重音、第一次見到這一類出一行說明 */
   weakShow(m,cat){
    const now=this.time.now;
@@ -91,7 +94,8 @@ if(typeof BattleScene!=="undefined"&&BattleScene){
     m.once("destroy",()=>icon.destroy());
    }
    const hidden=m.more?.pit||m.getData("untouchable")&&m.alpha<.5; /* 水裡的魚人：血條收著，圖示也收著 */
-   icon.setVisible(show&&!hidden).setAlpha(alpha).setPosition(m.x-34,y);
+   icon.setVisible(show&&!hidden).setAlpha(alpha).setPosition(m.x-34,y)
+    .setScale(.5*Math.min(1.45,Math.max(1,820/(this.game.canvas.clientWidth||1170)))); /* 手機畫面縮得小，圖示放大到看得出是什麼 */
   }
  });
  const P=BattleScene.prototype,armEffect=P.armEffect,died=P.moreFoeDied;

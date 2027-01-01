@@ -117,6 +117,8 @@ const Talents={
   dot(){
     const on=this.pending().length>0;
     for(const el of document.querySelectorAll('#btnEquip,[data-ico="equip"],[data-main-tab="equip"]'))el.classList.toggle("talent-dot",on);
+    /* 暫停選單的字左右已經被遊標、花牌用掉，亮點用獨立的一顆 */
+    for(const el of document.querySelectorAll(".ui-char-nav [data-ico=equip]")){let i=el.querySelector(".talent-mark");if(on&&!i){i=document.createElement("i");i.className="talent-mark";i.setAttribute("aria-hidden","true");el.append(i)}else if(!on)i?.remove()}
   },
   /* 裝備畫面的「等級」分頁：四列二選一，左邊的小字是原本就有的小好處 */
   pane(){

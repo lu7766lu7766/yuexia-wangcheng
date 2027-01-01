@@ -32,12 +32,12 @@ const Sharp={
     if(c.width===w&&c.height===h&&k===this.k)return;
     this.k=k;c.width=w;c.height=h;this.put();
   },
-  /* 連續一段時間都低於約 43 fps：降半級。切到別的分頁、暫停、載入時的停頓不算 */
+  /* 連續一段時間都低於約 43 fps：降一級（細的降半倍、手機降四分之一倍）。切到別的分頁、暫停、載入時的停頓不算 */
   watch(){
     const now=performance.now(),d=now-this.last;this.last=now;
     if(this.k<=1||Power.resting||document.hidden||d>250||!battleScene?.hero?.body||battleScene.sys.isPaused?.())return;
     this.bad=Math.max(0,this.bad+(d>this.slowMs?1:-.6));
-    if(this.bad>this.slowFrames){this.bad=0;this.cap=Math.max(1,this.k-.5);this.fit()}
+    if(this.bad>this.slowFrames){this.bad=0;this.cap=Math.max(1,this.k-(this.k>1.5?.5:.25));this.fit()}
   }
 };
 /* 遊戲裡的字也用兩倍畫，放大後邊緣才利 */
