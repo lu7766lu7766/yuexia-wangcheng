@@ -132,9 +132,8 @@ function bSteamPart(room,d){
   return part;
 }
 
-/* {type:"b-belt",x1,x2,dir:-1|1,speed} 地面上的輸送帶。掉下去剛回來的一下不推，免得又被送進坑裡 */
-function bBeltPart(room,d){
-  const s=room.s,run=runCtl(room),w=d.x2-d.x1,dir=d.dir??-1,speed=d.speed??B_BELT.speed,mid=(d.x1+d.x2)/2;
+/* 輸送帶的兩張圖（探索場地的高架帶子也用這一套） */
+function bBeltArt(s,dir){
   /* 鐵板節：一節一塊鐵板、兩顆鉚釘，中間刻暗黃銅箭頭（箭頭指帶子走的方向） */
   const plate="run-g-beltplate"+dir;
   if(!s.textures.exists(plate)){
@@ -149,8 +148,7 @@ function bBeltPart(room,d){
     g.lineStyle(3,0x8c6b30,1).strokePoints([{x:back,y:7},{x:tip,y:13},{x:back,y:19}]);
     g.generateTexture(plate,48,26);g.destroy();
   }
-  const strip=s.add.tileSprite(mid,GROUND_Y+11,w,26,plate).setDepth(5.45);
-  /* 兩端齒輪：跟著帶子轉 */
+  /* 兩端的齒輪 */
   const wheel="run-g-beltgear";
   if(!s.textures.exists(wheel)){
     const g=s.make.graphics({x:0,y:0},false);
@@ -161,6 +159,15 @@ function bBeltPart(room,d){
     g.fillStyle(0xb8944a,1).fillCircle(22,22,4.5);
     g.generateTexture(wheel,44,44);g.destroy();
   }
+  return {plate,wheel};
+}
+
+/* {type:"b-belt",x1,x2,dir:-1|1,speed} 地面上的輸送帶。掉下去剛回來的一下不推，免得又被送進坑裡 */
+function bBeltPart(room,d){
+  const s=room.s,run=runCtl(room),w=d.x2-d.x1,dir=d.dir??-1,speed=d.speed??B_BELT.speed,mid=(d.x1+d.x2)/2;
+  const {plate,wheel}=bBeltArt(s,dir);
+  const strip=s.add.tileSprite(mid,GROUND_Y+11,w,26,plate).setDepth(5.45);
+  /* 兩端齒輪：跟著帶子轉 */
   const rollers=[d.x1,d.x2].map(x=>s.add.image(x,GROUND_Y+11,wheel).setDepth(5.47));
   const part={x1:d.x1,x2:d.x2,pushing:false,
     update(time,dt){
