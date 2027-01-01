@@ -7,7 +7,7 @@
    字串＝旁白一行。 */
 const STORY_BEATS=[
   /* 城門 */
-  {id:"gate-note",area:"pro-01",rooms:["court"],kind:"note",x:430,
+  {id:"gate-note",area:"pro-01",rooms:["court"],kind:"note",x:185,
     lines:["大門從裡面鎖死了。老守門人不敢開，我只好翻牆。","要是你跟來了，別學我。照規矩，把三把鑰匙找齊。","——羅恩"]},
   {id:"gate-quake",area:"pro-01",rooms:["tower3","belfry3"],kind:"quake",
     lines:["腳下猛地一沉，城又掉了一截。","從這裡看得見家鄉的燈火。比昨天近多了。"]},
@@ -31,7 +31,7 @@ const STORY_BEATS=[
   /* 回信室 */
   {id:"reply-whisper",area:"pro-05",rooms:["reply-5"],kind:"voice",sound:"whisper",
     lines:["紙堆裡有人小聲說話，像在問什麼。","你一回頭，聲音就停了。"]},
-  {id:"reply-note",area:"pro-05",rooms:["reply-8"],kind:"note",x:100,crooked:true,
+  {id:"reply-note",area:"pro-05",rooms:["reply-8"],kind:"note",x:60,crooked:true,
     lines:["鐘樓。它要去鐘樓。","我記得我有一個徒弟。","名字寫在帽子裡。可是帽子裡的字，也不見了。"]},
   /* 底層大廳：每亮一盞燈，第一次走回來 */
   {id:"lamp-1",area:"trunk",rooms:["trunk-hall"],kind:"aside",lamp:1,lines:["大廳頂上亮起一盞燈。腳下的晃動小了一點。"]},
@@ -41,7 +41,7 @@ const STORY_BEATS=[
   /* 第 1 章 石骨迴廊 */
   {id:"ch1-lift",area:"ch1",zone:"ch1",rooms:["ch1-lift"],kind:"aside",
     lines:["師父把他的燈借給你，自己留在上面守著鐘。","下面很安靜。安靜得不像是空的。"]},
-  {id:"ch1-lantern",area:"ch1",zone:"ch1",rooms:["ch1-fork"],kind:"prop",x:660,near:320,
+  {id:"ch1-lantern",area:"ch1",zone:"ch1",rooms:["ch1-fork"],kind:"prop",x:800,near:320,
     lines:["地上有一盞熄掉的提燈。還是溫的。","白影和她，往同一個方向走了。"]},
   {id:"stack-writing",area:"ch1",zone:"ch1-stack",rooms:["stack-5"],kind:"writing",x:285,
     lines:["『有人在這裡蓋房子，蓋到一半就不見了。』","是她的字。"]},
@@ -209,19 +209,34 @@ const StoryBeats={
     }));
     return key;
   },
-  /* 刻在石板上、泛著淡光的手寫痕跡（不是字，讀了才知道寫什麼） */
+  /* 牆上一塊舊石面，上面用石子刻出幾行手寫痕跡、泛著淡光（看得出是字，讀了才知道寫什麼） */
   slabTex(s){
     const key="story-slab";
     if(!s.textures.exists(key))s.textures.addCanvas(key,fbCanvas(1,104,76,c=>{
+      let seed=7;const rnd=()=>(seed=(seed*137+29)%997)/997;
+      const shape=()=>{c.beginPath();[[8,11],[27,5],[55,8],[80,3],[97,12],[100,34],[95,47],[99,63],[82,72],[56,68],[30,73],[9,66],[4,47],[9,33]].forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath()};
       c.lineJoin=c.lineCap="round";
-      c.fillStyle="#232842";c.beginPath();c.moveTo(6,12);c.lineTo(40,4);c.lineTo(96,9);c.lineTo(100,58);c.lineTo(88,72);c.lineTo(12,70);c.lineTo(4,48);c.closePath();c.fill();
-      c.lineWidth=2.5;c.strokeStyle="#6d7398";c.stroke();
-      c.strokeStyle="rgba(206,238,255,.95)";c.shadowColor="#8fd0ff";c.shadowBlur=7;c.lineWidth=2.4;
-      [[18,24,62],[16,40,78],[22,56,50]].forEach(([x,y,w],n)=>{
-        c.beginPath();c.moveTo(x,y);
-        for(let i=1;i<=9;i++){const t=x+w*i/9;c.quadraticCurveTo(t-w/18,y+((i+n)%2?-6:5),t,y+((i*7+n*3)%5-2))}
-        c.stroke();
+      const g=c.createLinearGradient(0,0,0,76);g.addColorStop(0,"#6b6f80");g.addColorStop(.5,"#52566a");g.addColorStop(1,"#393c50");
+      shape();c.fillStyle=g;c.globalAlpha=.94;c.fill();c.globalAlpha=1;
+      c.save();shape();c.clip();
+      for(let i=0;i<150;i++){c.fillStyle=rnd()>.5?"rgba(255,255,255,.08)":"rgba(0,0,0,.2)";c.fillRect(rnd()*104,rnd()*76,1+rnd()*2,1+rnd()*1.5)}
+      c.strokeStyle="rgba(15,16,28,.55)";c.lineWidth=1.2;
+      c.beginPath();c.moveTo(80,3);c.lineTo(76,14);c.lineTo(83,20);c.moveTo(9,66);c.lineTo(19,60);c.lineTo(22,63);c.stroke();
+      c.restore();
+      shape();c.lineWidth=1.6;c.strokeStyle="rgba(20,20,34,.7)";c.stroke();
+      c.strokeStyle="rgba(205,208,224,.35)";c.lineWidth=1.2;c.beginPath();c.moveTo(9,12);c.lineTo(27,6);c.lineTo(55,9);c.lineTo(80,4);c.lineTo(96,12);c.stroke();
+      /* 一筆一筆短而斜的刻痕，先壓暗影再疊亮面 */
+      const strokes=[];
+      [[17,23,66],[15,39,74],[19,55,48]].forEach(([left,y,w])=>{
+        for(let x=left;x<left+w;x+=7+rnd()*3){
+          const h=4+rnd()*5,lean=1+rnd()*3;
+          strokes.push([x,y+h/2,x+lean,y-h/2]);
+          if(rnd()>.35)strokes.push([x+lean-1,y-h/2+2+rnd()*2,x+lean+3,y-1+rnd()*4]);
+        }
       });
+      const draw=(color,dy,width)=>{c.strokeStyle=color;c.lineWidth=width;for(const [x1,y1,x2,y2] of strokes){c.beginPath();c.moveTo(x1,y1+dy);c.lineTo(x2,y2+dy);c.stroke()}};
+      draw("rgba(12,12,24,.75)",1.3,1.9);
+      c.shadowColor="#8fd0ff";c.shadowBlur=5;draw("rgba(208,236,255,.92)",0,1.3);
     }));
     return key;
   },
