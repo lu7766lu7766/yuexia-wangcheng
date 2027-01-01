@@ -135,9 +135,11 @@ test('v73 版本與快取清單一致；正式 QUEST_ROOMS 含 pro-01～pro-05�
   for (const [k, ok] of Object.entries(info.moves)) assert.equal(ok, true, '招式介面齊全 ' + k);
   assert.deepEqual([info.can01, info.can02, info.can03, info.can04, info.can05, info.canBad], [true, true, true, true, true, false]);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const s of ['CACHE_PREFIX + "' + VER + '"', 'quest-rooms.js?v=' + VER, 'quest-foes.js?v=' + VER, 'quest.js?v=' + VER, 'quest-rooms\\.js|quest-foes\\.js|quest\\.js', 'index.html?v=' + VER]) {
+  for (const s of ['CACHE_PREFIX + "' + VER + '"', 'quest-rooms.js?v=' + VER, 'quest-foes.js?v=' + VER, 'quest.js?v=' + VER, 'index.html?v=' + VER]) {
     assert.ok(sw.includes(s), 'sw.js 缺少 ' + s);
   }
+  const fresh = sw.split('\n').find(l => l.includes('if (/\\/(manifest')); /* 先問網路再用快取的那一串（由 tools/sw-list.cjs 產生） */
+  for (const f of ['quest-rooms', 'quest-foes', 'quest']) assert.ok(fresh?.includes('|' + f + '\\.js'), '更新清單缺少 ' + f);
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.indexOf('quest-rooms.js?v=' + VER) < html.indexOf('game.js?v=' + VER), 'quest-rooms.js 必須在 game.js 前面載入');
   assert.ok(html.includes('quest-foes.js?v=' + VER));

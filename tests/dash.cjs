@@ -32,7 +32,7 @@ async function game(t, mobile = false, job = 'mechanic', mode = 'explore') {
     S.tutorialDone = !mobile;
     FOES.off = !mobile;
     startGame();
-    await Promise.resolve(); // enterExplore 等待已載入的素材
+    while (!phaserGame?.events) await new Promise(r => setTimeout(r, 20)); /* 進場先等圖與介面就緒，引擎不是當下就建好 */
     await new Promise(resolve => {
       function ready() {
         if (!battleScene?.hero?.body.blocked.down) return;
