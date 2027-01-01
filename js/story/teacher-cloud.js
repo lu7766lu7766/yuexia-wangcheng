@@ -45,6 +45,7 @@ const TeacherCloud=(()=>{
   panel().querySelector(".teacher-card").classList.add("hidden");
   card().classList.remove("hidden");panel().setAttribute("aria-labelledby","teacherCloudTitle");
   card().querySelector('[data-cloud-act="back"]').focus({preventScroll:true});
+  issue=""; /* 上次沒讀成的（例如剛在主控台設好老師）：重新打開就再試 */
   draw(message("連線中…"));load(false);
  }
  function close(){

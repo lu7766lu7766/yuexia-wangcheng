@@ -233,3 +233,16 @@ test('四種畫面尺寸：安全區、固定座號名字欄、橫向捲動與�
     await C.clean(dev); await dev.ctx.close();
   }
 });
+
+test('剛在主控台設好老師：關掉再打開就看得到，不用重新整理網頁', { timeout: 120000 }, async t => {
+  const browser = await browserFor(t), world = C.fakeCloud();
+  seed(world); delete world.docs['admins/' + admin.sub];
+  const dev = await C.device(browser, world); dev.who = admin;
+  const page = await dev.open();
+  await openPanel(page); await login(page); await C.status(page, 'new'); await openPanel(page);
+  await waitText(page, '這個帳號看不到學生資料');
+  world.docs['admins/' + admin.sub] = { data: {} };
+  await click(page, 'back'); await page.locator('#btnTeacherCloud').click();
+  await page.locator('.tc-scroll').waitFor(); assert.ok((await cells(page)).includes('小雨'));
+  await C.clean(dev);
+});
