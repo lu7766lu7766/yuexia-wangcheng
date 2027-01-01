@@ -60,3 +60,5 @@
 @media (max-height:780px){#equip .level-pane .level-gain,#equip .level-pane .talent-note{display:none}}
 /* 手機的裝備頁底部只留件數與鍛造，那句說明會折行 */
 @media (max-height:520px){.gear-foot span{display:none}}
+/* 矮螢幕的裝備格：名字不要貼到框的上緣 */
+@media (max-height:520px){#equip :is(.gear-card,.gear-lack){align-content:center!important;padding-block:7px 5px!important}#equip .gear-card .gear-tag{top:5px;left:5px}}
