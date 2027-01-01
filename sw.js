@@ -302,6 +302,8 @@ const HOME_ON_UPDATE = [
   "assets/hd93/arch-edge-stone.webp",
   "assets/hd93/well-cage.webp",
   "assets/hd93/gap-floor-frame.webp",
+  "assets/hd98/passage/hole-pit.webp",
+  "assets/hd98/passage/hole-sky.webp",
   "assets/hd93/gate-gap-grate.webp",
   "assets/hd94/props/savelamp-on.webp",
   "assets/hd94/props/savelamp-off.webp",

@@ -126,10 +126,11 @@ if(typeof ZONE_PARTS!=="undefined")ZONE_PARTS["c1-barrier"]=(room,d)=>{
     }
     rock.lineStyle(3,0x05040c,.7).lineBetween(x+58,top+30,x+46,top+70).lineBetween(x+46,top+70,x+62,top+112);
     if(d.notch){ /* 崖頂的往下缺口：崖面挖一道往下漸暗的石槽，兩側是石牆 */
-      const [a,b]=d.notch,n=s.add.graphics().setDepth(2.72),depth=150;
-      n.fillGradientStyle(0x16213c,0x16213c,0x04050b,0x04050b,1).fillRect(a,top+2,b-a,depth);
-      for(const side of [a,b])n.fillStyle(0x6d7194,1).fillRect(side===a?a-9:b,top+2,9,depth).lineStyle(2,0xc2cbe0,.45).lineBetween(side,top+2,side,top+depth);
-      n.fillStyle(0x3a3f55,1).fillRect(a-9,top+depth,b-a+18,8);
+      const [a,b]=d.notch,y=top+2,h=150;
+      s.add.tileSprite((a+b)/2,y+h/2,b-a,h,"raw-floor").setTileScale(.34,.34).setTint(0x66718f).setDepth(2.72);
+      Passage.shade(s,a,b,y,h,2.73,{top:.35,bottom:.8});
+      Passage.lining(s,a,b,y,h,2.74);
+      s.add.tileSprite((a+b)/2,y+h+5,b-a+16,10,"raw-floor").setTileScale(.34,.34).setTint(0xaab3cc).setDepth(2.74); /* 下緣的石檻 */
     }
     room.walls.push({x:x+4,half:4,solid:true,art:face,msg:()=>room.routeReason(d.route)||"崖太高了，要從空中飛上去。",
       on:()=>s.hero.body.bottom>top+4});
