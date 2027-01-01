@@ -79,8 +79,8 @@ Object.assign(ZONE_PARTS,{
         H.aside=true;
       }
       if(tell){
-        zoneWorld(room.zoneId).solved.push(d.flag);save(true);
-        room.later(600,()=>{playCue("gate-open");s.fxRing(d.x,d.ring??80,0xffe694,1.2);room.say0(d.label)});
+        /* 說出口的那一刻才記：0.6 秒內就離開的人，下次進來還聽得到 */
+        room.later(600,()=>{zoneWorld(room.zoneId).solved.push(d.flag);save(true);playCue("gate-open");s.fxRing(d.x,d.ring??80,0xffe694,1.2);room.say0(d.label)});
       }
     }};
   }
