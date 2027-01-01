@@ -298,6 +298,21 @@ button:active{transition:none}
  .ui-stats dt{font-size:16px}.ui-stats dd{font-size:20px}.ui-stats div{padding:6px 12px}
  .ui-where{font-size:17px}
 }
+/* 667×320 這種矮手機：選單排三欄、角色資料只留文字，不用捲、不切字 */
+@media(max-height:340px){
+ #pausePanel .ui-char-body{grid-template-columns:minmax(0,440px) minmax(0,1fr)}
+ #pausePanel .ui-char-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;align-content:start}
+ #pausePanel .ui-char-nav .menu-grid,#pausePanel .ui-char-nav .menu-boss:not([hidden]){display:contents}
+ #pausePanel .ui-char-nav .menu-grid>button{grid-column:auto!important}
+ #pausePanel .ui-char-nav .menu-class{grid-column:1/-1}
+ #pausePanel .ui-portrait,#pausePanel .ui-equip{display:none}
+ #pausePanel .ui-sheet{gap:3px;padding:4px 8px}
+ #pausePanel .ui-sheet-top{flex:0 0 auto}
+ #pausePanel .ui-who{gap:1px;justify-content:flex-start}
+ #pausePanel .ui-stats{grid-template-columns:1fr;gap:2px}
+ #pausePanel .ui-stats div{padding:0 6px;line-height:1.35}
+}
+
 /* 直拿（平板）：角色資料放右邊，高度跟著左欄 */
 @media(orientation:portrait) and (min-width:700px){
  #pausePanel .menu-card.ui-char{width:96vw}

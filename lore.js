@@ -138,7 +138,7 @@ const Lore={
  /* 左上或右上，挑比較不擋主角、機關和按鍵的那一邊 */
  place(el){
   const s=battleScene,cv=s.game.canvas.getBoundingClientRect(),view=s.cameras.main.worldView,fit=SafeArea.box();
-  el.style.maxWidth=fit.right-fit.left+"px";el.style.maxHeight=fit.bottom-fit.top+"px";
+  el.style.width="";el.style.maxWidth=fit.right-fit.left+"px";el.style.maxHeight=fit.bottom-fit.top+"px";
   const kx=cv.width/view.width,ky=cv.height/view.height;
   const box=(x1,y1,x2,y2,weight)=>({left:x1,top:y1,right:x2,bottom:y2,weight});
   const world=(x1,y1,x2,y2,weight)=>box(cv.left+(x1-view.x)*kx,cv.top+(y1-view.y)*ky,cv.left+(x2-view.x)*kx,cv.top+(y2-view.y)*ky,weight);
@@ -147,7 +147,10 @@ const Lore={
   const map=box(cv.left+a.x/s.scale.width*cv.width,cv.top+a.top/s.scale.height*cv.height,cv.right,cv.top+a.bottom/s.scale.height*cv.height,100);
   const keys=[];
   for(const n of document.querySelectorAll("#scr-game button,#joyBase,#domHud,#tutorialMsg,#treasureCard,#loreCard,#comboChip,#roomBanner,#questBar,#bossTop")){
-   const r=!el.contains(n)&&shown(n);if(r)keys.push(box(r.left,r.top,r.right,r.bottom,100))}
+   if(el.contains(n))continue;
+   const card=n.id==="loreCard"||n.id==="treasureCard"; /* 兩張卡進場時在滑動，畫面上量到的位置不準，要用版面位置 */
+   const r=card?!n.hidden&&n.offsetWidth&&{left:n.offsetLeft,top:n.offsetTop,right:n.offsetLeft+n.offsetWidth,bottom:n.offsetTop+n.offsetHeight}:shown(n);
+   if(r)keys.push(box(r.left,r.top,r.right,r.bottom,card?1e6:100))}
   const h=s.hero,avoid=[map,...keys,world(h.x-50,h.body.bottom-170,h.x+50,h.body.bottom,12)];
   for(const t of s.quest.things||[])if(Number.isFinite(t.x)&&t.type!=="light")avoid.push(world(t.x-45,(t.base??GROUND_Y)-130,t.x+45,t.base??GROUND_Y,1));
   const W=el.offsetWidth,H=el.offsetHeight,hud=shown($("domHud")),menu=shown($("btnMenu"));
@@ -159,8 +162,17 @@ const Lore={
   const hero=cv.left+(h.x-view.x)*kx,far=hero>innerWidth/2?"left":"right";
   /* 矮螢幕兩邊都會壓到東西：沿著上半部每 24px 找一個不壓的空位 */
   if(Math.min(...spots.map(cost))>0)for(let x=fit.left;x<=fit.right-W;x+=24)for(const y of [fit.top,(hud?.bottom??cv.top+56)+6,(menu?.bottom??0)+6])spots.push({side:x+W/2<innerWidth/2?"left":"right",x,y});
-  spots.sort((a,b)=>cost(a)-cost(b)||(a.side===far?-1:1));
-  const at=spots[0];
+  /* 另一張卡在場：左右緊挨著、正下方都算一個位置，兩張才不會疊在一起 */
+  for(const k of keys.filter(k=>k.weight>100))for(const [x,y] of [[k.left-W-4,k.top],[k.right+4,k.top],[fit.left,k.bottom+4],[fit.right-W,k.bottom+4]])
+   if(x>=fit.left&&x<=fit.right-W)spots.push({side:x+W/2<innerWidth/2?"left":"right",x,y});
+  /* 一樣空就靠邊：卡停在正中間，另一張就沒地方放 */
+  const edge=p=>Math.min(p.x-fit.left,fit.right-W-p.x);
+  spots.sort((a,b)=>cost(a)-cost(b)||edge(a)-edge(b)||(a.side===far?-1:1));
+  const at={...spots[0]};
+  /* 還是疊到另一張：那一側剩下的寬度夠看，就收窄放進去 */
+  const hit=keys.find(k=>k.weight>100&&at.x<k.right&&at.x+W>k.left&&at.y<k.bottom&&at.y+H>k.top);
+  if(hit){const L=hit.left-4-fit.left,R=fit.right-hit.right-4;
+   if(Math.max(L,R)>=264){el.style.width=Math.min(W,Math.max(L,R))+"px";at.x=L>=R?fit.left:hit.right+4;at.side=L>=R?"left":"right"}}
   el.dataset.side=at.side;el.style.left=at.x+"px";el.style.top=Math.max(fit.top,Math.min(at.y,fit.bottom-H))+"px";
  },
  open(room){

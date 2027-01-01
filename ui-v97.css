@@ -17,6 +17,7 @@
  background:var(--initial) center/100% 100% no-repeat;box-shadow:0 2px 5px #000a}
 .cap>i>b{font:inherit!important;font-size:1.42em!important;line-height:1!important;letter-spacing:0!important;text-indent:0!important;transform:translate(.04em,.05em)}
 .cap>span{position:relative;padding-bottom:.1em}
+.cap-say::after{content:attr(data-say)}
 /* 藤蔓：貼著花牌右上角長出去，尾巴垂到字的右邊 */
 .cap::before{content:"";position:absolute;z-index:-1;--h:calc(var(--t)*1.16);left:calc(var(--t)*.72);width:max(100% - var(--t)*.72 + 1.05em,var(--h)*1.9);bottom:.02em;height:var(--h);background:var(--vine) right bottom/100% 100% no-repeat;pointer-events:none}
 
@@ -72,6 +73,13 @@
  body[data-role="teacher"] #pausePanel .ui-char-nav .cap::before{width:auto;right:0}
  body[data-role="teacher"] #pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active):not(:disabled){padding-left:4px!important}
  body[data-role="teacher"] #pausePanel .ui-char-nav button::after{content:none!important}}
+/* 667×320：三欄的小格子，遊標與左右讓位都收掉，字才放得下（版面在 ui-v94.css） */
+@media(max-height:340px){#pausePanel .ui-char-nav .cap{--t:25px;font-size:14px;letter-spacing:0}
+ #pausePanel .ui-char-nav .cap>i{margin-right:.12em}
+ #pausePanel .ui-char-nav .cap::before{width:auto;right:0}
+ #pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active):not(:disabled){padding-left:4px!important}
+ #pausePanel .ui-char-nav button{padding-left:4px!important}
+ #pausePanel .ui-char-nav button::after{content:none!important}}
 @media(min-height:800px) and (min-width:1100px){#pausePanel .ui-char-nav .cap{--t:44px;font-size:23px}.ui-char-body{grid-template-columns:320px minmax(0,1fr)!important}}
 
 /* ---------- 牌子上的字也用粗明體；整句的選項、格子裡的說明維持黑體，好讀 ---------- */

@@ -1060,6 +1060,7 @@ function mapRailView(room,state,d){
   /* 掛上名冊按鈕（第 7 房不需名冊；同場景切房 dispose 時清掉） */
   let sawEntryFoe=false,remindedRoster=false;
   if(board!==7)MapRosterUI.attach(room,board,state);
+  document.body.classList.add("in-map-board"); /* 矮手機：提示框長的時候不壓最上排站名（style.css） */
   if(typeof room.dispose==="function"){const prevDispose=room.dispose.bind(room);room.dispose=opts=>{MapRosterUI.detach(room);return prevDispose(opts)}}
 
   return {
@@ -1067,7 +1068,10 @@ function mapRailView(room,state,d){
     defer(a,st){
       if(!homing||!a.startsWith("launch"))return false;
       const host=room.puzzle.host;
-      homing.then=()=>{if(!room._disposed&&!host.running&&room.phase!=="scene"&&!room.busy&&host.can(a))host.act(a)};
+      /* 車到站時叫車那一下可能還沒收尾：等它收完再出發，不可以默默丟掉 */
+      const go=()=>{if(room._disposed)return;if(host.running||room.busy){s.time.delayedCall(80,go);return}if(room.phase!=="scene"&&host.can(a))host.act(a)};
+      homing.then=go;
+      homing.leverX=handles[leverFor(a,st)]?.x??s.hero.x;
       room.say0("車一到站就出發。");return true;
     },
     /* 鎖台拉過了就不用再拉 */
@@ -1116,7 +1120,7 @@ function mapRailView(room,state,d){
       }
     },
     play,done,
-    dispose(){stopHome(false)},
+    dispose(){stopHome(false);document.body.classList.remove("in-map-board")},
     solved(){
       if(board===8)setBridgeLook(3);
       clearStopTag();
@@ -1127,7 +1131,11 @@ function mapRailView(room,state,d){
       g.lineStyle(4,0xffe694,.95).strokeCircle(h.x,B-56,36);
       s.tweens.add({targets:g,alpha:0,scale:1.25,duration:520,repeat:2,onComplete:()=>g.destroy()});
     },
+    /* 車子正在自己滑回來（發車桿用攻擊扳的時候要等它停好） */
+    moving:()=>!!homing,
     update(time,dt,host){
+      /* 記著的發車：人走開發車桿就取消，免得車到站自己開走 */
+      if(homing?.then&&Math.abs(s.hero.x-homing.leverX)>LEVER_LEAVE){homing.then=null;room.say0("走遠了，車到站先不出發。")}
       if(runningCart&&layout.width>1170){
         const cam=s.cameras.main,max=Math.max(0,s.worldW+s.padR-1170);
         cam.stopFollow();
@@ -1188,20 +1196,27 @@ function mapDoorPart(room,d){
     }};
 }
 /* 礦坑的高台：第一次往前走要二段跳踩上去；去過後面的房間就不用再做（回頭、舊存檔都不會被擋） */
+const LEVER_LEAVE=260,LEVER_SETTLE=400; /* 走開幾像素算取消；車停好後幾毫秒內的攻擊不算 */
 const mapBootsNeed=w=>["map-7","map-r3"].some(k=>w.seen.includes(k))?"":"map-boots";
 
 /* 發車桿：現在扳下去是發車還是叫車回來，問 view.leverAct；冒牌站跳出來的小怪還在，先打完 */
 function mapLeverPart(room,d){
   const board=room.puzzle,foes=()=>FOES.off?0:room.s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")).length;
-  return zoneControlPart(room,{...d,act:st=>board.view.leverAct(d.id,st),
+  const part=zoneControlPart(room,{...d,act:st=>board.view.leverAct(d.id,st),
     block:act=>act==="recall"&&board.host.state.room===8&&foes()?"先打倒冒牌站跳出來的小怪，再把車叫回來。":""});
+  /* 連打攻擊不可以在車剛停好時又把它發出去：車還在動、或停好不到 0.4 秒，攻擊照常揮，不扳桿（往上照舊） */
+  let moved=-1e9;
+  const moving=()=>board.host.running||board.view.moving?.(),update=part.update;
+  part.attackHold=()=>{if(moving())moved=room.s.time.now;return room.s.time.now-moved<LEVER_SETTLE};
+  part.update=(...a)=>{if(moving())moved=room.s.time.now;update?.(...a)};
+  return part;
 }
 /* 第 7 房解完後，兩岸發車桿可重複載人往返，不改已解狀態 */
 function mapFerryPart(room,d){
   const base=mapLeverPart(room,d);
   const rightShore=()=>room.s.hero.x>(MAP_LAYOUTS[7].chasm.from+MAP_LAYOUTS[7].chasm.to)/2;
   return {
-    r:base.r,glowAt:base.glowAt,
+    r:base.r,glowAt:base.glowAt,attackHold:base.attackHold,
     mark:()=>room.opened("map-7")?"seen":base.mark(), /* 解開以後的往返工具不亮金 */
     use:()=>{
       if(!room.opened("map-7")){base.use();return}

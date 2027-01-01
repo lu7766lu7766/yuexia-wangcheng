@@ -33,7 +33,7 @@ button:is(.sel-gender,.on,[aria-pressed=true]):where(:not(.slot,.gear-tab,.gear-
 /* 並排的牌子之間留縫，尖角才不會撞在一起 */
 .gender-row,.select-actions,.story-foot,.letter-foot,.map-head,.job-foot,.cm-tools,.teacher-row,#questUi .q-foot,#bossUi .bf-foot{column-gap:14px!important}
 .cm-ctrl{column-gap:10px!important}
-@media(max-width:700px){.cm-ctrl{column-gap:5px!important}.cm-ctrl button{padding-inline:6px!important;min-width:36px!important}}
+@media(max-width:700px){.cm-ctrl{column-gap:8px!important}.cm-ctrl button{padding-inline:6px!important;min-width:36px!important}}
 .select-layout .select-actions button.big.primary{padding-inline:26px!important}
 :is(#questUi .q-foot,#bossUi .bf-foot,.story-foot,.job-foot,.teacher-row)>button{min-width:88px}
 .gender-row button,.select-layout .select-actions button{margin-inline:5px!important}

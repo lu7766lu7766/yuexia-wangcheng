@@ -43,6 +43,17 @@ test('手機搖桿：走路不會誤觸機關，停住往上推才觸發', { tim
     assert.ok(r.passed && r.moved > 100, `往右走（拇指上飄 ${deg} 度）要真的經過機關 ` + JSON.stringify(r));
     assert.equal(r.ups, 0, `往右走（拇指上飄 ${deg} 度）誤觸`);
   }
+  /* v97：68° 以上的斜走（還在正上方 22° 裡）走過機關不可以觸發 */
+  const first = await page.evaluate(() => Math.min(...battleScene.quest.things.filter(o => o.type !== 'puzzle' && Number.isFinite(o.x)).map(o => o.x))); /* 最左邊的機關，左邊 110 像素什麼都沒有 */
+  for (const deg of [69, 72, 75]) {
+    const r = await stick(first - 110, [[deg, 1400]]);
+    assert.ok(r.passed && r.moved > 100, `斜走（${deg} 度）要真的經過機關 ` + JSON.stringify(r));
+    assert.equal(r.ups, 0, `斜走（${deg} 度）誤觸`);
+  }
+  const drift = await stick(first - 110, [[0, 300], [72, 900]]);
+  assert.equal(drift.ups, 0, '走到一半拇指翹到 72 度走過機關誤觸 ' + JSON.stringify(drift));
+  const straighten = await stick(lever - 60, [[0, 200], [72, 120], [90, 480]]);
+  assert.equal(straighten.ups, 1, '走過來扶正往上推住要觸發 ' + JSON.stringify(straighten));
   const swing = await stick(lever, [[180, 160], [150, 16], [120, 16], [90, 30], [60, 16], [30, 16], [0, 200], [60, 16], [90, 40], [120, 16], [180, 160]]);
   assert.equal(swing.ups, 0, '左右換向從上面滑過去誤觸');
   const push = await stick(lever, [[90, 260]]);
