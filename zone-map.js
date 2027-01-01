@@ -298,7 +298,7 @@ const MapRosterUI=(()=>{
       .mr-note{margin:8px 0 0;font-size:12.5px;color:#d6ccb5;line-height:1.4}
       .mr-sub{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:13px;color:#ffe694}
       @media(max-height:420px){
-        #mapRosterBtn{top:auto;bottom:calc(3px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);height:22px;min-height:0;min-width:0;margin:0;padding:0 12px;font-size:11px;border-radius:999px;line-height:1}
+        #mapRosterBtn{top:auto;bottom:calc(3px + min(env(safe-area-inset-bottom,0px),4px));left:calc(50% - min(env(safe-area-inset-bottom,0px)*8,150px));transform:translateX(-50%);height:22px;min-height:0;min-width:0;margin:0;padding:0 12px;font-size:11px;border-radius:999px;line-height:1}
         #mapRosterBtn::before{top:-14px;bottom:-8px;left:-10px;right:-10px}
         #mapRosterBtn:active{transform:translateX(-50%) scale(.96)}
         #mapRosterBtn img{width:14px;height:11px}

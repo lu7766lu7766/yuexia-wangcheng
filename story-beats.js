@@ -16,7 +16,7 @@ const STORY_BEATS=[
   {id:"gate-hum",area:"pro-01",rooms:["clockhall"],kind:"voice",sound:"murmur",
     lines:["齒輪後面有人哼歌。師父修東西的時候，哼的就是這一首。","你喊了一聲。歌停了，只剩齒輪在轉。"]},
   {id:"gate-quake",area:"pro-01",rooms:["tower3","belfry3"],kind:"quake",
-    lines:["腳下猛地一沉，城又掉了一截。","從這裡看得見家鄉的燈火。比昨天近多了。"]},
+    lines:["腳下猛地一沉，城又掉了一截。","從這裡看得見家鄉的燈火。比剛下船時近多了。"]},
   {id:"gate-shadow",area:"pro-01",rooms:["engine1"],kind:"shadow",
     lines:["一道白影滑過牆邊，沒有腳步聲。","它經過的門牌，字一個一個不見了。"]},
   /* 信使大廳 */
@@ -27,12 +27,12 @@ const STORY_BEATS=[
   /* 地圖室 */
   {id:"map-shadow",area:"pro-03",rooms:["map-5"],kind:"shadow",
     lines:["白影停在地圖前面，一個城名一個城名地看。","它好像在找一個地方。找不到，就擦掉。"]},
-  {id:"map-note",area:"pro-03",rooms:["map-8"],kind:"note",x:2320,
+  {id:"map-note",area:"pro-03",rooms:["map-8"],kind:"note",x:2070,
     lines:["我追上它一次。它沒有臉，可是它停下來聽我說話。","我問它要找誰。它把我的名字擦掉了。","現在我得想一下，才寫得出這兩個字：羅恩"]},
   /* 分揀室 */
   {id:"sort-quake",area:"pro-04",rooms:["sort-5"],kind:"quake",
     lines:["整排輸送帶往一邊滑。城歪了。","鐵架上的燈晃了很久才停。得快一點。"]},
-  {id:"sort-note",area:"pro-04",rooms:["sort-8"],kind:"note",x:1550,
+  {id:"sort-note",area:"pro-04",rooms:["sort-8"],kind:"note",x:1300,
     lines:["找到了。沒有地址的那封信，壓在爐子底下不知道多少年。","我封上自己的蠟，寄給你保管。別讓白影看見。",{who:"aside",text:"最後該簽名的地方，是空的。"}]},
   /* 回信室 */
   {id:"reply-whisper",area:"pro-05",rooms:["reply-5"],kind:"voice",sound:"whisper",
@@ -332,7 +332,8 @@ const StoryBeats={
     playCue("prop-spark",.7);
   },
 
-  /* ---------- 下方字幕：每句約 2.6 秒自己換，按攻擊或點一下換下一句，可略過；不停住遊戲 ---------- */
+  /* ---------- 下方字幕：每句約 2.6 秒自己換，點字幕換下一句，可略過；不停住遊戲。
+     攻擊鍵不換句：解謎房裡一直在敲機關，字會還沒看就被刷掉 ---------- */
   caption(rows,delay=0){
     this.closeCaption();
     const el=document.createElement("div");el.id="storyCaption";el.setAttribute("role","status");el.hidden=true;
@@ -343,10 +344,6 @@ const StoryBeats={
     $("scr-game").append(el);
     const cap=this.cap={el,rows,i:-1,left:delay,at:performance.now()};
     cap.timer=setInterval(()=>this.tick(),80);
-    cap.key=e=>{if(!e.repeat&&KeyInput.actionsFor(e.code).includes("attack"))this.advance()};
-    cap.tap=()=>this.advance();
-    addEventListener("keydown",cap.key,true);
-    cap.atk=$("tAtk");cap.atk?.addEventListener("pointerdown",cap.tap);
     this.tick();
   },
   /* 遊戲停著（選單、對話、過場）字幕也停著；離開遊戲畫面就收掉 */
@@ -355,6 +352,7 @@ const StoryBeats={
     const c=this.cap;if(!c)return;
     const now=performance.now(),dt=Math.min(250,now-c.at);c.at=now;
     if($("scr-game").classList.contains("hidden")||!battleScene?.quest){this.closeCaption();return}
+    const q=battleScene.quest;if(q.ambushOn||q.phase==="fight"){this.closeCaption();return} /* 走進下一間就開打：字幕讓開 */
     if(this.held()){c.el.hidden=true;$("scr-game").classList.remove("has-caption");return}
     if(c.i>=0&&c.el.hidden){c.el.hidden=false;$("scr-game").classList.add("has-caption")}
     c.left-=dt;
@@ -392,7 +390,7 @@ const StoryBeats={
   },
   closeCaption(){
     const c=this.cap;if(!c)return;this.cap=null;
-    clearInterval(c.timer);removeEventListener("keydown",c.key,true);c.atk?.removeEventListener("pointerdown",c.tap);
+    clearInterval(c.timer);
     c.el.remove();$("scr-game")?.classList.remove("has-caption");
   },
 

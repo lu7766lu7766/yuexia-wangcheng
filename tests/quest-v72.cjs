@@ -169,7 +169,8 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
     const out = [], box = document.querySelector(root);
     for (const e of box.querySelectorAll('button,p,h2,h3,h4,b,li,img')) { if (!e.getClientRects().length) continue; const r = e.getBoundingClientRect(), n = (e.textContent.trim() || e.src || '').slice(0, 14);
       if (r.left < -.5 || r.right > innerWidth + .5 || r.top < -.5 || r.bottom > innerHeight + .5) out.push('超出 ' + e.tagName + n);
-      if (e.tagName !== 'B' && e.scrollWidth > e.clientWidth + 1) out.push('字被切 ' + e.tagName + n);
+      /* v97 首字花牌的藤蔓本來就伸到字外面，標題不裁切，不算字被切 */
+      if (e.tagName !== 'B' && e.scrollWidth > e.clientWidth + 1 && !(e.querySelector('.cap') && getComputedStyle(e).overflowX === 'visible')) out.push('字被切 ' + e.tagName + n);
       if (touch && e.tagName === 'BUTTON' && r.height < 43.5) out.push('太小 ' + n + r.height); }
     return out; }, [root, touch]), [], what);
   await page.evaluate(() => battleScene.quest.use({ id: 'keeper' })); await check('對話'); await next(page);

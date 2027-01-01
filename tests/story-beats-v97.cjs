@@ -274,3 +274,12 @@ test('重看劇情只列看過的；存檔與 CSV 不洗掉紀錄；打贏過的
   await enter(page, 'engine1'); await staysQuiet(page);
   await enter(page, 'court'); assert.ok(await page.evaluate(() => battleScene.quest.things.some(t => t.id === 'beat-gate-note')));
 });
+
+test('字幕：按攻擊不會被刷掉；一開打就讓開', { timeout: 120000 }, async t => {
+  const page = await open(t); await enter(page, 'engine1'); await caption(page);
+  const first = await captionText(page);
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('KeyZ'); await page.locator('#tAtk').dispatchEvent('pointerdown'); }
+  assert.equal(await captionText(page), first);
+  await page.evaluate(() => { FOES.off = false; battleScene.quest.lockAmbush({ flag: 'test-ambush', lead: 5000, mobs: [[700, 'skeleton']] }); });
+  await wait(page, () => !document.querySelector('#storyCaption') && !StoryBeats.cap, null, 5000);
+});
