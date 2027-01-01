@@ -27,14 +27,26 @@ const FieldRoom={
 
 const FIELD_WINCH={key:"field-winch",path:"assets/hd96/field-winch.webp"};
 if(typeof RUN_FILES!=="undefined")RUN_FILES["field-winch"]=[[FIELD_WINCH.key,FIELD_WINCH.path]];
-/* {type:"field-winch",id,x,base,flag,say} 絞盤：按上轉一次，把遠處的鐵柵放下來，之後永遠是開的 */
+/* {type:"field-winch",id,x,base,flag,say,need,lock} 絞盤：按上轉一次，把遠處的鐵柵放下來，之後永遠是開的。
+   need＝這間房一定要動過的機關（零件 id，或 {flag} 旗標）；每座一盞小燈，全亮了才轉得動，用飛的、二段跳上來也一樣。lock＝還沒亮齊時說的話 */
 function fieldWinchPart(room,d){
   const s=room.s,B=d.base??GROUND_Y,done=()=>room.done(d.flag),art=s.textures.exists(FIELD_WINCH.key);
   const im=art?s.add.image(d.x,B+5,FIELD_WINCH.key).setOrigin(.5,1).setScale(.5).setDepth(5.7).setTint(0xd4d9f0):zoneImg(s,done()?"z-lever-on":"z-lever-off",d.x,B-22,88,6.3);
+  const need=d.need||[],met=n=>n.flag?room.done(n.flag):!!room.thing(n)?.worked,left=()=>done()?0:need.filter(n=>!met(n)).length;
+  const lamps=need.map((n,i)=>{
+    const x=d.x+(i-(need.length-1)/2)*30,y=B-128;
+    s.add.circle(x,y,9.5,0x2b2119,1).setStrokeStyle(2.5,0xb08a3a).setDepth(5.8);
+    const glow=s.add.image(x,y,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc86a).setDisplaySize(64,64).setDepth(5.79);
+    return {n,glow,core:s.add.circle(x,y,6,0x4a5068,1).setDepth(5.81)};
+  });
+  if(lamps.length)s.add.rectangle(d.x,B-116,lamps.length*30+6,4,0x6e5324,1).setDepth(5.78); /* 燈掛在一根銅桿上 */
   return {r:60,sign:{x:d.x,y:B-152},
-    mark:()=>done()?"seen":"new",
+    get left(){return left()},
+    mark:()=>done()?"seen":left()?"shut":"new",
+    update(){for(const l of lamps){const on=done()||met(l.n);l.core.setFillStyle(on?0xffe2a0:0x4a5068);l.glow.setVisible(on)}},
     use(){
       if(done()){room.say0("絞盤已經轉到底了。");return}
+      if(left()){playCue("door-locked");room.say0((d.lock||"絞盤還鎖著。")+(need.length>1?`（還差 ${left()} 盞燈）`:""));return}
       zoneWorld(room.zoneId).solved.push(d.flag);
       if(art)s.tweens.add({targets:im,x:d.x+3,duration:45,yoyo:true,repeat:9,onComplete:()=>im.setX(d.x)});
       else if(s.textures.exists("z-lever-on"))im.setTexture("z-lever-on").setScale(88/im.height);
@@ -109,10 +121,11 @@ if(typeof Castle!=="undefined")for(const [type,part] of [["field-winch",fieldWin
 /* 每一塊探索場地 {room,flag,chests}：都放不進密語，密語提示與測試看這份清單 */
 const FIELD_BLOCKS=[];
 /* 能力密室：最上層再往上 190 的小台，單跳（約 165）搆不到，二段跳（約 250）或蝙蝠才拿得到。只多一個寶箱，不通往別處。
-   要在 registerRoom 之前叫；F.nook＝{id,x,floor:底下那一層的高度}，寶箱接在 F.chests 最後面 */
+   房間上緣跟著加高，人站上去時頭和驚嘆號都看得到，蝙蝠也飛得到。要在 registerRoom 之前叫；F.nook＝{id,x,floor:底下那一層的高度}，寶箱接在 F.chests 最後面 */
 const FIELD_NOOK_RISE=190;
 function addFieldNook(F,room){
   const {id,x,floor}=F.nook,top=floor-FIELD_NOOK_RISE,mat=room.platforms[0].mat;
+  room.rise=Math.max(room.rise,250-top);
   F.chests.push(id);room.platforms.push({x1:x-75,x2:x+75,top,nook:true,...(mat?{mat}:{})});
   room.things.push({type:"run-cache",id,x,base:top},
     {type:"zone-sign",id:"sign-nook",x,y:floor-150,base:floor,near:150,text:"太高了，學會新本事再來",when:()=>!abilityHeld("airJump")&&!abilityHeld("bat")});

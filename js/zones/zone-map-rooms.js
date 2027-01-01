@@ -23,7 +23,7 @@ function mapDoorPart(room,d){
     }};
 }
 /* 礦坑的高台：第一次往前走要二段跳踩上去；去過後面的房間就不用再做（回頭、舊存檔都不會被擋） */
-const LEVER_LEAVE=260,LEVER_SETTLE=400; /* 走開幾像素算取消；車停好後幾毫秒內的攻擊不算 */
+const LEVER_LEAVE=45,LEVER_SETTLE=400; /* 按了發車以後，走開幾像素算取消；車停好後幾毫秒內的攻擊不算 */
 const mapBootsNeed=w=>["map-7","map-r3"].some(k=>w.seen.includes(k))?"":"map-boots";
 
 /* 發車桿：現在扳下去是發車還是叫車回來，問 view.leverAct；冒牌站跳出來的小怪還在，先打完 */

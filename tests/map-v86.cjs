@@ -731,3 +731,19 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
     }
   });
 }
+
+test('v97 名冊鈕：手機有瀏海時整顆在安全區內，不蓋地上把手的名稱', { timeout: 90000 }, async t => {
+  const page = await open(t, { viewport: { width: 844, height: 390 }, touch: true }), safe = { top: 0, left: 59, right: 59, bottom: 21 };
+  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: safe });
+  await page.evaluate(() => { SafeArea.v = null; });
+  await enterMap(page);
+  for (const key of ['map-3', 'map-8']) {
+    await go(page, key); await page.waitForTimeout(400);
+    const bad = await page.evaluate(safe => { const b = document.getElementById('mapRosterBtn').getBoundingClientRect(), c = phaserGame.canvas.getBoundingClientRect(), v = battleScene.cameras.main.worldView, k = c.width / v.width;
+      if (!b.width) return ['看不到'];
+      const out = b.left < safe.left || b.right > innerWidth - safe.right || b.bottom > innerHeight - safe.bottom ? ['出安全區'] : [];
+      if (b.bottom > c.top + (GROUND_Y - v.y) * k) out.push('壓在地面那排名稱上');
+      return out; }, safe);
+    assert.deepEqual(bad, [], key);
+  }
+});

@@ -1,5 +1,5 @@
 /* v97 地圖室發車桿：車在外面也能用攻擊叫回來，但剛停好 0.4 秒內、車還在滑的時候不算（免得連打誤發車）；
-   回程按「上」記著的發車，人走開 260 像素就取消。 */
+   回程按「上」記著的發車，人走開幾步就取消。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
@@ -46,11 +46,15 @@ test('地圖室發車桿：攻擊叫車的保護、走開取消記著的發車',
   /* 往上記著發車，人走開就取消 */
   const recall = async () => { await launch(); await stopped(); await page.waitForTimeout(900); await attack();
     await page.waitForFunction(() => battleScene.quest.puzzle.view.moving() && !BattleInput.used, null, { polling: 'raf', timeout: 5000 }); };
-  await recall(); await page.keyboard.press('ArrowUp'); await stand(lever + 300); await stopped(); await page.waitForTimeout(500);
-  assert.equal(await state(), 'start', '走開了，記著的發車要取消');
   await recall();
   /* 盯著「發車」有沒有真的送出去（快轉時一趟車很快跑完，看車停在哪裡不準） */
   await page.evaluate(() => { const h = battleScene.quest.puzzle.host, raw = h.act; window.acts = []; h.act = a => { acts.push(a); return raw.call(h, a); }; });
+  await page.keyboard.press('ArrowUp');
+  /* 真的按住方向鍵走開，不是瞬移：回程只有半秒多，走幾步就要算 */
+  await page.keyboard.down('ArrowRight'); await page.waitForFunction(x => battleScene.hero.x > x + 120, lever, { polling: 'raf', timeout: 5000 }).finally(() => page.keyboard.up('ArrowRight'));
+  await stopped(); await page.waitForTimeout(600);
+  assert.deepEqual(await page.evaluate(() => acts), [], '走開了，記著的發車要取消'); assert.equal(await state(), 'start');
+  await recall(); await page.evaluate(() => { acts.length = 0; });
   await page.keyboard.press('ArrowUp'); await stopped();
   await page.waitForFunction(() => acts.includes('launch'), null, { timeout: 5000 });
   assert.deepEqual(errors, []);

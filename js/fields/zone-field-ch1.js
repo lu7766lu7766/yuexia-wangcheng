@@ -160,11 +160,11 @@ if(typeof Castle!=="undefined"&&Castle.zone("ch1-stack")&&typeof ZONES!=="undefi
       {type:"field-prop",id:"prop1",x:1030,base:250,flag:rock1,rock:{x1:1260,x2:1390,top:140,from:0},say:"大石掉下來了。再往上爬一層。"},
       {type:"field-prop",id:"prop2",x:1040,base:30,flag:rock2,rock:{x1:1260,x2:1390,top:-80,from:-340},say:"大石掉下來，井口那道骨閘也鬆開了。"},
       {type:"field-bone-wall",id:"wall",x:920,y1:L0+2,y2:L3+6},
-      {type:"field-bone-wall",id:"bonegate",x:1100,y1:-560,y2:L0,flag:rock2,msg:"骨閘卡住了，從下面爬上來才鬆得開。"},
+      {type:"field-bone-wall",id:"bonegate",x:1100,y1:-900,y2:L0,flag:rock2,msg:"骨閘卡住了，從下面爬上來才鬆得開。"},
       candle("a",640,L0),candle("b",820,L1),candle("c",660,L2),candle("d",760,L3),candle("e",1050),candle("f",1320,360),
       decor("candelabra",80,L3),decor("sarcophagus",370,undefined,.32),decor("sarcophagus",1060,undefined,.28),
       chest(F.chests[0],230,L0,F.flag),chest(F.chests[1],440,L2),chest(F.chests[2],700,G),
-      {type:"field-winch",id:"winch",x:1210,base:-170,flag:F.flag,say:"鏈子一路往下滑：左邊的骨階伸出來了。"},
+      {type:"field-winch",id:"winch",x:1210,base:-170,flag:F.flag,need:[{flag:rock1},{flag:rock2}],lock:"絞盤鎖著，鏈子繞在兩根撐柱上。把撐柱敲斷，燈才會亮。",say:"鏈子一路往下滑：左邊的骨階伸出來了。"},
       {type:"zone-sign",id:"sign-dig",x:690,y:L0-195,base:L0,near:190,text:"裂開的骨板敲得碎 ↓"},
       {type:"zone-sign",id:"sign-up",x:430,y:G-180,near:220,text:"爬回去的路在右邊 →"},
       {type:"zone-sign",id:"sign-prop",x:1205,y:165,base:250,near:150,text:"敲斷撐柱試試"}]};

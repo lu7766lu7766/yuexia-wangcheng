@@ -131,11 +131,12 @@ const Lore={
    (this.now.full?`<span class="lore-bonus">${htmlText(c.region)}知識卡收滿！鍛造碎片 +1</span>`:"");
   el.classList.toggle("is-calm",!!battleScene.fxReduced);
   el.hidden=false;
-  if(this.now.full&&!this.now.rang&&typeof musicJingle==="function"){this.now.rang=true;musicJingle("lore")}
-  this.place(el);
+  /* 裝備卡已經在場、兩張擺不下會蓋到按鍵：這張先等，裝備卡收掉再出來 */
+  const other=$("treasureCard");if(this.place(el)&&other&&!other.hidden)el.hidden=true;
+  else if(this.now.full&&!this.now.rang&&typeof musicJingle==="function"){this.now.rang=true;musicJingle("lore")}
  },
  hide(){if(this.el)this.el.hidden=true},
- /* 左上或右上，挑比較不擋主角、機關和按鍵的那一邊 */
+ /* 左上或右上，挑比較不擋主角、機關和按鍵的那一邊。回傳：放好以後還是蓋到按鈕 */
  place(el){
   const s=battleScene,cv=s.game.canvas.getBoundingClientRect(),view=s.cameras.main.worldView,fit=SafeArea.box();
   el.style.width="";el.style.maxWidth=fit.right-fit.left+"px";el.style.maxHeight=fit.bottom-fit.top+"px";
@@ -150,7 +151,7 @@ const Lore={
    if(el.contains(n))continue;
    const card=n.id==="loreCard"||n.id==="treasureCard"; /* 兩張卡進場時在滑動，畫面上量到的位置不準，要用版面位置 */
    const r=card?!n.hidden&&n.offsetWidth&&{left:n.offsetLeft,top:n.offsetTop,right:n.offsetLeft+n.offsetWidth,bottom:n.offsetTop+n.offsetHeight}:shown(n);
-   if(r)keys.push(box(r.left,r.top,r.right,r.bottom,card?1e6:100))}
+   if(r)keys.push({...box(r.left,r.top,r.right,r.bottom,card?1e6:100),press:n.tagName==="BUTTON"})}
   const h=s.hero,avoid=[map,...keys,world(h.x-50,h.body.bottom-170,h.x+50,h.body.bottom,12)];
   for(const t of s.quest.things||[])if(Number.isFinite(t.x)&&t.type!=="light")avoid.push(world(t.x-45,(t.base??GROUND_Y)-130,t.x+45,t.base??GROUND_Y,1));
   const W=el.offsetWidth,H=el.offsetHeight,hud=shown($("domHud")),menu=shown($("btnMenu"));
@@ -173,7 +174,9 @@ const Lore={
   const hit=keys.find(k=>k.weight>100&&at.x<k.right&&at.x+W>k.left&&at.y<k.bottom&&at.y+H>k.top);
   if(hit){const L=hit.left-4-fit.left,R=fit.right-hit.right-4;
    if(Math.max(L,R)>=264){el.style.width=Math.min(W,Math.max(L,R))+"px";at.x=L>=R?fit.left:hit.right+4;at.side=L>=R?"left":"right"}}
-  el.dataset.side=at.side;el.style.left=at.x+"px";el.style.top=Math.max(fit.top,Math.min(at.y,fit.bottom-H))+"px";
+  el.dataset.side=at.side;el.style.left=at.x+"px";const y=Math.max(fit.top,Math.min(at.y,fit.bottom-H));el.style.top=y+"px";
+  const w=el.offsetWidth,tall=el.offsetHeight;
+  return keys.some(k=>(k.press||k.weight>100)&&at.x<k.right-2&&at.x+w>k.left+2&&y<k.bottom-2&&y+tall>k.top+2);
  },
  open(room){
   const c=this.card(room);if(!c||!this.has(room))return;

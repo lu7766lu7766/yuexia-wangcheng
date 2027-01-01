@@ -79,7 +79,7 @@ function starRingPart(room,d){
     get base(){return riding()?room.rider.ledge.top:kb},
     set x(v){},set base(v){}, /* 房間建零件時會照資料補座標，這裡一律自己算 */
     get glowAt(){return [this.x,this.base-70]},
-    get turning(){return t<1},
+    get turning(){return t<1},get worked(){return turned},
     get angle(){return ((angle%360)+360)%360},
     plats,
     mark:()=>turned?"seen":"new",
@@ -175,7 +175,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&typeof ZONES!=="undefined
       {type:"run-spikes",id:"spike",x1:940,x2:990,top:-512},
       candle("a",420),candle("b",1650),candle("c",860,80),candle("d",1260,-330),candle("e",760,-330),candle("f",700,-512),candle("g",760,T),candle("h",1660,T),
       chest(F.chests[0],290,40),chest(F.chests[1],730,-330),chest(F.chests[2],1640,T),
-      {type:"field-winch",id:"winch",x:1540,base:T,flag:F.flag,say:"鏈子一節一節放下去，右邊降出一道星梯，一直通到地面。"},
+      {type:"field-winch",id:"winch",x:1540,base:T,flag:F.flag,need:["ring-a","ring-b","ring-c"],lock:"絞盤鎖著，鏈子連到三座星圖環。每一座都要轉過，燈才會亮。",say:"鏈子一節一節放下去，右邊降出一道星梯，一直通到地面。"},
       {type:"zone-sign",id:"sign-in",x:170,y:300,text:"站上星台按上 ↑"}]};
   addFieldNook(F,ZONES.rooms[F.room]);
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-03");

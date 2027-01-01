@@ -47,7 +47,7 @@ function fieldLadderPart(room,d){
   const part={x:d.x,y:base-(hang?30:h/2),base,box,parts,r:W/2+44,
     get glowAt(){return [at,base-(hang?96:Math.min(h,150)+24)]},mark:()=>used?"seen":"new",use:()=>room.trigger(part,"use"),
     get moving(){return at!==stops[goal]},
-    get stop(){return goal},
+    get stop(){return goal},get worked(){return used},
     act(){if(!part.moving){used=true;send(1-goal)}},
     sync(){}
   };
@@ -103,7 +103,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-05")&&typeof ZONES!=="undefined
       candle("a",150),candle("b",800),candle("c",1600),candle("d",2320),candle("e",1300,M),candle("f",380,M),candle("g",700,T),candle("h",2050,T),
       decor("books",560),decor("books",1500,undefined,.34),decor("candelabra",2370),decor("books",1560,M,.3),decor("candelabra",1680,M),decor("banner",900,T+30),decor("books",1790,T,.3),
       chest(F.chests[0],650,200),chest(F.chests[1],790,M),chest(F.chests[2],1950,T),
-      {type:"field-winch",id:"winch",x:2240,base:T,flag:F.flag,say:"鏈子一路往下滑：入口邊的書階放下來了。"},
+      {type:"field-winch",id:"winch",x:2240,base:T,flag:F.flag,need:["ladder-low","ladder-mid","ladder-hang"],lock:"絞盤鎖著，鏈子連到三座梯子。每一座都要推過，燈才會亮。",say:"鏈子一路往下滑：入口邊的書階放下來了。"},
       {type:"zone-sign",id:"sign-in",x:330,text:"往上的路在右邊 →"},
       {type:"zone-sign",id:"sign-ladder",x:2040,y:230,near:260,text:"書梯敲一下會滑走"},
       {type:"zone-sign",id:"sign-hang",x:970,y:T-200,base:T,near:220,text:"站上吊梯，敲一下 →"}]};

@@ -82,7 +82,7 @@ function fieldChutePart(room,d){
       }
       if(p.state==="ride"){
         const dx=belt().vel()*dt;p.x+=dx;ledge.x1+=dx;ledge.x2+=dx;
-        if(room.rider===p){const h=s.hero.body;h.position.x+=dx;h.updateCenter();room.lastX+=dx}
+        if(room.rider===p){ridden=true;const h=s.hero.body;h.position.x+=dx;h.updateCenter();room.lastX+=dx}
         if(p.x<b.x1||p.x>b.x2){p.state="off";p.vy=0;ledge.top=HIDE}
         put();return;
       }
@@ -92,9 +92,10 @@ function fieldChutePart(room,d){
     s.ledges.push(ledge);room.lifts.push(p);
     return p;
   };
+  let ridden=false; /* 踩過這條滑槽的包裹 */
   const pool=[parcel(),parcel(),parcel()];
   let clock=(d.phase??0)*every;
-  return {pool,
+  return {pool,get worked(){return ridden},
     update(time,dt=16){
       const warn=pool.some(p=>p.state==="warn"||p.state==="fall");
       shadow.setVisible(warn);if(warn){shadow.y=belt().span.top+2;shadow.setAlpha(.3+.25*Math.sin(time/70))}
@@ -155,7 +156,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-04")&&typeof ZONES!=="undefined
       candle("a",2250),candle("b",1750),candle("c",700,290),candle("d",300),candle("e",480,M),candle("f",1700,M),candle("g",1800,T),candle("h",400,T),
       decor("brazier",2380),decor("big-gear",1760,undefined,.8),decor("brazier",80),decor("big-gear",260,undefined,.55),decor("brazier",560,M),decor("brazier",1960,T),decor("brazier",500,T),
       chest(F.chests[0],2025,240),chest(F.chests[1],1500,M),chest(F.chests[2],960,T),
-      {type:"field-winch",id:"winch",x:270,base:T,flag:F.flag,say:"總閘落下：入口旁的貨架推了出來，地上的帶子也倒轉了。"},
+      {type:"field-winch",id:"winch",x:270,base:T,flag:F.flag,need:["chute-dock"],lock:"總閘鎖著。右邊卸貨帶上的包裹要踩實一次，這盞燈才會亮。",say:"總閘落下：入口旁的貨架推了出來，地上的帶子也倒轉了。"},
       {type:"zone-sign",id:"sign-in",x:2250,text:"← 往上的路在左邊"},
       {type:"zone-sign",id:"sign-parcel",x:1010,y:390,text:"包裹落定了踩得住"}]};
   addFieldNook(F,ZONES.rooms[F.room]);

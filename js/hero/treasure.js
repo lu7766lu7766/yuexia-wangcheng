@@ -203,7 +203,10 @@ const Treasure={
   return el;
  },
  place(el){
-  if(typeof Lore!=="undefined"&&battleScene?.quest)Lore.place(el);
+  if(typeof Lore==="undefined"||!battleScene?.quest)return;
+  el.hidden=false;
+  /* 知識卡在場、兩張擺不下會蓋到按鍵：這張先等，知識卡收掉再出來（等的時候不算時間） */
+  const other=$("loreCard");if(Lore.place(el)&&other&&!other.hidden)el.hidden=true;
  },
  covered(el){
   const a=el.getBoundingClientRect();
@@ -441,7 +444,8 @@ const Treasure={
   const chip=$("comboChip");if(chip&&!chip.hidden)this.placeChip(chip);
   this.watchRoom(s,dt);
   if(this.card){
-   if((this.cardLeft-=dt)<=0)this.nextCard();
+   if($("treasureCard").hidden){const other=$("loreCard");if(!other||other.hidden)this.place($("treasureCard"))}
+   else if((this.cardLeft-=dt)<=0)this.nextCard();
    else if(this.covered($("treasureCard")))this.place($("treasureCard")); /* 不跟著主角跳來跳去：被別的東西蓋到才挪 */
   }
   if((this.markClock=(this.markClock||0)+dt)>=500){this.markClock=0;this.watchMarks()}

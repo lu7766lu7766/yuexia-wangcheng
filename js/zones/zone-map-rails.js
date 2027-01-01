@@ -378,7 +378,7 @@ function mapRailView(room,state,d){
     cartFront?.setPosition(sx,sy+10).setVisible(true);
   }
   /* 把車叫回來、送達後自動回車：礦車沿著剛才的軌道跑回來，不瞬移（使用者 2027-01-01） */
-  const trips=[];let homing=null;
+  const trips=[];let homing=null,booked=null; /* booked＝記著的發車 */
   const gap=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
   function routeBack(goalId,here=[cart.x,cart.y]){
     const goal=pt(goalId),last=trips.pop();
@@ -400,7 +400,7 @@ function mapRailView(room,state,d){
     return [here,...pts.slice(i)];
   }
   function stopHome(arrive){
-    const h=homing;if(!h)return;homing=null;
+    booked=null;const h=homing;if(!h)return;homing=null;
     h.wait?.remove?.(false);h.tween?.stop();zoneSfxStop("cart-roll");
     if(arrive){placeCartAtNode(h.goalId);h.done?.()}
   }
@@ -420,7 +420,7 @@ function mapRailView(room,state,d){
         const [x,y,ang]=sample(pts,mine.at=tw.getValue());
         cart.setPosition(x,y).setAngle(ang);cartFront?.setPosition(x,y+10).setAngle(ang);
         if(riderPic)riderPic.setPosition(x,y+2).setAngle(ang*.25);
-      },onComplete:()=>{if(homing!==mine)return;stopHome(true);zoneSfx("cart-stop");s.fxDust(cart.x,cart.y+12,.6,.4);mine.then?.()}});
+      },onComplete:()=>{if(homing!==mine)return;const keep=booked;stopHome(true);booked=keep;zoneSfx("cart-stop");s.fxDust(cart.x,cart.y+12,.6,.4);mine.then?.()}});
     });
     return wait+ms;
   }
@@ -593,9 +593,9 @@ function mapRailView(room,state,d){
       if(!homing||!a.startsWith("launch"))return false;
       const host=room.puzzle.host;
       /* 車到站時叫車那一下可能還沒收尾：等它收完再出發，不可以默默丟掉 */
-      const go=()=>{if(room._disposed)return;if(host.running||room.busy){s.time.delayedCall(80,go);return}if(room.phase!=="scene"&&host.can(a))host.act(a)};
+      const mine=booked={x:s.hero.x};
+      const go=()=>{if(room._disposed||booked!==mine)return;if(host.running||room.busy){s.time.delayedCall(80,go);return}booked=null;if(room.phase!=="scene"&&host.can(a))host.act(a)};
       homing.then=go;
-      homing.leverX=handles[leverFor(a,st)]?.x??s.hero.x;
       room.say0("車一到站就出發。");return true;
     },
     /* 鎖台拉過了就不用再拉 */
@@ -658,8 +658,8 @@ function mapRailView(room,state,d){
     /* 車子正在自己滑回來（發車桿用攻擊扳的時候要等它停好） */
     moving:()=>!!homing,
     update(time,dt,host){
-      /* 記著的發車：人走開發車桿就取消，免得車到站自己開走 */
-      if(homing?.then&&Math.abs(s.hero.x-homing.leverX)>LEVER_LEAVE){homing.then=null;room.say0("走遠了，車到站先不出發。")}
+      /* 記著的發車：人一走開就取消，免得車到站自己開走。回程很短（約 0.6 秒），所以從按下的地方算，走幾步就算 */
+      if(booked&&Math.abs(s.hero.x-booked.x)>LEVER_LEAVE){booked=null;room.say0("你走開了，車到站先不出發。")}
       if(runningCart&&layout.width>1170){
         const cam=s.cameras.main,max=Math.max(0,s.worldW+s.padR-1170);
         cam.stopFollow();

@@ -55,7 +55,7 @@ function birdBellPart(room,d){
   };
   const part={r:56,x:d.x,base,glowAt:[d.x,base-70],
     box:{left:d.x-30,right:d.x+30,top:base-116,bottom:base-34},
-    get state(){return state},
+    get state(){return state},get worked(){return rung},
     get left(){return state==="here"?Math.max(0,stay-t):0},
     mark:()=>rung?"seen":"new",
     use:()=>room.trigger(part,"use"),
@@ -180,7 +180,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
       {type:"run-spikes",id:"spike",x1:490,x2:560,top:140},
       candle("a",420),candle("b",1330),candle("c",300,140),candle("d",430,-80),candle("e",1100,-330),candle("f",500,-530),candle("g",760,T),candle("h",90,T),
       chest(F.chests[0],1100,60),chest(F.chests[1],470,-330),chest(F.chests[2],480,T),
-      {type:"field-winch",id:"winch",x:220,base:T,flag:F.flag,say:"鏈子一節一節收緊，左邊的鐵柵升起來了。走出去就是沉水迴廊。"},
+      {type:"field-winch",id:"winch",x:220,base:T,flag:F.flag,need:["bell-b","bell-c"],lock:"絞盤鎖著，鏈子連到下面的喚鳥鈴。把鈴敲響，燈就會亮。",say:"鏈子一節一節收緊，左邊的鐵柵升起來了。走出去就是沉水迴廊。"},
       {type:"zone-sign",id:"sign-in",x:180,y:300,text:"往上的路在右邊 →"}]};
   addFieldNook(F,ZONES.rooms[F.room]);
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-02");

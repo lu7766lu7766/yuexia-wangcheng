@@ -268,3 +268,19 @@ for (const [w, h, touch, notch] of [[844, 390, true], [667, 375, true], [1024, 7
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   });
 }
+
+for (const [w, h, job] of [[568, 320, 'mechanic'], [667, 320, 'appraiser'], [844, 390, 'builder']])
+  test(`知識卡和裝備卡同時要出現（${w}×${h}）：不蓋到任何按鈕，擺不下就排隊，兩張最後都看得到`, { timeout: 90000 }, async t => {
+    const page = await open(t, { viewport: { width: w, height: h }, touch: true });
+    await page.evaluate(job => { for (const a of ['airJump', 'bat', 'mist', 'wolf']) grantAbility(a, 'test'); S.job = job; }, job);
+    await go(page, 'sort-4'); await page.evaluate(() => Lore.reset());
+    await solve(page, 'sort-4'); await shown(page);
+    await page.evaluate(() => { const g = gearById('o3'); S.loot.own.push(g.id); Treasure.offer(g); });
+    const over = () => page.evaluate(() => { const out = [];
+      for (const id of ['loreCard', 'treasureCard']) { const el = $(id); if (!el || el.hidden) continue; const a = { left: el.offsetLeft, top: el.offsetTop, right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight };
+        for (const n of document.querySelectorAll('#scr-game button,#joyBase')) { if (el.contains(n) || !n.checkVisibility({ visibilityProperty: true })) continue; const r = n.getBoundingClientRect();
+          if (r.width && Math.min(a.right, r.right) - Math.max(a.left, r.left) > 2 && Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top) > 2) out.push(id + ' 蓋到 ' + (n.id || n.className)); } } return out; });
+    await page.waitForTimeout(400); assert.deepEqual(await over(), [], '兩張同時');
+    await page.waitForFunction(() => $('treasureCard') && !$('treasureCard').hidden, null, { timeout: 15000 });
+    await page.waitForTimeout(300); assert.deepEqual(await over(), [], '裝備卡出來以後');
+  });
