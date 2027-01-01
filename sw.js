@@ -9,7 +9,7 @@ const CORE_CACHE = CACHE_VERSION + "-core";
    各關的背景、道具與開場演出的大圖放 OFFLINE_ASSETS（下面兩份清單最後面都留了位置）。
    根目錄的 js／css 不用手改：寫進 index.html 後跑 node tools/sw-list.cjs，兩份清單（預快取、網路優先）一起產生，否則更新後會新舊混用。 */
 const PRECACHE = [
-  "index.html?v=97",
+  "index.html?v=98",
   /* sw-list:PRECACHE 開始（tools/sw-list.cjs 產生，不要手改） */
   "js/core/cloud-return.js?v=98",
   "manifest.webmanifest?v=98",
@@ -202,7 +202,7 @@ const PRECACHE = [
   "js/ui/cloud-entry.js?v=98",
   "pwa.js?v=98",
   /* sw-list:PRECACHE 結束 */
-  "assets/hd94/ui/art.css?v=97",
+  "assets/hd94/ui/art.css?v=98",
   "assets/hd95/ui/cursor.webp",
   "assets/hd95/ui/medal.webp",
   "assets/hd95/ui/plate-brass-s.webp",
@@ -215,7 +215,7 @@ const PRECACHE = [
   "assets/hd97/ui/initial.webp",
   "assets/hd97/ui/frame-gold.webp",
   "assets/hd97/ui/vine.webp",
-  "assets/phaser.min.js?v=97",
+  "assets/phaser.min.js?v=98",
   "assets/ui/dice-medallion.png",
   "assets/ui/frame-button.png",
   "assets/ui/frame-panel.png",
@@ -1545,7 +1545,7 @@ self.addEventListener("fetch", (event) => {
         if (fresh.ok) return fresh;
       } catch {}
       const cache = await caches.open(CORE_CACHE);
-      return (await cache.match("index.html?v=97")) || (await cache.match("./")) || Response.error();
+      return (await cache.match("index.html?v=98")) || (await cache.match("./")) || Response.error();
     })());
     return;
   }

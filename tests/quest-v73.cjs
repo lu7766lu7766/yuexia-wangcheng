@@ -138,7 +138,7 @@ test('v73 版本與快取清單一致；正式 QUEST_ROOMS 含 pro-01～pro-05�
   for (const s of ['CACHE_PREFIX + "' + VER + '"', 'js/foes/quest-rooms.js?v=' + VER, 'js/foes/quest-foes.js?v=' + VER, 'js/foes/quest.js?v=' + VER, 'index.html?v=' + VER]) {
     assert.ok(sw.includes(s), 'sw.js 缺少 ' + s);
   }
-  const fresh = sw.split('\n').find(l => l.includes('if (/\\/(manifest')); /* 先問網路再用快取的那一串（由 tools/sw-list.cjs 產生） */
+  const fresh = sw.split('\n').find(l => l.startsWith('  if (/') && l.includes('manifest\\.webmanifest')); /* 先問網路再用快取的那一串（由 tools/sw-list.cjs 產生） */
   for (const f of ['quest-rooms', 'quest-foes', 'quest']) assert.ok(fresh?.includes('|js\\/foes\\/' + f + '\\.js'), '更新清單缺少 ' + f);
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.indexOf('js/foes/quest-rooms.js?v=' + VER) < html.indexOf('js/core/game.js?v=' + VER), 'quest-rooms.js 必須在 game.js 前面載入');

@@ -286,6 +286,7 @@ test('分頁舊單班、舊自動、手動格、CSV 與舊密語經真實讀檔�
     autoStolen = true;
     stolenBase = progressMark();
     sessionStorage.setItem(LIVE_STORE, JSON.stringify(legacy));
+    Storage.prototype.setItem = () => {}; /* 重新整理前遊戲可能剛好自動存檔，會蓋掉上面放的舊檔 */
   });
   await page.reload();
   await page.waitForFunction(() => preloadState.done);

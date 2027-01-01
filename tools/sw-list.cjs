@@ -1,5 +1,5 @@
 /* sw.js 裡「程式檔」的兩份清單照 index.html 產生：PRECACHE 的程式檔那一段、fetch「網路優先」的檔名正則。
-     node tools/sw-list.cjs           重寫 sw.js 那兩段
+     node tools/sw-list.cjs           重寫 sw.js 那兩段，並把所有 ?v= 對齊 CACHE_PREFIX 那一行的版號
      node tools/sw-list.cjs --check   只比對，不一樣就列出檔名、回傳失敗
    新增 js／css：寫進 index.html（帶 ?v=；用到才載的寫在 data-lazy）後跑一次。圖、音效、assets/ 底下的檔照舊手動列在 sw.js。 */
 "use strict";
@@ -30,11 +30,13 @@ function parts(sw) {
   if (!version || a < 0 || b < a || !/^ {2}if \(\/.*\/\.test\(url\.pathname\)\) \{$/.test(line || "")) throw new Error("sw.js 的 sw-list 記號不見了或格式不對");
   return { version, a, b, line };
 }
+/* 手動列的檔（首頁、Phaser…）也帶版號：全部跟 CACHE_PREFIX 那一行走。漏改會抓兩次、離線找不到首頁 */
+const sameVersion = (sw, version) => sw.replace(/\?v=[\d.]+/g, "?v=" + version);
 function build(sw, files, lazy = lazyFiles()) {
   const { version, line } = parts(sw);
   const list = files.filter(f => !lazy.includes(f)).map(f => '  "' + f + "?v=" + version + '",').join("\n");
   const next = "  if (/\\/(" + files.map(f => f.replace(/[./]/g, "\\$&")).join("|") + ")$/.test(url.pathname)) {";
-  const out = sw.replace(line, () => next), now = parts(out);
+  const out = sameVersion(sw.replace(line, () => next), version), now = parts(out);
   return out.slice(0, now.a) + START + "\n" + list + "\n" + out.slice(now.b);
 }
 /* 哪些檔沒登記、哪些多登記：回傳白話清單，空的＝一致 */
@@ -43,6 +45,7 @@ function problems(sw, files, lazy = lazyFiles()) {
   const pre = [...sw.slice(a + START.length, b).matchAll(/"([^"]+)"/g)].map(m => m[1]);
   const fresh = line.slice(line.indexOf("(/\\/(") + 5, line.lastIndexOf(")$/")).split("|").map(s => s.replace(/\\/g, ""));
   const want = files.filter(f => !lazy.includes(f)).map(f => f + "?v=" + version);
+  for (const m of sw.matchAll(/"([^"?\n]+)\?v=([\d.]+)"/g)) if (m[2] !== version) out.push(m[1] + " 還是舊版號 " + m[2]);
   for (const f of files) {
     if (!lazy.includes(f) && !pre.includes(f + "?v=" + version)) out.push("PRECACHE 缺 " + f);
     if (!fresh.includes(f)) out.push("網路優先缺 " + f);
