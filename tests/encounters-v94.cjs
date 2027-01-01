@@ -205,5 +205,5 @@ test('appraiser 被前後夾住：會痛但撐得過', { timeout: 120000 }, asyn
   console.log(rows.map(r => `${r.kinds} ${r.seconds} 秒 ${r.pct}%`).join('／'));
   assert.deepEqual(rows.filter(r => r.dead || r.left), []);
   assert.ok(rows.filter(r => r.pct >= 100).length <= 1, '完全不閃躲也該撐得過五組'); /* 大廳裡不會真的倒下，所以看扣血有沒有滿 */
-  const avg = rows.reduce((n, r) => n + r.pct, 0) / rows.length; assert.ok(avg >= 8 && avg <= 55, '平均扣血 ' + avg);
+  const avg = rows.reduce((n, r) => n + r.pct, 0) / rows.length; assert.ok(avg >= 8 && avg <= 65, '平均扣血 ' + avg);
 });

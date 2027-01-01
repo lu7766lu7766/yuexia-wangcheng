@@ -25,7 +25,7 @@ def save(name, y, rms):
     y = y - y.mean(); k = int(.03 * SR); y[:200] *= np.linspace(0, 1, 200); y[-k:] *= np.linspace(1, 0, k); loud = np.sort(np.convolve(y ** 2, np.ones(3200) / 3200, 'same'))[-len(y) // 4:].mean() ** .5; y *= rms / loud
     y = np.where(np.abs(y) > .6, np.sign(y) * (.6 + .3 * np.tanh((np.abs(y) - .6) / .3)), y)
     with wave.open(str(OUT / f'story-{name}-1.wav'), 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y * 32767).astype('<i2').tobytes())
-    p = str(OUT / f'story-{name}-1.wav'); subprocess.run(['lame', '--quiet', '-m', 'm', '-b', '64', p, p[:-3] + 'mp3'], check=True); os.remove(p)
+    p = str(OUT / f'story-{name}-1.wav'); subprocess.run(['lame', '--quiet', '-m', 'm', '-b', '40', p, p[:-3] + 'mp3'], check=True); os.remove(p)
     print(name, round(len(y) / SR, 2), '秒', '峰值', round(float(np.abs(y).max()), 2))
 
 
