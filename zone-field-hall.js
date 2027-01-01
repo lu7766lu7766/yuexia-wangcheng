@@ -3,7 +3,7 @@
    主角機關是喚鳥鈴：敲響銅鈴，信鳥叼著信封飛來搭成踏板，撐幾秒就飛走；趁踏板還在趕快跳上去。掉下去只是回下層。
    位置：暗管的右邊（地面左出口），塔頂左邊通往上方的沉水迴廊（轉開絞盤才開），走回去再跳下缺口就回到暗管。 */
 const FIELD_HALL={room:"mailtower",flag:"hall-tower",chests:["tower-perch","tower-chute","tower-top"],top:-760};
-const FIELD_HALL_BG="run-bg-clockhall"; /* 新背景圖換上時只改這一行 */
+const FIELD_HALL_BG="field-bg-hall";
 const MAIL_BELL={stay:7,warn:2,come:.65,go:.45,drop:GROUND_Y+600};
 
 /* 一張大信封踏板：紙色、摺線、紅蠟封（畫一次存成貼圖） */
@@ -159,7 +159,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
     goal:(w,room)=>room.done(F.flag)?"目標：到處看看，從塔頂左邊走出去就能繞回暗管":"目標：敲鈴喚信鳥，爬到塔頂轉開絞盤",
     intro:"信塔的信鳥只聽銅鈴。敲鈴，牠們就叼著信封搭成踏板，撐不了多久。塔頂有座絞盤。",
     things:[
-      {type:"run-veil",id:"veil",tint:0x0a1030,alpha:.34,fog:0x7f9ae0,fogAlpha:.22},
+      {type:"run-veil",id:"veil",tint:0x0a1030,alpha:.56,fog:0x7f9ae0,fogAlpha:.22},
       {type:"mail-tower",id:"tower",top:T},
       {type:"field-shade",id:"shade",x1:420,x2:860,y1:-512,y2:-328},{type:"mail-chute",id:"chute",shade:"shade"},
       {type:"run-course",id:"course",waves:[
@@ -182,6 +182,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
       {type:"field-winch",id:"winch",x:220,base:T,flag:F.flag,say:"鏈子一節一節收緊，左邊的鐵柵升起來了。走出去就是沉水迴廊。"},
       {type:"zone-sign",id:"sign-in",x:180,y:300,text:"敲鈴喚信鳥 ↑"}]};
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-02");
+  z.textures[FIELD_HALL_BG]="assets/hd97/bg/field-hall.webp";
   Castle.registerRoom("pro-02",F.room,{name:D.name,bg:D.bg,ledge:D.ledge,width:D.width,chests:F.chests});
   z.chests.push(...F.chests);z.solved.push(F.flag); /* 沒登記的旗標讀檔時會被清掉；只能往後接 */
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra}),add=(room,o)=>Castle.setOpenings("pro-02",room,[...Castle.openings(room),o]);

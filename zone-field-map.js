@@ -3,7 +3,7 @@
    主角機關是星圖環：站在環上的星台（或站在旁邊的星軸前）按「上」，整圈轉一格，星台帶著人走。
    按幾下都行、轉到哪都能再轉，掉下去只是回下層。位置：斷軌懸橋的右邊；最上層的絞盤放下星梯，從地面直接爬回頂層。 */
 const FIELD_MAP={room:"stardome",flag:"map-dome",chests:["dome-ledge","dome-chart","dome-top"],top:-690};
-const FIELD_MAP_BG="m-bg-rooftops"; /* 新背景圖換上時只改這一行 */
+const FIELD_MAP_BG="field-bg-map";
 const STAR_TURN=1.1; /* 轉一格幾秒 */
 
 /* 星台：銅框石板，中間一顆星（畫一次存成貼圖） */
@@ -150,7 +150,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&typeof ZONES!=="undefined
     goal:(w,room)=>room.done(F.flag)?"目標：到處看看，右邊的星梯一路通到地面":"目標：轉動星圖環爬上穹頂，放下星梯",
     intro:"穹頂下掛著三座星圖環。站上星台按「上」，整圈就轉一格，把你帶著走。最上面有座絞盤。",
     things:[
-      {type:"run-veil",id:"veil",tint:0x0b0a2c,alpha:.34,fog:0x8a86e0,fogAlpha:.22},
+      {type:"run-veil",id:"veil",tint:0x0b0a2c,alpha:.5,fog:0x8a86e0,fogAlpha:.22},
       {type:"star-vault",id:"vault",top:T},
       {type:"field-shade",id:"shade",x1:660,x2:1060,y1:-494,y2:-328},{type:"star-chart",id:"chart",shade:"shade"},
       {type:"run-course",id:"course",waves:[
@@ -173,6 +173,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&typeof ZONES!=="undefined
       {type:"field-winch",id:"winch",x:1540,base:T,flag:F.flag,say:"鏈子一節一節放下去，右邊降出一道星梯，一直通到地面。"},
       {type:"zone-sign",id:"sign-in",x:170,y:300,text:"站上星台按上 ↑"}]};
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-03");
+  z.textures[FIELD_MAP_BG]="assets/hd97/bg/field-map.webp";
   Castle.registerRoom("pro-03",F.room,{name:D.name,bg:D.bg,ledge:D.ledge,width:D.width,chests:F.chests});
   z.chests.push(...F.chests);z.solved.push(F.flag); /* 沒登記的旗標讀檔時會被清掉；只能往後接 */
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
