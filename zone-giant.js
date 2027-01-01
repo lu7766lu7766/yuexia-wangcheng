@@ -9,7 +9,7 @@ const giantGuardData=()=>guardData("ch1-giant",{startX:250,exit:100,platforms:[]
 
 /* 無頭石衛：打贏後的獎勵不走序章那套（這一關不是序章的房），進度記在本區存檔 */
 const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends GuardRoom{
-  get beaten(){return zoneWorld(this.zoneId).solved.includes("giant-guard")}
+  get beaten(){return zoneWorld("ch1-giant").solved.includes("giant-guard")}
   review(done){done()}
   fresh(p){return p.id==="statue"&&!this.beaten}
   tip(){const t=this.data.talk;if(this.phase!=="explore")return;showTip($("tutorialMsg"),this.q.pass?t.tipPass:this.beaten?t.tipWon:t.tipAsk,true)}
@@ -32,7 +32,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
     s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
     s.cameras.main.setBounds(0,0,r.width,540);
     this.setPose(this.art?.hurt);
-    s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(reward.drop)s.spawnDrop(reward.drop,x,b.y)},
+    s.bossFall(b,{keep:!!this.art?.down,floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(reward.drop)s.spawnDrop(reward.drop,x,b.y)},
       lines:[...(first?[r.name+"點亮！"]:["守衛退下了！"]),...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
       done:()=>{playCue("prop-spark",.9);s.fxPillar(r.bossX,2.2);this.later(1100,()=>{this.unlock();this.result(first,list)})}});
   }

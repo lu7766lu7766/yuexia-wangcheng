@@ -85,7 +85,7 @@ test('舊存檔打贏過的自動補行：信使、第 1 章；翻看過的記�
   assert.deepEqual(await page.evaluate(() => [Story.got(), Story.fresh()]), [[0, 1], []]);
 });
 
-test('守衛倒下：第一次打贏先講一句，按攻擊就進結算；重打不講', { timeout: 180000 }, async t => {
+test('守衛倒下：第一次打贏先講一句，按攻擊就進結算；之後回來不再出現', { timeout: 180000 }, async t => {
   const page = await open(t); await inPier(page);
   await page.evaluate(() => { FOES.off = true; startQuest('pro-01'); }); await wait(page, () => battleScene?.quest?.id === 'pro-01');
   const square = async () => { await page.evaluate(() => Zones.enter('square', 'back')); await wait(page, () => battleScene?.sys.isActive() && battleScene.quest?.key === 'square' && battleScene.hero?.body.blocked.down); };
@@ -96,9 +96,8 @@ test('守衛倒下：第一次打贏先講一句，按攻擊就進結算；重�
   await shot(page, 'guard-line');
   await page.waitForFunction(() => performance.now() >= QuestUi.lock); await page.keyboard.press('KeyZ');
   await wait(page, () => QuestUi.mode === 'card');
-  await page.evaluate(() => QuestUi.close()); await square(); await fight();
-  await wait(page, () => QuestUi.mode !== '');
-  assert.equal(await page.evaluate(() => QuestUi.mode), 'card', '重打直接結算');
+  await page.evaluate(() => QuestUi.close()); await square();
+  assert.ok(await page.evaluate(() => battleScene.quest.retired && !battleScene.quest.points().some(p => p.id === 'statue')), '打贏過的守衛不再出現');
 });
 
 test('彩蛋：變狼找守門人、解完了還在敲鐘', { timeout: 150000 }, async t => {

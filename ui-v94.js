@@ -60,6 +60,8 @@ const UI94=(()=>{
    <dl class="ui-stats">${stats.map(([ico,k,v])=>`<div><dt data-ico="${ico}">${k}</dt><dd>${htmlText(v)}</dd></div>`).join("")}</dl>
    <p class="ui-where" data-ico="pin">${htmlText(whereText())}</p>`;
   box.innerHTML=html;
+  /* 「擊倒」「印記」兩格要同時放好：晚一步補，會多出一排把立繪擠小（使用者 2027-01-01：進選單人物突然縮小） */
+  if(typeof Treasure!=="undefined")Treasure.renderStats();
  }
 
  /* ---------- 存檔格：頭像＋所在區與探索百分比 ---------- */

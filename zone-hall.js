@@ -418,7 +418,7 @@ function hallGuardData(){
     candles:[], /* 長廊版的燭台在這張背景上會切出方邊 */
     scene:{center:{...QUEST_ROOMS["pro-02"].scene.center,tint:0x56618f}},
     talk:{exit:"回大廳",tipAsk:"走近偷信鬼，頭上出現符號就按上。",tipPass:"考驗已通過：走近偷信鬼按上，直接開戰。",
-      tipWon:"信袋拿回來了。想再挑戰，走近按上就行。",retry:"再想一想",goalAsk:"目標：接受偷信鬼的考驗",goalFight:"目標：迎戰偷信鬼"},
+      tipWon:"信袋拿回來了。",retry:"再想一想",goalAsk:"目標：接受偷信鬼的考驗",goalFight:"目標：迎戰偷信鬼"},
     guard:{bg:"h-bg-main",exit:["hall-1","to-guard"],after:["回大廳看看","hall-1","to-guard"],notes:HALL_NOTES,
       backlight:0xc8884a,decor:[{key:"h-shelf-up",x:362,h:196,alpha:.95},{key:"h-shelf-up",x:808,h:196,alpha:.95}]}});
 }

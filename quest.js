@@ -741,12 +741,31 @@ class QuestRoom{
     this.back=s.add.graphics().setDepth(4.4);this.fx=s.add.graphics().setDepth(8.6);this.shots=s.add.graphics().setDepth(10.6);this.top=s.add.graphics().setDepth(11.5);
     this.warn=s.add.text(0,0,"",{fontFamily:FLOAT_FONT,fontSize:"27px",fontStyle:"bold",color:"#fff2c4",stroke:"#7a0f1c",strokeThickness:5,padding:{top:3,bottom:2}}).setOrigin(.5).setDepth(13).setVisible(false);
     this.buildRoom();this.buildBoss();
+    this.retired=this.beaten;if(this.retired)this.layDown();
     this.arrow=s.add.text(1112,250,"➤",{fontFamily:FLOAT_FONT,fontSize:"54px",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setScrollFactor(0).setDepth(40).setVisible(false);
     s.events.once("shutdown",()=>{QuestUi.close();QuestUi.bar(null);$("scr-game").classList.remove("quest-fight");
       for(const k of this.texKeys)s.dropTexture(k);if(this.data.boss.pose)s.dropTexture("foe-"+this.data.boss.pose);
       if(this.data.boss.pose==="guard-mason")s.dropTexture(MASON_HEAD_ART[0])});
     if(this.q.pass)this.wake(true);
     this.tip();
+  }
+  /* 打贏過的守衛不再站起來（使用者 2027-01-01）：倒在原地，不能再打，也不再掉東西 */
+  get beaten(){return S.lit.includes(this.id)}
+  layDown(){
+    const b=this.boss,q=this.q,g=guardRelic(this.id);
+    if(q.pass)q.pass=false; /* 舊存檔可能停在「重打考驗已通過」 */
+    this.eye?.setVisible(false);this.s.bossShadow.setVisible(false);
+    if(this.art?.down){b.setPosition(this.data.bossX,this.floorY).setDepth(6.8);this.setPose(foePose(this.art.down,0));b.setTint(BOSS_HUSK)}else b.setVisible(false);
+    /* 背後的門維持打贏時的亮色；結算前就離開的，課堂線索在這裡補記 */
+    const lit=this.data.scene?.center?.litTint;if(lit!==undefined)this.gate?.setTint(lit);this.gateGlow?.setAlpha(.75);
+    const miss=(this.data.guard?.notes||[]).map(n=>(this.data.cluePrefix||this.data.name+"・")+n).filter(t=>!S.clues.includes(t));
+    if(miss.length){S.clues.push(...miss);save(true)}
+    /* 以前要重打才會掉的專屬裝備：已經打贏、還沒拿到的，回來時補給 */
+    if(g&&!S.loot.own.includes(g.id))this.later(900,()=>{
+      if(S.loot.own.includes(g.id))return;
+      this.s.spawnDrop(gainLoot(S.loot,g),b.x,GROUND_Y-60);save(true);refreshChar();
+      showTip($("tutorialMsg"),"倒下的守衛身邊留著一件裝備：「"+g.name+"」",true);
+    });
   }
   get q(){return questState(this.id)} /* save()/syncClass() 會重建 S.quest，不可快取舊參照 */
   get fails(){return this.pageFails[this.page]||0}
@@ -859,7 +878,7 @@ class QuestRoom{
     this.eye.setPosition(b.x+x*Math.cos(a)-y*Math.sin(a),b.y+x*Math.sin(a)+y*Math.cos(a)).setDepth(b.depth+.3);
   }
   /* ---------- 互動 ---------- */
-  points(){const r=this.data;return [{id:"exit",x:r.exit},{id:"keeper",x:r.keeper},...this.props.map(p=>({id:p.id,x:p.x,base:p.base})),{id:"statue",x:r.bossX,wide:150}]}
+  points(){const r=this.data;return [{id:"exit",x:r.exit},{id:"keeper",x:r.keeper},...this.props.map(p=>({id:p.id,x:p.x,base:p.base})),...(this.retired?[]:[{id:"statue",x:r.bossX,wide:150}])]}
   near(){
     const h=this.s.hero;
     if(this.phase!=="explore"||this.locked||this.s.dead||!h)return null;
@@ -1044,7 +1063,7 @@ class QuestRoom{
   }
   /* ---------- 多頁出題 ---------- */
   meetStatue(){
-    const r=this.data;
+    const r=this.data;if(this.retired)return;
     if(questLeft(r)){QuestUi.say("statue",r.talk.early,()=>this.tip(),r);return}
     if(this.q.pass){this.startFight();return}
     this.lookBoss(true);this.wake();playCue("foe-roar",1.12);
@@ -1295,8 +1314,8 @@ class QuestRoom{
     const first=!S.lit.includes(r.id),room=ROOMS.find(rm=>rm.id===r.id),got=awardRoom(room,HERO_LEVEL.guard),list=got.list;
     list.push("戰鬥經驗 +"+(HERO_LEVEL.guard+(first?HERO_LEVEL.room:0)));
     let drop=null;
-    if(!first){const g=rollLoot(S.loot,{job:S.job,luck:s.gear.luck,kind:r.id});
-      if(g){drop=gainLoot(S.loot,g);list.unshift(drop.scraps?g.name+"（重複，鍛造碎片 +"+drop.scraps+"）":GEAR_RARE[g.rare].name+"裝備「"+g.name+"」")}}
+    if(first){const g=guardRelic(r.id);
+      if(g&&!S.loot.own.includes(g.id)){drop=gainLoot(S.loot,g);list.unshift(drop.scraps?g.name+"（重複，鍛造碎片 +"+drop.scraps+"）":GEAR_RARE[g.rare].name+"裝備「"+g.name+"」")}}
     if(first)list.push("生命上限 +"+ROOM_HP);
     S.jobPass=true;
     s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
@@ -1307,7 +1326,7 @@ class QuestRoom{
       return;
     }
     this.setPose(this.art?.hurt);
-    s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(drop)s.spawnDrop(drop,x,b.y)},
+    s.bossFall(b,{keep:!!this.art?.down,floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(drop)s.spawnDrop(drop,x,b.y)},
       lines:[...(first?[r.name+"點亮！","生命上限 +"+ROOM_HP]:["守衛退下了！"]),...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
       done:()=>{
         playCue("prop-spark",0.9);if(r.scene?.center?.litTint!==undefined)this.gate?.setTint(r.scene.center.litTint);
@@ -1325,7 +1344,7 @@ class QuestRoom{
   }
   /* 結算分兩拍：先看拿到什麼，首通再看一句話與兩個生活例子；對照表收進線索頁。重打只有第一拍 */
   result(first,list,got,drop){
-    const r=this.data,res=r.result||{},loot=got.gift||drop,g=loot?.g;
+    const r=this.data,res=r.result||{},loot=drop||got.gift,g=loot?.g;
     const home=()=>leaveQuest({entryMessage:got.short,buffTopic:first?ROOMS.find(rm=>rm.id===r.id).topic:""});
     const done=this.resultChoices([["回到"+hallName(),home],["查看裝備",()=>{home();openTools("equip")}]]);
     const hero=g?`<div class="q-loot r${g.rare}"><img src="${gearIcon(g)}" alt="" onerror="this.remove()"><p><small>${GEAR_RARE[g.rare].name}${g.slot==="weapon"?"武器":"裝備"}${loot.scraps?"（重複）":""}</small><b>${htmlText(g.name)}</b><span>${htmlText(loot.scraps?"鍛造碎片 +"+loot.scraps:g.good)}</span></p></div>`:"";

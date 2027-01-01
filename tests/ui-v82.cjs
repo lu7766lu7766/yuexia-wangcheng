@@ -113,14 +113,14 @@ test('v82 未取得的變身鍵隱藏（TRIAL 關）；找線索階段職技/魔
 
   // 進入編輯位置模式：不受探索淡化影響
   await page.evaluate(() => LayoutEditor.start());
-  await page.waitForTimeout(150);
+  await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('#tDash')).opacity) > 0.7, null, { timeout: 5000 }); /* 過場是瀏覽器的時間，快轉快不了它，要等條件 */
   const editOps = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#tDash')).opacity));
   assert.ok(editOps > 0.7, `編輯模式應不受淡化影響，實測 ${editOps}`);
   await page.evaluate(() => LayoutEditor.finish());
 
   // 切到開戰：立即恢復
   await page.evaluate(() => { battleScene.quest.phase = 'fight'; battleScene.updatePersistentHud(); });
-  await page.waitForTimeout(100);
+  await page.waitForFunction(() => ['#tDash', '#tMagic', '.t-wolf'].every(q => parseFloat(getComputedStyle(document.querySelector(q)).opacity) >= 0.49), null, { timeout: 5000 });
   const fightOps = await page.evaluate(() => {
     const pick = sel => parseFloat(getComputedStyle(document.querySelector(sel)).opacity);
     return { dash: pick('#tDash'), magic: pick('#tMagic'), wolf: pick('.t-wolf'), hudVis: getComputedStyle(document.getElementById('domHud')).visibility };

@@ -65,26 +65,26 @@ test('裝備：三關各一件守衛傳說＋兩件稀有、探索三件；舊�
   for (const f of r.files) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
 });
 
-test('守衛獎勵：首次固定送兩件稀有，重打掉一件（含守衛專屬傳說）；課堂筆記打贏才出現', async t => {
+test('守衛獎勵：第一次固定送兩件稀有和專屬傳說，之後什麼都不掉；課堂筆記打贏才出現', async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const before = questNotesHtml();
     zoneWorld('ch1-frames').solved.push('frames-guard');
     const first = Chapter1.guardReward('ch1-frames', true), own = [...S.loot.own];
-    const seen = new Set(); for (let i = 0; i < 300; i++) { const again = Chapter1.guardReward('ch1-frames', false); seen.add(again.drop.g.id); }
+    const before2 = JSON.stringify(S.loot), again = Chapter1.guardReward('ch1-frames', false), same = before2 === JSON.stringify(S.loot);
     const after = questNotesHtml();
     zoneWorld('ch1-stack').solved.push('stack-guard'); zoneWorld('ch1-giant').solved.push('giant-guard');
-    return { before, after, stacked: questNotesHtml(), first: first.list, own, legend: seen.has('c-nameplate'), others: [...seen].filter(id => gearById(id).ch && id !== 'c-nameplate') };
+    return { before, after, stacked: questNotesHtml(), first: first.list, drop: first.drop.g.id, own, again, same };
   });
   assert.doesNotMatch(r.before, /懸門畫廊/); assert.match(r.after, /懸門畫廊/); assert.doesNotMatch(r.after, /疊石庭|石巨人之廳/);
   assert.match(r.stacked, /疊石庭[\s\S]*懸門畫廊[\s\S]*石巨人之廳/, '三關的筆記都在，順序照關卡');
-  assert.equal(r.first.length, 2); assert.ok(r.own.includes('o14') && r.own.includes('a-gild'), r.own.join());
-  assert.ok(r.legend, '重打掉得到守衛專屬傳說'); assert.deepEqual(r.others, []);
+  assert.equal(r.first.length, 3); assert.equal(r.drop, 'c-nameplate'); assert.ok(['o14', 'a-gild', 'c-nameplate'].every(id => r.own.includes(id)), r.own.join());
+  assert.deepEqual([r.again, r.same], [{ list: [], drop: null }, true], '不是第一次就不給東西');
 });
 
-/* 三個守衛房都走真正的「打贏」：第一次拿到固定兩件，重打一定再掉一件 */
+/* 三個守衛房都走真正的「打贏」：第一次拿到固定兩件和專屬傳說，再進來守衛已經倒下 */
 for (const [zone, key, hub] of [['ch1-stack', 'stack-9', 'to-stack'], ['ch1-frames', 'frames-9', 'to-frames'], ['ch1-giant', 'giant-9', 'to-giant']]) {
-  test(`打贏守衛（${zone}）：首次結算列出兩件稀有、重打掉一件，結算後回得去岔路廳`, { timeout: 120000 }, async t => {
+  test(`打贏守衛（${zone}）：結算列出兩件稀有與專屬傳說，回得去岔路廳；再進來不能再打`, { timeout: 120000 }, async t => {
     const page = await open(t);
     const card = () => page.waitForFunction(() => document.querySelector('.q-got')?.textContent, null, { timeout: 30000 }).then(h => h.jsonValue());
     await go(page, key, 'back');
@@ -93,15 +93,19 @@ for (const [zone, key, hub] of [['ch1-stack', 'stack-9', 'to-stack'], ['ch1-fram
     assert.ok(first.cleared);
     for (const [i, id] of first.rares.entries()) { assert.ok(first.own.includes(id), id); assert.ok(text.includes(first.names[i]), text); }
     await shot(page, 'win-' + zone);
-    await page.evaluate(() => QuestUi.close?.());
-    await go(page, key, 'back');
-    await page.evaluate(() => { battleScene.quest.won(); });
-    const again = await card();
-    assert.match(again, /裝備「|武器「|鍛造碎片/, '重打要掉東西：' + again);
+    const relic = await page.evaluate(z => guardRelic(z), zone);
+    assert.ok(first.own.includes(relic.id) && text.includes(relic.name), text);
+    /* 第一次打贏的結算有好幾頁，翻到有「回石骨岔路廳」的那一頁 */
+    await page.waitForFunction(() => { if ([...document.querySelectorAll('#questUi button')].some(b => b.textContent === '回石骨岔路廳')) return true; QuestUi.lock = 0; document.querySelector('#questUi .primary')?.click(); return false; }, null, { timeout: 15000, polling: 200 });
     await page.evaluate(() => { QuestUi.lock = 0; });
     await page.getByRole('button', { name: '回石骨岔路廳' }).click();
     await inRoom(page, 'ch1-fork');
     assert.equal(await page.evaluate(() => Castle.world().entry), hub, '回到這一關自己的入口');
+    const loot = await page.evaluate(() => JSON.stringify(S.loot));
+    await go(page, key, 'back');
+    assert.ok(await page.evaluate(() => battleScene.quest.retired && !battleScene.quest.points().some(p => p.id === 'statue')), '守衛不再出現');
+    await page.evaluate(() => battleScene.quest.meetStatue());
+    assert.deepEqual(await page.evaluate(() => [QuestUi.open, battleScene.quest.phase, JSON.stringify(S.loot)]), [false, 'explore', loot]);
   });
 }
 

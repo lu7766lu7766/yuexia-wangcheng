@@ -9,12 +9,13 @@ const REST_ROOM={id:"rest",name:"歇腳間",width:1170,platforms:[],startX:250,e
 const REST_TEX={"rest-room":"assets/hd95/rest-room.webp","rest-font":"assets/hd80/rest-font.webp","door-rest":"assets/hd82/door-rest.webp","rest-cage":"assets/hd93/well-cage.webp"};
 const REST_FAR_NEED=2;
 
+const BOSS_HUSK=0x8b90aa; /* 倒下的守衛：冷掉的石灰藍 */
 const WORLD_SCENE={
   whiteFlash(alpha,ms){
     const r=this.add.rectangle(585,270,1500,760,0xffffff,this.fxReduced?alpha*.3:alpha).setScrollFactor(0).setDepth(45);
     this.tweens.add({targets:r,alpha:0,duration:ms,ease:"Quad.Out",onComplete:()=>r.destroy()});
   },
-  /* o：floor＝守衛站在地上時的中心高度、burn＝燒成灰（信使不燒，只是跪下）、lines＝接住光球後一行行浮出的字、
+  /* o：floor＝守衛站在地上時的中心高度、burn＝燒起來（信使不燒，只是跪下）、keep＝火燒過後身體留在原地（守衛打贏後不再出現，回來看到的也是這個樣子）、lines＝接住光球後一行行浮出的字、
      onBurst＝守衛消失那一刻、done＝演完。守衛的倒下在按下最後一擊時就已經存檔，中途離開也不會少拿。 */
   bossFall(b,o={}){
     const s=this,calm=s.fxReduced,add=Phaser.BlendModes.ADD,x0=b.x,y0=b.y,floor=o.floor??b.y,w=(o.fig?o.h*.8:b.displayWidth)*.6,h=o.h||b.displayHeight,colors=[0xfff4d6,0xffd98a,0xff9a4a];
@@ -57,10 +58,10 @@ const WORLD_SCENE={
       const foot=o.fig?o.fig.foot:fh,head=o.fig?Math.max(0,o.fig.foot-o.fig.stature*1.05):0; /* 圖集的格子比身體大：從腳底線燒到頭頂 */
       s.tweens.addCounter({from:0,to:1,duration:BOSS_FALL.burn,ease:"Sine.easeIn",onUpdate:tw=>{
         const p=tw.getValue(),cut=foot-(foot-head)*p,y=b.y+(cut-b.originY*fh)*b.scaleY,hw=w*.55*(1-.45*p);
-        b.setCrop(0,0,fw,p<.01?fh:p>.99?0:cut);s.bossShadow.setAlpha(.45*(1-p));
+        if(!o.keep)b.setCrop(0,0,fw,p<.01?fh:p>.99?0:cut);s.bossShadow.setAlpha(.45*(1-p));
         line.clear().fillStyle(0xff7a2a,.4).fillEllipse(x0,y,hw*2.3,26).fillStyle(0xffd98a,.75).fillEllipse(x0,y,hw*1.6,9);
         if(!calm||Math.random()<.3)s.fxBurst(x0+rnd(-hw,hw),y,{n:3,dir:-Math.PI/2,spread:.9,speed:[50,210],grav:-170,colors:[0xffb24a,0xff7a2a,0xfff0b8,0x8a7a86],ttl:[520,1250],scale:1.1,shrink:.5});
-      },onComplete:()=>{b.setVisible(false).setCrop();s.bossShadow.setVisible(false);b.clearTint();line.destroy()}});
+      },onComplete:()=>{if(o.keep)b.setTint(BOSS_HUSK);else{b.setVisible(false).setCrop();b.clearTint()}s.bossShadow.setVisible(false);line.destroy()}});
       playCue("foe-roar",.6);at(BOSS_FALL.burn*.72,soul);
     }
     /* 三、光球落下，等玩家來接；太久沒來就自己飛過去 */

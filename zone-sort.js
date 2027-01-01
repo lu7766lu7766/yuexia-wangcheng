@@ -194,7 +194,7 @@ function sortGuardData(){
     candles:[],
     scene:{center:{...QUEST_ROOMS["pro-04"].scene.center,tint:0x6a628a}},
     talk:{exit:"回分揀廳",tipAsk:"走近骨頭總管，頭上出現符號就按上。",tipPass:"考驗已通過：走近骨頭總管按上，直接開戰。",
-      tipWon:"印章拿回來了。想再挑戰，走近按上就行。",retry:"再想一想",goalAsk:"目標：接受骨頭總管的考驗",goalFight:"目標：迎戰骨頭總管"},
+      tipWon:"印章拿回來了。",retry:"再想一想",goalAsk:"目標：接受骨頭總管的考驗",goalFight:"目標：迎戰骨頭總管"},
     guard:{bg:"s-bg-main",exit:["sort-1","to-guard"],after:["回分揀廳看看","sort-1","to-guard"],notes:QUEST_ROOMS["pro-04"].props.map(p=>p.note),
       ties:{
         g1:"對應剛才分揀帶上的「收件口」：信裡東西已經附上，蓋綠印直接收下。",

@@ -9,7 +9,7 @@ const GEAR_RARE=[{name:"普通",color:"#cfd6ee",hex:0xcfd6ee},{name:"精良",col
    heart＝愛心多回幾成、xp＝戰鬥經驗加成、revive＝每張地圖復活一次、form＝變身耗魔倍率。
    drop＝哪種怪掉、每次擊倒的機率（%）；pro-0x＝那一關的守衛，boss＝迷途信使的獎勵戰。完整表見 docs/裝備總表.md（tools/gear-table.cjs 產生）。
    room＝完成哪一間房取得；base＝一開始就有；how／owned＝其他取得方式。
-   ch＝第 1 章的裝備（主題「石骨」）：序章的迷途信使不送；重打守衛才掉的那三件，要打贏過該關才鍛造得到。
+   ch＝第 1 章的裝備（主題「石骨」）：序章的迷途信使不送；守衛專屬的那三件第一次打贏就給。
    衣裝的 dye＝[色相, 飽和倍率, 明度倍率]；靴子、光靈、光環的 tone＝光的顏色。 */
 const LEGEND_ARM={skeleton:.2,grimoire:.2,gargoyle:.2,imp:.2,boss:20}; /* 每職一把的傳說武器：哪種怪都有極小機會，守衛與信使最容易出 */
 const GEAR=[
@@ -217,6 +217,8 @@ function forgePool(state,slot,job){
  const open=g=>!g.ch||typeof Chapter1!=="undefined"&&Chapter1.cleared(g.from); /* 還沒打贏過的關，傳說鍛造不出來 */
  const left=GEAR.filter(g=>g.drop&&open(g)&&g.slot===slot&&(!g.job||g.job===job)&&!state.own.includes(g.id)),low=left.filter(g=>g.rare<3);
  return low.length?low:left}
+/* 守衛專屬的那一件傳說：每個守衛一生只打一次（使用者 2027-01-01：魔王離開再回來會復活，可以重複刷），第一次打贏就給 */
+const guardRelic=kind=>kind==="boss"?null:GEAR.find(g=>g.rare===3&&g.drop&&g.drop!==LEGEND_ARM&&g.drop[kind])||null;
 function forgeCost(pool){return pool.length?LOOT.craft[pool[0].rare]:0}
 /* 收下：新的進收藏，重複的變成鍛造碎片 */
 function gainLoot(state,g){

@@ -340,7 +340,7 @@ test('序章關卡裡（含複習題）沒有網頁名詞；第 1 章起守衛�
 });
 
 /* ---------- 共識 6：結算兩拍 ---------- */
-for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1280, 720, false]]) test(`${w}×${h} 五關結算兩拍：一頁放得下、第一下有防連點、重打只有一拍、分揀室四色卡`, { timeout: 180000 }, async t => {
+for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1280, 720, false]]) test(`${w}×${h} 五關結算兩拍：一頁放得下、第一下有防連點、打贏後守衛不再出現、分揀室四色卡`, { timeout: 180000 }, async t => {
   const page = await open(t, { w, h, touch });
   await page.evaluate(() => { ZONES.on = false; /* v83：這裡測的是守衛房的共用機制，城門解謎版的開關關掉再測（廣場新流程在 zones-c-v83） */ });
   for (const [n, id] of ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05'].entries()) {
@@ -349,7 +349,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1280, 720, fal
     const one = await page.evaluate(() => ({ text: $('questUi').textContent, buttons: [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent), loot: document.querySelector('.q-loot b')?.textContent ?? null, core: !!document.querySelector('.q-core') }));
     assert.deepEqual([one.buttons, one.core], [['繼續'], false]);
     assert.equal((one.text.match(/經驗/g) || []).length, 1);
-    assert.equal(!!one.loot, n === 1 || n === 3, id + ' 送武器的關在第一拍秀出來 ' + one.loot);
+    assert.ok(one.loot, id + ' 守衛專屬裝備在第一拍秀出來');
     await page.evaluate(() => document.querySelector('#questUi .primary').click());
     assert.equal(await page.evaluate(() => !!document.querySelector('.q-core')), false, '1.2 秒內連點不翻頁');
     await page.waitForTimeout(1250); await page.locator('#questUi .primary').click();
@@ -367,10 +367,11 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1280, 720, fal
     const { lv, xp } = S.hero;
     return [lv, xp + Array.from({ length: lv - 1 }, (_, n) => heroNeed(n + 1)).reduce((a, b) => a + b, 0)];
   }), [8, 490], '五關首通精確累積 490 EXP、到 Lv 8');
-  await enter(page, 'pro-04'); await win(page); await fits(page, '重打');
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent)), ['回到長廊', '查看裝備']);
+  /* 打贏過的守衛倒在原地，不能再打（使用者 2027-01-01） */
+  await enter(page, 'pro-04');
+  assert.ok(await page.evaluate(() => battleScene.quest.retired && !battleScene.quest.points().some(p => p.id === 'statue')), '守衛不再出現');
   /* 線索頁可回看完整對照表 */
-  await primary(page); await corridor(page);
+  await page.evaluate(() => leaveQuest()); await corridor(page);
   await page.evaluate(() => { openTools('tools'); toolsTab('clues'); });
   assert.equal(await page.locator('.q-note-room').count(), 5);
   await page.locator('.q-note-room summary').first().click();
@@ -400,11 +401,11 @@ test('複習題：第 2～5 關首次挑戰才問、優先抽首答答錯的關�
   await page.evaluate(() => { QuestUi.close(); battleScene.quest.meetStatue(); }); await say(page);
   assert.deepEqual(await card(), ['quiz', null], '不重問');
   await page.evaluate(() => { QuestUi.close(); leaveQuest(); }); await corridor(page);
-  await enter(page, 'pro-04'); await statue(page); assert.deepEqual(await card(), ['quiz', null], '已點亮的關不問');
+  await enter(page, 'pro-04'); await statue(page); assert.equal(await page.evaluate(() => QuestUi.open), false, '已點亮的關守衛倒下了，不問也不考');
 });
 
 /* ---------- 共識 8：學習紀錄與冒險證明 ---------- */
-test('學習紀錄：首次只記一次、錯誤與敗北累計、重打不覆蓋、CSV 往返；冒險證明一頁看完', { timeout: 120000 }, async t => {
+test('學習紀錄：首次只記一次、錯誤與敗北累計、重考不覆蓋、CSV 往返；冒險證明一頁看完', { timeout: 120000 }, async t => {
   const page = await open(t, { w: 667, h: 375, touch: true });
   const study = () => page.evaluate(() => [S.study['pro-02'], S.study['pro-01']]);
   await page.evaluate(() => { openTools('map'); }); await page.locator('#proofOpen').click();
@@ -416,11 +417,10 @@ test('學習紀錄：首次只記一次、錯誤與敗北累計、重打不覆�
   await page.evaluate(() => { const q = battleScene.quest; QuestUi.close(); q.lost(); });
   assert.equal((await study())[0].lose, 1);
   await page.evaluate(() => { QuestUi.close(); leaveQuest(); }); await corridor(page);
-  await enter(page, 'pro-02'); await win(page);
-  await page.evaluate(() => { QuestUi.close(); leaveQuest(); }); await corridor(page);
   await enter(page, 'pro-02'); await page.evaluate(() => { battleScene.quest.q.pass = false; }); await statue(page);
   await answer(page, true); await answer(page, false); await primary(page);
-  assert.deepEqual((await study())[0], { first: [false, true], miss: 2, lose: 1, tries: 5, hints: 0 }, '重打不覆蓋第一次，次數照累計');
+  assert.deepEqual((await study())[0], { first: [false, true], miss: 2, lose: 1, tries: 5, hints: 0 }, '重考不覆蓋第一次，次數照累計');
+  await page.evaluate(() => QuestUi.close()); await win(page);
   await page.evaluate(() => { QuestUi.close(); leaveQuest(); }); await corridor(page);
   await page.evaluate(() => { openTools('map'); }); await page.locator('#proofOpen').click();
   await page.locator('#proofSeat').fill('1a7');
@@ -440,7 +440,7 @@ test('學習紀錄：首次只記一次、錯誤與敗北累計、重打不覆�
   assert.doesNotMatch(fs.readFileSync(await file.path(), 'utf8'), /proof-seat|座號,17/);
 });
 
-test('已點亮的舊 CSV 沒有首答紀錄，重打的實際作答可補進冒險證明', { timeout: 90000 }, async t => {
+test('匯入的舊 CSV 已經點亮的關：守衛直接是倒下的樣子，冒險證明寫無紀錄', { timeout: 90000 }, async t => {
   const page = await open(t);
   await page.evaluate(async () => {
     Teacher.enter();
@@ -448,13 +448,11 @@ test('已點亮的舊 CSV 沒有首答紀錄，重打的實際作答可補進冒
   });
   await page.waitForFunction(() => S.lit.includes('pro-02'));
   await page.evaluate(() => Teacher.leave());
-  await enter(page, 'pro-02'); await statue(page);
-  await answer(page, false); await primary(page); await answer(page, true); await answer(page, true);
-  assert.deepEqual(await page.evaluate(() => S.study['pro-02']), { first: [false, true], miss: 1, lose: 0 });
-  await page.evaluate(() => { QuestUi.close(); leaveQuest(); }); await corridor(page);
+  await enter(page, 'pro-02');
+  assert.ok(await page.evaluate(() => battleScene.quest.retired && !battleScene.quest.points().some(p => p.id === 'statue')));
+  await page.evaluate(() => leaveQuest()); await corridor(page);
   await page.evaluate(() => openTools('map')); await page.locator('#proofOpen').click();
-  assert.match(await page.textContent('#proofRate'), /^50%/);
-  assert.equal(await page.textContent('#proofWrong'), '信使大廳');
+  assert.equal(await page.textContent('#proofRate'), '無紀錄');
 });
 
 /* ---------- 共識 20：首通武器與經驗 ---------- */

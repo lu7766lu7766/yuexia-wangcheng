@@ -1575,9 +1575,9 @@ function openRoomPanel(id,failed=false){
  const room=ROOMS.find(r=>r.id===roomPanelId),name=room?.name||roomPanelId,lit=S.lit.includes(roomPanelId);
  roomReturnFocus=document.activeElement;
  $("roomTitle").innerHTML='<span class="dia" aria-hidden="true"></span> '+htmlText(name);
- $("roomQuest").textContent=failed?"重新載入":lit?"再次挑戰守衛":"進入探索關卡";$("roomLesson").textContent=lit?"複習"+name+"教材":"開啟"+name+"教材";
+ $("roomQuest").textContent=failed?"重新載入":lit?"走進去看看":"進入探索關卡";$("roomLesson").textContent=lit?"複習"+name+"教材":"開啟"+name+"教材";
  $("roomLesson").classList.toggle("hidden",failed);$("roomBack").textContent=failed?"回"+hallName():"返回";
- $("roomNote").textContent=failed?"這一關沒有載入完整。請重新載入，或先回"+hallName()+"。":lit?"打贏守衛可能拿到傳說專屬裝備或碎片。":"學生點"+name+"會直接進探索關卡；上課講解用教材。";
+ $("roomNote").textContent=failed?"這一關沒有載入完整。請重新載入，或先回"+hallName()+"。":lit?"這裡的守衛已經倒下，不會再出現。":"學生點"+name+"會直接進探索關卡；上課講解用教材。";
  p.classList.remove("hidden");if(battleScene)pauseExplore();$("roomQuest").focus({preventScroll:true})}
 function roomGo(){
  if($("roomPanel").dataset.failed){location.reload();return}
@@ -1649,7 +1649,7 @@ function heroNumbers(m,weaponId,job=S.job){
 const num=v=>+String(v).replace(/[^\d.-]/g,""),better=(k,v,b)=>/受到傷害|喘息|耗魔/.test(k)?num(v)<num(b):num(v)>num(b);
 let eliteAgainAt=0;
 const MOB_NAME={skeleton:"骷髏兵",grimoire:"飛魔書",gargoyle:"石像鬼",imp:"信件小鬼",boss:"迷途信使","pro-01":"城門守衛","pro-02":"信使大廳守衛","pro-03":"地圖室守衛","pro-04":"分揀室守衛","pro-05":"回信室守衛","ch1-stack":"疊石庭守衛","ch1-frames":"懸門畫廊守衛","ch1-giant":"石巨人之廳守衛"};
-const dropFrom=g=>g.drop===LEGEND_ARM?"守衛與迷途信使":Object.keys(g.drop).map(k=>MOB_NAME[k]).join("、");
+const dropFrom=g=>g.drop===LEGEND_ARM?"菁英怪與迷途信使":Object.keys(g.drop).map(k=>MOB_NAME[k]).join("、");
 function gearFrom(g){return g.base?"一開始就有":g.room?"完成「"+(ROOMS.find(r=>r.id===g.room)?.name||"")+"」取得":g.how?g.how+"取得":dropFrom(g)+"會掉落"}
 function gearSetOf(id){return GEAR_SETS.find(t=>t.need.includes(id))}
 function renderEquip(){
@@ -2129,6 +2129,13 @@ if(params.get("mode")==="student"){
 
 /* ARPG 戰鬥（Phaser 3.60，1170×540，FIT；缺圖自動色塊 fallback） */
 const resetTouchControls=[];
+/* 手指還在不在，以觸控事件的 touches 為準：平板的多指手勢、通知列會把手指收走卻不送「放開」，
+   搖桿或按鍵就一直以為還按著（使用者 2027-01-01：人物一直往同一邊走，推不動）。每次碰到或離開畫面都對一遍，不在的就放掉。 */
+const lostTouchChecks=[];
+for(const t of ["touchstart","touchend","touchcancel"])addEventListener(t,e=>{
+  const fingers=[...e.touches],on=fingers.map(f=>f.target);for(const check of lostTouchChecks)check(on,fingers)},{capture:true,passive:true});
+/* 轉方向後搖桿的圓心、按鍵的位置都換了：放掉重按 */
+addEventListener("orientationchange",()=>resetBattleInput(false));
 const REST_BUFFER_MS=150; /* 重擊喘息結束前多久內按下才接上 */
 const BattleInput = { left: false, right: false, jump: false, attack: false, dash: false, magic: false, wolf: false, axisX: 0, axisY: 0, joyActive: false,
   jumpTap: false, attackTap: false, used: false, dashTap: false, magicTap: false }; /* 職技在按下時記住方向，同幀放開搖桿也不反向。 */
@@ -2552,6 +2559,7 @@ function endBattle(result){
 /* DOM 觸控按鈕 → BattleInput（鍵盤在 Phaser 場景內讀取，雙輸入並行） */
 /* 觸控鍵的按下統一由 .skill-cluster 派送：外框（尤其玩家放大後）重疊時，由圓心離手指最近的鍵接收，不會兩顆同時觸發 */
 const skillDown=new Map();
+const touchOf=e=>e.pointerType==="mouse"?null:e.target;
 document.querySelector(".skill-cluster")?.addEventListener("pointerdown",e=>{
   const own=e.target.closest?.(".skill");if(!own)return;
   let best=own,bd=Infinity;
@@ -2564,12 +2572,12 @@ document.querySelector(".skill-cluster")?.addEventListener("pointerdown",e=>{
   e.stopPropagation();skillDown.get(best)?.(e)});
 function bindTouch(id, prop) {
   const el = $(id); if (!el) return;
-  const pointers=new Set(); /* v23 多指：同鍵多指按住，放開一指不誤放 */
+  const pointers=new Map(); /* v23 多指：同鍵多指按住，放開一指不誤放。值＝手指一開始碰到的東西（滑鼠是 null） */
   resetTouchControls.push(()=>{
-    for(const id of pointers){try{if(el.hasPointerCapture(id))el.releasePointerCapture(id)}catch(_){}}
+    for(const id of pointers.keys()){try{if(el.hasPointerCapture(id))el.releasePointerCapture(id)}catch(_){}}
     pointers.clear();el.classList.remove("pressed");
   });
-  const on = e => { e.preventDefault(); if(!keyGameActive())return; pointers.add(e.pointerId);
+  const on = e => { e.preventDefault(); if(!keyGameActive())return; pointers.set(e.pointerId,touchOf(e));
     try{el.setPointerCapture(e.pointerId)}catch(_){}
     if((prop==="dash"||prop==="magic")&&!BattleInput[prop])BattleInput[prop+"Tap"]=battleScene?.dashDirection(prop==="dash")||false;
     if(prop==="attack"){
@@ -2586,6 +2594,7 @@ function bindTouch(id, prop) {
       if(prop==="dash")battleScene?.releaseHoldInput(cancelled);
     }
     if(el.blur)el.blur(); /* 手感優化：放開即失焦：焦點留在按鈕上，之後按空白鍵會誤按它 */ };
+  lostTouchChecks.push(on=>{for(const [id,from] of pointers)if(from&&!on.includes(from))off({type:"pointercancel",pointerId:id,preventDefault(){}})});
   skillDown.set(el,on);
   el.addEventListener("pointerup", off);
   el.addEventListener("pointercancel", off);
@@ -2599,19 +2608,21 @@ for(const [id,prop] of [["tDash","dashTap"],["tMagic","magicTap"]]){
 /* v23 變身鍵 pointerdown 觸發（不等 click）：搖桿＋攻擊＋變身可同時多指；同鍵再按切回人形。
    click 只處理鍵盤 Enter/Space（detail=0），避免 pointerdown 後 click 二次切換。 */
 document.querySelectorAll(".skill-transform[data-form]").forEach(btn=>{
-  const pointers=new Set();
+  const pointers=new Map();
   resetTouchControls.push(()=>{
-    for(const id of pointers){try{if(btn.hasPointerCapture(id))btn.releasePointerCapture(id)}catch(_){}}
+    for(const id of pointers.keys()){try{if(btn.hasPointerCapture(id))btn.releasePointerCapture(id)}catch(_){}}
     pointers.clear();btn.classList.remove("pressed")});
   skillDown.set(btn,e=>{
     e.preventDefault();if(!keyGameActive())return;
-    pointers.add(e.pointerId);
+    pointers.set(e.pointerId,touchOf(e));
     try{btn.setPointerCapture(e.pointerId)}catch(_){}
     btn.classList.add("pressed");if(btn.dataset.form==="狼")BattleInput.wolf=true;transform(btn.dataset.form);});
-  ["pointerup","pointercancel","lostpointercapture"].forEach(t=>btn.addEventListener(t,e=>{
+  const off=e=>{
     e.preventDefault();if(!pointers.delete(e.pointerId))return;
     if(!pointers.size){btn.classList.remove("pressed");if(btn.dataset.form==="狼")BattleInput.wolf=false}
-    if(btn.blur)btn.blur();}));
+    if(btn.blur)btn.blur()};
+  ["pointerup","pointercancel","lostpointercapture"].forEach(t=>btn.addEventListener(t,off));
+  lostTouchChecks.push(on=>{for(const [id,from] of pointers)if(from&&!on.includes(from))off({pointerId:id,preventDefault(){}})});
   btn.addEventListener("click",e=>{if(e.detail===0)transform(btn.dataset.form)});
   btn.addEventListener("contextmenu",e=>e.preventDefault());
 });
@@ -2643,6 +2654,7 @@ updateSkillUI();
   const zone=$("joyZone"),base=$("joyBase"),knob=$("joyKnob");
   if(!zone||!base||!knob)return;
   let pid=null,cx=0,cy=0,doorArmed=true;
+  let byTouch=false,movedAt=0,lastX=0,lastY=0,rival=null; /* rival＝搖桿已經有手指時，又按下來的那一根 */
   const scaleOf=()=>TouchLayout.scaleOf("joy");
   const R=()=>Math.max(34,Math.min(Math.max(52,base.offsetWidth*.36),base.offsetWidth/2))*scaleOf(); /* 平板的大搖桿行程跟著放大；手機仍是 52px */
   function setKnob(dx,dy){const k=scaleOf();dx/=k;dy/=k;knob.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`}
@@ -2677,23 +2689,38 @@ updateSkillUI();
     flick=now-walkAt>=UP.recent;
     upTimer=setTimeout(fireUp,flick?UP.calm:UP.walked);
   }
-  function release(){upOff();walkAt=-1e9;inUp=passing=false;pid=null;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;
+  function release(){upOff();walkAt=-1e9;inUp=passing=false;pid=null;rival=null;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;
     BattleInput.left=BattleInput.right=false;base.classList.remove("active");setKnob(0,0);TouchLayout.homeJoy()}
   resetTouchControls.push(()=>{if(!keepStick)release()});
-  zone.addEventListener("pointerdown",e=>{
-    if(pid!==null)return;e.preventDefault();pid=e.pointerId;
+  /* 固定搖桿：只在底座附近按下才算；手掌碰到遠處不可以搶，也不可以害原本那根放掉 */
+  const reach=e=>{if(TouchLayout.data.joyMode!=="fixed")return true;const home=TouchLayout.joyCenter();return Math.hypot(e.clientX-home.x,e.clientY-home.y)<=base.offsetWidth*scaleOf()/2*1.6};
+  function grab(e){
+    pid=e.pointerId;byTouch=e.pointerType!=="mouse";movedAt=performance.now();lastX=e.clientX;lastY=e.clientY;rival=null;
     try{zone.setPointerCapture(pid)}catch(_){}
-    const br=base.offsetWidth*scaleOf()/2;
-    if(TouchLayout.data.joyMode==="fixed"){
-      /* 固定搖桿：只在底座附近按下才算，圓心固定在底座中心 */
-      const home=TouchLayout.joyCenter();
-      if(Math.hypot(e.clientX-home.x,e.clientY-home.y)>br*1.6){try{zone.releasePointerCapture(pid)}catch(_){}pid=null;return}
-      cx=home.x;cy=home.y;
-    }else placeBase(e.clientX,e.clientY);
+    if(TouchLayout.data.joyMode==="fixed"){const home=TouchLayout.joyCenter();cx=home.x;cy=home.y} /* 圓心固定在底座中心 */
+    else placeBase(e.clientX,e.clientY);
     base.classList.add("active");BattleInput.joyActive=true;doorArmed=true;setKnob(0,0);
-  });
+  }
+  zone.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    if(!reach(e))return;
+    if(pid===null||e.pointerId===pid)grab(e);
+    else rival={pointerId:e.pointerId,pointerType:e.pointerType,clientX:e.clientX,clientY:e.clientY,x:e.clientX,y:e.clientY,at:performance.now()}});
+  /* 原本那根手指已經不在：放掉；搖桿上剛好又按下一根，就換它 */
+  const swap=()=>{const next={...rival,clientX:rival.x,clientY:rival.y};release();grab(next)}; /* 圓心放在它按下的地方，才知道往哪邊推 */
+  lostTouchChecks.push((on,fingers)=>{
+    if(pid===null||!byTouch)return;
+    const here=fingers.filter(f=>zone.contains(f.target));
+    if(!here.length)release();
+    else if(here.length===1&&rival){ /* 剩一根：離誰最後的位置近就是誰 */
+      const f=here[0],far=(x,y)=>Math.hypot(f.clientX-x,f.clientY-y);
+      if(far(rival.clientX,rival.clientY)<far(lastX,lastY))swap();else rival=null}});
   zone.addEventListener("pointermove",e=>{
-    if(e.pointerId!==pid)return;e.preventDefault();
+    /* 新的手指在推、舊的從那之後動都沒動：多半是系統沒清掉的舊手指，換新的接手 */
+    if(rival&&e.pointerId===rival.pointerId){
+      rival.clientX=e.clientX;rival.clientY=e.clientY;
+      if(movedAt<rival.at&&Math.hypot(e.clientX-rival.x,e.clientY-rival.y)>24)swap()}
+    if(e.pointerId!==pid)return;e.preventDefault();movedAt=performance.now();lastX=e.clientX;lastY=e.clientY;
     const r=R();
     let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy);
     if(len>r&&TouchLayout.data.joyMode!=="fixed"){
@@ -2710,6 +2737,8 @@ updateSkillUI();
     aim(rawX,rawY);
   });
   ["pointerup","pointercancel","lostpointercapture"].forEach(t=>zone.addEventListener(t,e=>{
+    if(t==="lostpointercapture"&&e.target!==zone)return; /* 按在底座上的手指換成由搖桿區接手，不是放開 */
+    if(rival?.pointerId===e.pointerId)rival=null;
     if(e.pointerId===pid){e.preventDefault();if(t==="pointerup"&&upTimer&&flick)fireUp();release()}}));
   zone.addEventListener("contextmenu",e=>e.preventDefault());
 })();

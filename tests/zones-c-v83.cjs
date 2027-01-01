@@ -283,8 +283,7 @@ for (const [name, setup, expect] of [
     assert.ok(w.solved.includes('bridge'), '吊橋是放下的');
     await enter(page, 'court', 'toBridge'); assert.equal(await run(page, () => T.q().gateOpen), true);
     await T(page, 'walk', 965); await through(page, 'gate', 'engine1'); await enter(page, 'engine1', 'to-square'); await through(page, 'to-square', 'square');
-    await run(page, () => T.q().meetStatue()); await T(page, 'talkThrough');
-    assert.equal(await run(page, () => T.q().deal?.length), 4, '再來會重新出題');
+    assert.ok(await run(page, () => T.q().retired && !T.q().points().some(p => p.id === 'statue')), '打贏過的守衛倒在原地，不能重複刷（使用者 2027-01-01）');
   } else {
     assert.ok(!w.solved.includes('bridge')); assert.equal(await run(page, () => S.quest['pro-01'].found.length), 2);
   }
@@ -335,7 +334,7 @@ const win = async page => {
   await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 }); await run(page, () => T.freeze());
 };
 
-test('v83 廣場：四件兩類各兩件、沒選完不能送出；一定要打贏；獎勵只給一次、第二拍有生活例子與對照表；重玩不重複領', { timeout: 200000 }, async t => {
+test('v83 廣場：四件兩類各兩件、沒選完不能送出；一定要打贏；獎勵只給一次、第二拍有生活例子與對照表；回來守衛不再出現', { timeout: 200000 }, async t => {
   const page = await open(t); await toSquare(page);
   await run(page, () => T.q().meetStatue()); await T(page, 'talkThrough');
   assert.deepEqual(await run(page, () => [T.q().deal.length, T.q().deal.filter(i => i.far).length, document.querySelector('.q-submit').disabled]), [4, 2, true]);
@@ -355,7 +354,8 @@ test('v83 廣場：四件兩類各兩件、沒選完不能送出；一定要打�
   const off = await run(page, () => { ZONES.on = false; const html = questNotesHtml(); ZONES.on = true; return html; });
   assert.deepEqual([OLD.filter(w => !off.includes(w)), off.includes('斷線的電報機')], [[], false], '關掉開關才用舊表');
   await T(page, 'primary'); await T(page, 'button', '回到主幹'); await run(page, () => T.wake()); await inRoom(page, 'trunk-hall'); /* v94：今天記住→接下來→按鈕 */
-  await toSquare(page); await toFight(page); await win(page);
+  await toSquare(page);
+  assert.ok(await run(page, () => T.q().retired && !T.q().points().some(p => p.id === 'statue')));
   assert.deepEqual(await run(page, () => [S.lit.length, S.moonShards]), [1, got.shards]);
 });
 
