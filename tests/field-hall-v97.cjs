@@ -158,20 +158,10 @@ for (const [job, phone, route] of [['builder', false, 'inner'], ['mechanic', tru
   assert.equal((await pos(page))[2], -760);
 });
 
-test('信塔：每一層走到就出怪（至少四波），塔頂那一波有石像鬼菁英', { timeout: 150000 }, async t => {
+test('信塔：每一波怪出在自己那一層，塔頂那一波有石像鬼菁英', { timeout: 150000 }, async t => {
   const page = await open(t, 'builder', false, true);
   await enter(page, 'mailtower', 'to-hall5');
-  const r = await page.evaluate(async () => {
-    const s = battleScene, q = s.quest, course = q.things.find(t => t.def.id === 'course'), out = [];
-    for (const [x, y] of [[700, 470], [780, 140], [1100, -330], [700, -530], [250, -530], [880, -760]]) {
-      s.invulnUntil = 1e12; q.place(x, y); const n = course.sent.size;
-      await new Promise(done => { const t0 = performance.now(), wait = () => course.sent.size > n || performance.now() - t0 > 3000 ? done() : requestAnimationFrame(wait); wait(); });
-      out.push([course.sent.size, s.mobs.getChildren().filter(m => m.body?.enable && !m.getData('dead')).length]);
-    }
-    return { out, top: course.waves.at(-1).mobs.find(m => m[2])?.[1], kinds: [...new Set(course.waves.flatMap(w => w.mobs.map(m => m[1])))].sort() };
-  });
-  assert.deepEqual(r.out.map(o => o[0]), [1, 2, 3, 4, 5, 6], JSON.stringify(r.out));
-  assert.ok(r.out.at(-1)[1] >= 8, '怪有出來 ' + JSON.stringify(r.out));
-  assert.equal(r.top, 'gargoyle');
-  assert.deepEqual(r.kinds, ['gargoyle', 'imp', 'merman', 'skeleton']);
+  const waves = await require('./helpers/field.cjs').checkWaves(page, 'mailtower', [[700, 470], [780, 140], [1000, -330], [700, -530], [250, -530], [880, -760]]);
+  assert.equal(waves.length, 6); assert.equal(waves.at(-1).mobs.find(m => m[2])?.[1], 'gargoyle');
+  assert.deepEqual([...new Set(waves.flatMap(w => w.mobs.map(m => m[1])))].sort(), ['gargoyle', 'imp', 'merman', 'skeleton']);
 });

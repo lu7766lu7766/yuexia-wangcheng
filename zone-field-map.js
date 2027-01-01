@@ -67,10 +67,14 @@ function starRingPart(room,d){
     if(t<1)return;
     from=angle;goal=angle+step*dir;t=0;
     zoneSfx("pipe-turn");
-    if(!turned){turned=true;room.say0("星圖環轉了一格。站在星台上再按一次，就再往前轉一格。")}
+    if(!turned){turned=true;room.say0("星圖環轉了一格。站在星台上再按「上」或敲一下，就再往前轉一格。")}
   };
   /* 站在星台上：互動點跟著人走；不在星台上：在星軸前 */
-  const part={r:58,box:{left:kx-26,right:kx+26,top:kb-92,bottom:kb-26},
+  const axis={left:kx-26,right:kx+26,top:kb-92,bottom:kb-26};
+  const calm=()=>!s.mobs.getChildren().some(m=>m.body?.enable&&!m.getData("dead")&&Math.abs(m.x-s.hero.x)<320&&Math.abs(m.y-s.hero.y)<220);
+  const part={r:58,
+    /* 敲也會轉：站在星台上，揮到身邊就算；旁邊有怪時不算，打架不會把腳下的環打轉 */
+    get box(){if(!riding())return axis;const b=s.hero.body;return calm()?{left:b.center.x-90,right:b.center.x+90,top:b.top,bottom:b.bottom}:null},
     get x(){return riding()?s.hero.x:kx},
     get base(){return riding()?room.rider.ledge.top:kb},
     set x(v){},set base(v){}, /* 房間建零件時會照資料補座標，這裡一律自己算 */
@@ -92,7 +96,7 @@ function starVaultPart(room,d){
   runBake(s,"field-g-ribs",W/2,d.top-150,[-W/2,0,W,420],g=>{
     g.lineStyle(10,0x1a1f3f,.9);for(const k of [.18,.34,.5,.66,.82,.98])g.strokeEllipse(0,430,W*k,800);
     g.lineStyle(3,0x8a7440,.55);for(const k of [.18,.34,.5,.66,.82,.98])g.strokeEllipse(0,430,W*k,800);
-  }).setDepth(1.45);
+  }).setDepth(1.45).setAlpha(.45); /* 淡一點，不然像電線橫過主角 */
   /* 掛在牆上的星圖 */
   for(const [x,y,k] of [[140,240,1],[960,300,.85],[1780,80,1.1],[900,-140,.8],[120,-620,.9]]){
     runBake(s,"field-g-starmap",x,y,[-66,-82,132,164],g=>{
@@ -154,12 +158,12 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&typeof ZONES!=="undefined
       {type:"run-veil",id:"veil",tint:0x0b0a2c,alpha:.5,fog:0x8a86e0,fogAlpha:.22},
       {type:"star-vault",id:"vault",top:T},
       {type:"field-shade",id:"shade",x1:660,x2:1060,y1:-494,y2:-328},{type:"star-chart",id:"chart",shade:"shade"},
-      {type:"run-course",id:"course",waves:[
+      {type:"run-course",id:"course",waves:[ /* 骷髏不吃 {top}，會掉到地面：高層只放蜘蛛、魔導書、幽靈 */
         {zone:[300,800],y:[380,600],mobs:[[1000,"skeleton"],[1220,"spider"],[1450,"grimoire"]]},
-        {zone:[380,820],y:[-60,300],mobs:[[1040,"skeleton",false,{top:80}],[1180,"grimoire",false,{top:80}]]},
-        {zone:[1240,1700],y:[-400,-180],mobs:[[900,"skeleton",false,{top:-330}],[620,"ghost",false,{top:-330}]]},
+        {zone:[380,820],y:[-60,300],mobs:[[1040,"spider",false,{top:80}],[1180,"grimoire",false,{top:80}]]},
+        {zone:[1240,1700],y:[-400,-180],mobs:[[900,"spider",false,{top:-330}],[620,"ghost",false,{top:-330}]]},
         {zone:[1060,1300],y:[-600,-300],mobs:[[620,"spider",false,{top:-512}],[930,"grimoire",false,{top:-512}]]},
-        {zone:[200,600],y:[-900,-560],mobs:[[1000,"ghost",false,{top:T}],[1200,"skeleton",false,{top:T}],[1380,"grimoire",true,{top:T}]]}]},
+        {zone:[200,600],y:[-900,-560],mobs:[[1000,"ghost",false,{top:T}],[1200,"spider",false,{top:T}],[1380,"grimoire",true,{top:T}]]}]},
       /* 第一座環：四座星台，地面就踩得上 */
       {type:"star-ring",id:"ring-a",cx:560,cy:240,r:180,n:4,step:45,console:[780,GROUND_Y]},
       /* 第二座：三座星台，順時針 */

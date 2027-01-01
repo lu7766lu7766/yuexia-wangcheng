@@ -44,6 +44,7 @@ function fieldSlabPart(room,d){
   };
   draw();
   const part={x:mid,y:top,base:top,ledge,box:{left:d.x1,right:d.x2,top:top-70,bottom:top+16},
+    r:w/2+24,glowAt:[mid,top-60],mark:()=>"new",use:()=>room.trigger(part,"use"),
     get broken(){return hp<=0},
     act(){
       if(hp<=0)return;
@@ -51,7 +52,7 @@ function fieldSlabPart(room,d){
       s.fxBurst(mid,top+4,{n:10,speed:[50,220],grav:700,colors:[0xcfc3a8,0x9c9079,0xffd98a]});
       run.sound("crash",mid,{rate:1.5});
       if(hp>0){draw();s.tweens.add({targets:g,x:d.x1+5,duration:40,yoyo:true,repeat:3,onComplete:()=>g.setX(d.x1)});return}
-      part.box=null;ledge.top=GROUND_Y+FIELD_BONE.gone;g.setVisible(false);
+      part.box=part.use=null;ledge.top=GROUND_Y+FIELD_BONE.gone;g.setVisible(false);
       run.sound("boom",mid,{rate:1.3});s.fxShake?.(160,.005);
       for(let x=d.x1+12;x<d.x2;x+=30)s.fxBurst(x,top+12,{n:6,speed:[60,260],grav:900,colors:[0xcfc3a8,0x9c9079,0x3a3229]});
     }};
@@ -91,13 +92,14 @@ function fieldPropPart(room,d){
   };
   draw();
   const part={x:d.x,y:base-60,base,ledge,box:fallen?null:{left:d.x-22,right:d.x+22,top:base-126,bottom:base},
+    r:64,glowAt:[d.x,base-130],mark:()=>"new",use:fallen?null:()=>room.trigger(part,"use"),
     act(){
       if(hp<=0)return;
       hp--;draw();
       s.fxBurst(d.x,base-52,{n:10,speed:[50,220],grav:700,colors:[0xcfc3a8,0x9c9079,0xffd98a]});
       run.sound("crash",d.x,{rate:1.5});
       if(hp>0)return;
-      part.box=null;zoneWorld(room.zoneId).solved.push(d.flag);save(true);
+      part.box=part.use=null;zoneWorld(room.zoneId).solved.push(d.flag);save(true);
       for(const r of ropes)r.setVisible(false);
       s.tweens.add({targets:rock,y:R.top,duration:460,ease:"Quad.in",onComplete:()=>{
         ledge.top=R.top;run.sound("boom",d.x);s.fxShake?.(200,.007);s.fxDust?.((R.x1+R.x2)/2,R.top+50,1.4,.8);
@@ -146,6 +148,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("ch1-stack")&&typeof ZONES!=="undefi
     things:[
       {type:"c1-mood",id:"mood",color:0x2a3a2a,alpha:.2},
       {type:"field-shade",id:"shade",x1:240,x2:540,y1:L1+24,y2:L2+2},
+      {type:"field-front",id:"front",shade:"shade",style:"bone",name:"骨縫"},
       {type:"run-course",id:"course",waves:[ /* 高層只能放有 {top} 的怪（碎石魔像、石蛇首）；骨衛兵、滾甲蟲走地面，放井底 */
         {zone:[300,600],y:[L0-60,L0+40],mobs:[foe(660,"rubble",L0)]},
         {zone:[560,900],y:[L1-60,L1+40],mobs:[foe(320,"rubble",L1),foe(200,"snakehead",L1-FLY)]},
@@ -163,11 +166,10 @@ if(typeof Castle!=="undefined"&&Castle.zone("ch1-stack")&&typeof ZONES!=="undefi
       chest(F.chests[0],230,L0,F.flag),chest(F.chests[1],440,L2),chest(F.chests[2],700,G),
       {type:"field-winch",id:"winch",x:1210,base:-170,flag:F.flag,say:"鏈子一路往下滑：左邊的骨階伸出來了。"},
       {type:"zone-sign",id:"sign-dig",x:690,y:L0-195,base:L0,near:190,text:"裂開的骨板敲得碎 ↓"},
-      {type:"zone-sign",id:"sign-up",x:430,y:G-115,near:220,text:"爬回去的路在右邊 →"},
-      {type:"zone-sign",id:"sign-prop",x:1060,y:62,base:250,near:150,text:"敲斷撐柱試試"}]};
+      {type:"zone-sign",id:"sign-up",x:430,y:G-180,near:220,text:"爬回去的路在右邊 →"},
+      {type:"zone-sign",id:"sign-prop",x:1205,y:165,base:250,near:150,text:"敲斷撐柱試試"}]};
   const D=ZONES.rooms[F.room],z=Castle.zone("ch1-stack"),R=ZONES.rooms["stack-r2"];
   z.textures[F.bg]="assets/hd97/bg/field-ch1.webp";
-  z.textures[F.bg]="assets/hd94/bg/bonegorge.webp";
   Castle.registerRoom("ch1-stack",F.room,{name:D.name,bg:D.bg,ledge:D.ledge,width:D.width,chests:F.chests});
   z.chests.push(...F.chests);z.solved.push(F.flag,...F.rocks); /* 沒登記的旗標讀檔時會被清掉 */
   /* 肋骨長階的右邊走出去，就站在豎井的井口（高處） */

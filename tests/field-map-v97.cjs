@@ -176,23 +176,24 @@ for (const [job, phone, route] of [['builder', false, 'inner'], ['mechanic', tru
   assert.equal((await pos(page))[2], 470);
 });
 
-test('星圖穹頂：每一層走到就出怪（至少四波），穹頂那一波有菁英，近戰配遠程', { timeout: 150000 }, async t => {
+test('星圖穹頂：每一波怪出在自己那一層，穹頂那一波有菁英，近戰配遠程', { timeout: 150000 }, async t => {
   const page = await open(t, 'builder', false, true);
   await enter(page, 'stardome', 'to-r2');
+  const waves = await require('./helpers/field.cjs').checkWaves(page, 'stardome', [[550, 470], [860, 80], [1260, -330], [1160, -420], [500, -690]]);
+  assert.ok(waves.at(-1).mobs.some(m => m[2]), '穹頂那一波有菁英');
+  for (const w of waves) assert.ok(w.mobs.some(m => /skeleton|spider/.test(m[1])) && w.mobs.some(m => /grimoire|ghost/.test(m[1])), '近戰配遠程');
+});
+
+test('星台上敲一下也會轉；旁邊有怪時不會被打轉', { timeout: 90000 }, async t => {
+  const page = await open(t, 'builder', false, false);
+  await enter(page, 'stardome', 'to-r2');
   const r = await page.evaluate(async () => {
-    const s = battleScene, q = s.quest, course = q.things.find(t => t.def.id === 'course'), out = [];
-    s.invulnUntil = 1e12;
-    for (const w of course.def.waves) {
-      const before = new Set(s.mobs.getChildren());
-      q.place((w.zone[0] + w.zone[1]) / 2, Math.min(470, w.y[1] - 1));
-      await new Promise(done => s.time.delayedCall(900, done));
-      out.push(s.mobs.getChildren().filter(m => !before.has(m)).map(m => [m.getData('kind') || m.getData('pre'), !!m.getData('elite')]));
-    }
-    return out;
+    const s = battleScene, q = s.quest, ring = q.things.find(t => t.def.id === 'ring-a'), wait = ms => new Promise(f => s.time.delayedCall(ms, f)), low = ring.plats.find(p => p.ledge.top > 400) || ring.plats.reduce((a, b) => a.ledge.top > b.ledge.top ? a : b);
+    q.place((low.ledge.x1 + low.ledge.x2) / 2, low.ledge.top); await wait(300);
+    const ride = ring.plats.includes(q.rider), a0 = ring.angle; s.attack(1); await wait(1800); const a1 = ring.angle;
+    s.invulnUntil = 1e12; const near = ring.plats.reduce((a, b) => a.ledge.top > b.ledge.top ? a : b); q.place((near.ledge.x1 + near.ledge.x2) / 2, near.ledge.top); await wait(300);
+    const free = [ring.plats.includes(q.rider), !!ring.box]; FOES.off = false; s.spawnMobs([[s.hero.x + 150, 'imp']]); await wait(250);
+    return { ride, a0, a1, free, rider: ring.plats.includes(q.rider), boxed: !!ring.box };
   });
-  assert.ok(r.filter(w => w.length).length >= 4, JSON.stringify(r));
-  /* 等級低時守路的菁英先以普通的出現，看波次資料 */
-  assert.ok(await page.evaluate(() => battleScene.quest.things.find(t => t.def.id === 'course').def.waves.at(-1).mobs.some(m => m[2])), '穹頂那一波有菁英');
-  const kinds = [...new Set(r.flat().map(m => m[0]))];
-  assert.ok(kinds.includes('grimoire') && kinds.includes('skeleton'), '近戰配遠程 ' + kinds);
+  assert.equal(r.ride, true, JSON.stringify(r)); assert.notEqual(r.a1, r.a0, JSON.stringify(r)); assert.deepEqual([r.free, r.rider, r.boxed], [[true, true], true, false], JSON.stringify(r));
 });

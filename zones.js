@@ -985,7 +985,7 @@ class ZoneRoom{
       if(appear){
         m.setData("appearUntil",s.time.now+500);
         m.setAlpha(.35);s.tweens.add({targets:m,alpha:1,duration:500});
-        s.fxDust(m.x,GROUND_Y+2,1.2,.7);
+        s.fxDust(m.x,(entries[i].m[3]?.top??GROUND_Y)+2,1.2,.7);
       }
     });
   }

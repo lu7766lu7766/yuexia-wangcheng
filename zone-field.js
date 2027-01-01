@@ -61,6 +61,35 @@ function fieldShadePart(room,d){
     g.alpha+=((into?0:1)-g.alpha)*Math.min(1,dt/140);
   }};
 }
+/* {type:"field-front",shade,style,name} 暗道的外牆照各區長相畫：steel 鋼板、books 書牆、bone 骨石；掛一塊名牌，看得出是地方、不是沒載到圖 */
+function fieldFrontPart(room,d){
+  const s=room.s,LOOK={steel:[0x2c1c16,0x5a3a26,0xd98a3c],books:[0x1d130c,0x4a3019,0xb8944a],bone:[0x2a241d,0x8d8372,0xcfc3a8]}[d.style];
+  return {arrive(){
+    const t=room.thing(d.shade),def=t?.def,box=t?.shade;if(!box)return;
+    const {x1,y1,x2,y2}=def,w=x2-x1,h=y2-y1,g=s.add.graphics(),[dark,mid,light]=LOOK;
+    g.fillStyle(dark,1).fillRect(x1,y1,w,h);
+    const ribs=d.style==="bone"&&s.textures.exists("bone-wall"),back=ribs?s.add.container(0,0):null; /* 一根一根脊椎骨並排 */
+    if(ribs){back.add(s.add.rectangle(x1,y1,w,h,dark,1).setOrigin(0));const n=Math.round(w/44),k=46/s.textures.get("bone-wall").getSourceImage().width;
+      for(let i=0;i<n;i++)back.add(s.add.tileSprite(x1+(i+.5)*w/n,y1,46,h,"bone-wall").setOrigin(.5,0).setTileScale(k).setTilePosition(0,(i*97)%200).setTint(i%2?0xb8ab98:0xd8ccb8));box.add(back);g.clear()}
+    if(ribs){}else if(d.style==="steel"){
+      const n=Math.round(w/120),each=w/n;
+      for(let i=0;i<n;i++){const x=x1+i*each;g.fillStyle(mid,1).fillRect(x+4,y1+8,each-8,h-16);g.fillStyle(0xffffff,.07).fillRect(x+4,y1+8,each-8,5);
+        g.lineStyle(3,dark,.7).lineBetween(x+14,y2-18,x+each-14,y1+18);g.fillStyle(light,.8);for(const [a,b] of [[14,18],[each-14,18],[14,h-18],[each-14,h-18]])g.fillCircle(x+a,y1+b,3.2)}
+    }else if(d.style==="books"){
+      const tint=[0x6b2f2a,0x2f4a5c,0x5c5230,0x3d5a3a,0x4d345c,0x7a5a30],rows=3,each=h/rows;
+      for(let r=0;r<rows;r++){const foot=y1+(r+1)*each-7;
+        for(let x=x1+6,i=r*5;x<x2-14;i++){const bw=9+(i*7)%8,bh=each-16-(i*11)%13;g.fillStyle(tint[(i*5+r)%6],1).fillRect(x,foot-bh,bw,bh);g.fillStyle(light,.55).fillRect(x+2,foot-bh+6,bw-4,2);x+=bw+1}
+        g.fillStyle(mid,1).fillRect(x1,foot,w,7);g.fillStyle(light,.35).fillRect(x1,foot,w,1.5)}
+    }else for(let y=y1+3,r=0;y<y2-6;y+=32,r++)for(let x=x1+3-(r%2)*34,i=0;x<x2-6;x+=70,i++){
+      const a=Math.max(x,x1+3),b=Math.min(x+66,x2-3);if(b-a<10)continue;
+      g.fillStyle(mid,1).fillRoundedRect(a,y,b-a,28,6);g.fillStyle(light,.55).fillRoundedRect(a+3,y+2,b-a-6,8,4);if((i+r)%3===0)g.lineStyle(2,dark,.8).lineBetween(a+(b-a)*.4,y+4,a+(b-a)*.55,y+24)}
+    for(const [x,o] of [[x1,0],[x2,1]])for(let i=0;i<5;i++)g.fillStyle(0x03040a,.34).fillRect(o?x-(70-i*13):x,y1,70-i*13,h); /* 兩頭是黑洞口 */
+    const cx=(x1+x2)/2;
+    g.lineStyle(6,dark,1).strokeRect(x1,y1,w,h).lineStyle(2.5,light,.9).strokeRect(x1,y1,w,h);
+    g.fillStyle(dark,1).fillRoundedRect(cx-62,y1-14,124,28,6).lineStyle(2,light,1).strokeRoundedRect(cx-62,y1-14,124,28,6);
+    box.add(g);box.add(s.add.text(cx,y1,d.name,{fontFamily:FLOAT_FONT,fontSize:"17px",fontStyle:"bold",color:"#fff0c2"}).setOrigin(.5));
+  }};
+}
 /* {type:"field-frame",posts:[x…],top} 鷹架的直柱與繩索：看得出這幾層石台是搭在牆外的 */
 const FIELD_POST={key:"field-post",path:"assets/hd96/field-post.webp"};
 if(typeof RUN_FILES!=="undefined")RUN_FILES["field-frame"]=[[FIELD_POST.key,FIELD_POST.path]];
@@ -75,7 +104,7 @@ function fieldFramePart(room,d){
   }
   return {};
 }
-if(typeof Castle!=="undefined")for(const [type,part] of [["field-winch",fieldWinchPart],["field-shade",fieldShadePart],["field-frame",fieldFramePart]])Castle.registerPart(type,part);
+if(typeof Castle!=="undefined")for(const [type,part] of [["field-winch",fieldWinchPart],["field-shade",fieldShadePart],["field-front",fieldFrontPart],["field-frame",fieldFramePart]])Castle.registerPart(type,part);
 
 /* 每一塊探索場地 {room,flag,chests}：都放不進密語，密語提示與測試看這份清單 */
 const FIELD_BLOCKS=[];

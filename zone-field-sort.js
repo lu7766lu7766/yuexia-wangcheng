@@ -133,6 +133,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-04")&&typeof ZONES!=="undefined
       {type:"run-veil",id:"veil",tint:0x140805,alpha:.5},
       {type:"b-mood",id:"mood",tint:0xffa862,veil:.2,shade:0x1a0602,motes:"page",glows:[[1210,560,0xff9a4a,2,.4],[2300,520,0xff9a4a,3,.24],[120,520,0xff9a4a,3,.24]]},
       {type:"field-shade",id:"shade",x1:960,x2:1560,y1:A+22,y2:M+2},
+      {type:"field-front",id:"front",shade:"shade",style:"steel",name:"檢修夾道"},
       {type:"run-course",id:"course",waves:[
         {zone:[1900,2200],y:[380,600],mobs:[[1620,"clockwork"],[1420,"mimic"]]},
         {zone:[860,1100],y:[380,600],mobs:[[520,"skeleton"],[360,"imp"]]},

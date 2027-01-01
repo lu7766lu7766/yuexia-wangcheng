@@ -163,13 +163,13 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
       {type:"run-veil",id:"veil",tint:0x0a1030,alpha:.56,fog:0x7f9ae0,fogAlpha:.22},
       {type:"mail-tower",id:"tower",top:T},
       {type:"field-shade",id:"shade",x1:420,x2:860,y1:-512,y2:-328},{type:"mail-chute",id:"chute",shade:"shade"},
-      {type:"run-course",id:"course",waves:[
+      {type:"run-course",id:"course",waves:[ /* 骷髏不吃 {top}，會掉到地面：高層只放魚人、石像鬼、小惡魔 */
         {zone:[420,900],y:[380,600],mobs:[[1000,"skeleton"],[1150,"imp"],[1290,"merman"]]},
-        {zone:[560,800],y:[60,200],mobs:[[340,"skeleton",false,{top:140}],[420,"imp",false,{top:60}]]},
-        {zone:[700,1200],y:[-400,-290],mobs:[[520,"skeleton",false,{top:-330}],[1300,"merman",false,{top:-330}]]},
-        {zone:[620,900],y:[-600,-460],mobs:[[300,"skeleton",false,{top:-530}],[330,"imp",false,{top:-590}]]},
-        {zone:[200,380],y:[-600,-460],mobs:[[700,"merman",false,{top:-530}],[640,"imp",false,{top:-590}]]},
-        {zone:[640,1110],y:[-840,-670],mobs:[[420,"merman",false,{top:T}],[300,"skeleton",false,{top:T}],[560,"gargoyle",true,{top:T}]]}]},
+        {zone:[560,800],y:[60,200],mobs:[[340,"merman",false,{top:140}],[420,"imp",false,{top:60}]]},
+        {zone:[700,1200],y:[-400,-290],mobs:[[520,"gargoyle",false,{top:-330}],[1300,"merman",false,{top:-330}]]},
+        {zone:[620,900],y:[-600,-460],mobs:[[300,"merman",false,{top:-530}],[330,"imp",false,{top:-590}]]},
+        {zone:[200,380],y:[-600,-460],mobs:[[700,"gargoyle",false,{top:-530}],[640,"imp",false,{top:-590}]]},
+        {zone:[640,1110],y:[-840,-670],mobs:[[420,"merman",false,{top:T}],[250,"merman",false,{top:T}],[560,"gargoyle",true,{top:T}]]}]},
       /* 第一座鈴：看得到的信匣台 */
       {type:"bird-bell",id:"bell-a",x:660,base:140,steps:[[850,930,100]]},
       /* 第二座：上到中層 */
@@ -181,7 +181,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
       candle("a",420),candle("b",1330),candle("c",300,140),candle("d",430,-80),candle("e",1100,-330),candle("f",500,-530),candle("g",760,T),candle("h",90,T),
       chest(F.chests[0],1100,60),chest(F.chests[1],470,-330),chest(F.chests[2],480,T),
       {type:"field-winch",id:"winch",x:220,base:T,flag:F.flag,say:"鏈子一節一節收緊，左邊的鐵柵升起來了。走出去就是沉水迴廊。"},
-      {type:"zone-sign",id:"sign-in",x:180,y:300,text:"敲鈴喚信鳥 ↑"}]};
+      {type:"zone-sign",id:"sign-in",x:180,y:300,text:"往上的路在右邊 →"}]};
   const D=ZONES.rooms[F.room],z=Castle.zone("pro-02");
   z.textures[FIELD_HALL_BG]="assets/hd97/bg/field-hall.webp";
   Castle.registerRoom("pro-02",F.room,{name:D.name,bg:D.bg,ledge:D.ledge,width:D.width,chests:F.chests});
