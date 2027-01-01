@@ -200,7 +200,7 @@ const FOE_SCENE={
       if(!a.hit&&box.right>lo&&box.left<hi&&box.bottom>foot-d.high&&box.top<foot+8){
         a.hit=true;
         this.readDashInput();
-        this.hurtHero(m.elite?.dmg||d.dmg,m.x);
+        this.hurtHero(this.foeDmg(m.elite?.dmg||d.dmg),m.x);
       }
       const left=(a.end-x)*a.dir,wall=a.dir>0?m.body.blocked.right:m.body.blocked.left;
       if(left>2&&!wall&&m.body.bottom<=GROUND_Y+19){
@@ -217,7 +217,7 @@ const FOE_SCENE={
       this.foeAct(m,"rest");
       if(a.age>=d.rest){
         m.stoneAct=null;
-        m.setData("lastAtk",time+(m.elite?220:420));
+        m.setData("lastAtk",time+this.foeCool(d.rest,m.elite?220:420));
       }
     }
   },

@@ -105,7 +105,7 @@ const LEVEL_SCENE={
     return key},
   makeElite(m,kind){
     const d=ELITES[kind],st=eliteStats(heroLv()),add=Phaser.BlendModes.ADD;
-    const e=m.elite={...d,dmg:st.dmg,act:null,wait:900,every:d.wait,back:false,
+    const e=m.elite={...d,dmg:st.dmg,act:null,wait:900,every:d.wait*this.foeGap(),back:false,
       glow:this.add.image(m.x,m.y,"dress-glow").setDepth(8.5).setBlendMode(add).setTint(d.color).setScale(3.4),
       ring:this.add.image(m.x,GROUND_Y+3,this.eliteRingTexture()).setDepth(3.2).setBlendMode(add).setTint(d.color).setScale(.72),
       label:this.add.text(m.x,m.y,d.name,{fontFamily:FLOAT_FONT,fontSize:"16px",fontStyle:"bold",color:d.css,stroke:"#14081e",strokeThickness:4}).setOrigin(.5).setDepth(15.5)};
@@ -143,7 +143,7 @@ const LEVEL_SCENE={
     this.fxSpark(l.x,l.y,1,0xe2c2ff);
     this.fxBurst(l.x,l.y,{n:10,speed:[60,220],grav:160,colors:[0xa45cff,0xd9b0ff,0xf3d27a],ttl:[200,460]});
     this.destroyLetter(l);this.addMana(ELITE_RULE.mana);this.gearText("擊碎咒彈 +"+ELITE_RULE.mana+" MP","#cbb6ff");playSfx("hit",{light:true})},
-  eliteHit(m,extra=0){this.readDashInput();this.hurtHero(m.elite.dmg+extra,m.x)},
+  eliteHit(m,extra=0){this.readDashInput();this.hurtHero(this.foeDmg(m.elite.dmg+extra),m.x)},
   /* 飛行怪收招後慢慢回到原本高度（一邊上下飄） */
   eliteFloat(m){return Phaser.Math.Clamp((m.getData("baseY")-m.y)*4,-260,260)+Math.sin(this.time.now/420+m.getData("phase"))*36},
   /* 每幀一次。回傳 true＝這一幀由菁英招式控制，不走一般小怪的動作 */
@@ -228,7 +228,7 @@ const LEVEL_SCENE={
     if(e.move==="dash")dangerArrows(g,m.x+a.dir*54,end-a.dir*20,a.dir,GROUND_Y-40,{gap:62,size:11,k:.5+.5*p})},
   throwEliteBolt(m,a){
     const x=m.x+a.dir*34,y=m.body.center.y-6,ang=Math.atan2((a.aim?.y??y)-y,(a.aim?.x??x+a.dir)-x),right=Math.cos(ang)>0,l=this.makeBolt(x,y,false,right?1:-1);
-    l.isBossLetter=true;l.eliteBolt=true;l.dmg=m.elite.dmg; /* 和信使的信件走同一套：不擋法球、打得碎 */
+    l.isBossLetter=true;l.eliteBolt=true;l.dmg=this.foeDmg(m.elite.dmg); /* 和信使的信件走同一套：不擋法球、打得碎 */
     this.physics.add.existing(l);this.letters.add(l);
     l.body.setAllowGravity(false);this.boltBody(l,30,24);
     l.body.setVelocity(Math.cos(ang)*ELITE_RULE.bolt,Math.sin(ang)*ELITE_RULE.bolt);

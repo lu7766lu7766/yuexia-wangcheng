@@ -172,7 +172,7 @@ if(typeof BattleScene!=="undefined"&&BattleScene)Object.assign(BattleScene.proto
     if(time-(this.warnStartAt||-1e9)<WARN.gap&&time>=(this.warnStartAt||0))return false;
     let busy=0;
     for(const o of this.mobs.getChildren())if(o!==m&&o.body?.enable&&!o.getData("dead")&&time<(o.getData("telegraphUntil")||0))busy++;
-    if(busy>=WARN.most)return false;
+    if(busy>=this.warnMost())return false; /* v97 預設 WARN.most，難度改幾隻在 difficulty.js */
     this.warnStartAt=time;return true;
   },
   /* 回傳 true＝這一格由遠距的走法接手；貼身時交回原本的撲咬 */
@@ -185,7 +185,7 @@ if(typeof BattleScene!=="undefined"&&BattleScene)Object.assign(BattleScene.proto
     if(adx>=110&&time>=(m.getData("shotAt")??(m.setData("shotAt",time+900),time+900))&&this.canWarn(m,time)){
       const end=time+CASTER.wind/slow;
       m.setVelocityX(0).setTint(0xcfa8ff);m.play(m.getData("pre")+"-attack",true);
-      m.setData({telegraphUntil:end,lockUntil:end,shotAt:time+CASTER.wait/slow});
+      m.setData({telegraphUntil:end,lockUntil:end,shotAt:time+CASTER.wait*this.foeGap()/slow});
       this.time.delayedCall(end-time,()=>{
         if(!m.active||m.getData("dead")||!m.body?.enable)return;
         m.clearTint();
@@ -200,7 +200,7 @@ if(typeof BattleScene!=="undefined"&&BattleScene)Object.assign(BattleScene.proto
   throwCasterBolt(m){
     const h=this.hero,dir=Math.sign(h.x-m.x)||1,x=m.x+dir*30,y=m.body.center.y-6;
     const angle=Math.atan2(h.body.center.y-y,h.x-x),right=Math.cos(angle)>0,bolt=this.makeBolt(x,y,false,right?1:-1);
-    bolt.isBossLetter=true;bolt.eliteBolt=true;bolt.dmg=CASTER.dmg; /* 和菁英咒彈同一套：打得碎、不擋法球 */
+    bolt.isBossLetter=true;bolt.eliteBolt=true;bolt.dmg=this.foeDmg(CASTER.dmg); /* 和菁英咒彈同一套：打得碎、不擋法球 */
     this.physics.add.existing(bolt);this.letters.add(bolt);
     bolt.body.setAllowGravity(false);this.boltBody(bolt,30,24);
     bolt.body.setVelocity(Math.cos(angle)*CASTER.speed,Math.sin(angle)*CASTER.speed);

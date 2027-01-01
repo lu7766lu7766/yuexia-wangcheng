@@ -364,7 +364,7 @@ class NamelessBoss{
       this.announce("石巨人替你擋下了重砸！",131);
       return;
     }
-    s.hurtHero(dmg,x);
+    s.hurtHero(s.guardDmg(dmg),x);
   }
   touchBand(left,right,high){
     const h=this.s.heroHurtBox();

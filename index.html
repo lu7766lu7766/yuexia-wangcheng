@@ -8,14 +8,14 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=96">
+<link rel="manifest" href="manifest.webmanifest?v=97">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/hd94/ui/app-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/hd94/ui/app-180.png">
-<link rel="stylesheet" href="style.css?v=96">
-<link rel="stylesheet" href="assets/hd94/ui/art.css?v=96">
-<link rel="stylesheet" href="ui-v94.css?v=96">
-<link rel="stylesheet" href="story.css?v=96">
-<link rel="stylesheet" href="ui-v95.css?v=96">
+<link rel="stylesheet" href="style.css?v=97">
+<link rel="stylesheet" href="assets/hd94/ui/art.css?v=97">
+<link rel="stylesheet" href="ui-v94.css?v=97">
+<link rel="stylesheet" href="story.css?v=97">
+<link rel="stylesheet" href="ui-v95.css?v=97">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -380,6 +380,7 @@ if ("serviceWorker" in navigator) {
    <button type="button" role="tab" id="setTabSound" data-set-tab="sound" data-ico="sound" aria-selected="false">聲音</button>
    <button type="button" role="tab" id="setTabControl" data-set-tab="control" data-ico="control" aria-selected="true">操作</button>
    <button type="button" role="tab" id="setTabScreen" data-set-tab="screen" data-ico="screen" aria-selected="false">畫面</button>
+   <button type="button" role="tab" id="setTabDiff" data-set-tab="difficulty" data-ico="battle" aria-selected="false" hidden>難度</button>
   </div>
   <div class="set-body">
   <div id="setSound" class="set-sec set-sound" data-pane="sound">
@@ -410,6 +411,11 @@ if ("serviceWorker" in navigator) {
    <p class="small set-note">手機把遊戲「加入主畫面」後，從圖示打開就是滿版。</p>
    <button type="button" id="downloadOffline">下載全部，離線也能玩</button>
    <output id="downloadProgress" role="status"></output>
+  </div>
+  <div id="setDiff" class="set-sec set-diff" data-pane="difficulty">
+   <div class="diff-row" role="group" aria-label="難度"><button type="button" data-diff="easy" aria-pressed="false">簡單</button><button type="button" data-diff="normal" aria-pressed="true">中間</button><button type="button" data-diff="hard" aria-pressed="false">困難</button></div>
+   <p id="diffNote" class="set-note" aria-live="polite"></p>
+   <p class="small set-note diff-when">換了難度，下一間房開始生效。課堂答題和經驗不受影響。</p>
   </div>
   </div>
   <p class="set-foot"><button type="button" id="settingsClose" class="primary">完成</button></p>
@@ -530,111 +536,113 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=96"></script>
-<script src="prologue.js?v=96"></script>
-<script src="story.js?v=96"></script>
-<script src="lesson.js?v=96"></script>
-<script src="gear.js?v=96"></script>
-<script src="hats.js?v=96"></script>
-<script src="level.js?v=96"></script>
-<script src="teacher.js?v=96"></script>
-<script src="slots.js?v=96"></script>
-<script src="qr.js?v=96"></script>
-<script src="pass.js?v=96"></script>
-<script src="gates.js?v=96"></script>
-<script src="quest-rooms.js?v=96"></script>
-<script src="danger.js?v=96"></script>
-<script src="quest-foes.js?v=96"></script>
-<script src="quest-giant.js?v=96"></script>
-<script src="sharp.js?v=96"></script>
-<script src="loop-guard.js?v=96"></script>
-<script src="hero-pack.js?v=96"></script>
-<script id="gameScript" src="game.js?v=96"></script>
-<script src="hurtbox.js?v=96"></script>
-<script src="savelamp.js?v=96"></script>
-<script src="herodown.js?v=96"></script>
-<script src="thief-slash.js?v=96"></script>
-<script src="boss.js?v=96"></script>
-<script src="quest.js?v=96"></script>
-<script src="castle.js?v=96"></script>
-<script src="carry.js?v=96"></script>
-<script src="spring.js?v=96"></script>
-<script src="safearea.js?v=96"></script>
-<script src="zones.js?v=96"></script>
-<script src="passage.js?v=96"></script>
-<script src="barrier.js?v=96"></script>
-<script src="edge-wall.js?v=96"></script>
-<script src="hud-fade.js?v=96"></script>
-<script src="zone-reset.js?v=96"></script>
-<script src="zone-puzzle.js?v=96"></script>
-<script src="zone-guard.js?v=96"></script>
-<script src="boss-nameless.js?v=96"></script>
-<script src="zones-rooms.js?v=96"></script>
-<script src="zones-square.js?v=96"></script>
-<script src="trunk.js?v=96"></script>
-<script src="pier.js?v=96"></script>
-<script src="lantern.js?v=96"></script>
-<script src="puzzle-pipes.js?v=96"></script>
-<script src="zone-hall-pipes.js?v=96"></script>
-<script src="zone-hall.js?v=96"></script>
-<script src="run-parts.js?v=96"></script>
-<script src="bird-post.js?v=96"></script>
-<script src="zone-hall-run.js?v=96"></script>
-<script src="zone-city-run.js?v=96"></script>
-<script src="zone-field.js?v=96"></script>
-<script src="puzzle-rails.js?v=96"></script>
-<script src="zone-map.js?v=96"></script>
-<script src="zone-map-run.js?v=96"></script>
-<script src="puzzle-belts.js?v=96"></script>
-<script src="zone-sort-view.js?v=96"></script>
-<script src="zone-sort.js?v=96"></script>
-<script src="zone-b-parts.js?v=96"></script>
-<script src="zone-sort-run.js?v=96"></script>
-<script src="puzzle-gates.js?v=96"></script>
-<script src="zone-reply.js?v=96"></script>
-<script src="zone-reply-run.js?v=96"></script>
-<script src="puzzle-stack.js?v=96"></script>
-<script src="zone-stack.js?v=96"></script>
-<script src="puzzle-giant.js?v=96"></script>
-<script src="puzzle-frames.js?v=96"></script>
-<script src="ch1-board.js?v=96"></script>
-<script src="ch1-board-view.js?v=96"></script>
-<script src="zone-frames-view.js?v=96"></script>
-<script src="zone-frames.js?v=96"></script>
-<script src="zone-giant-view.js?v=96"></script>
-<script src="zone-giant.js?v=96"></script>
-<script src="zone-ch1.js?v=96"></script>
-<script src="ch1-common.js?v=96"></script>
-<script src="zone-ch1-run-view.js?v=96"></script>
-<script src="zone-ch1-run.js?v=96"></script>
-<script src="zone-ch1-teach.js?v=96"></script>
-<script src="castle-grid.js?v=96"></script>
-<script src="castle-map.js?v=96"></script>
-<script src="proof.js?v=96"></script>
-<script src="jobs.js?v=96"></script>
-<script src="world.js?v=96"></script>
-<script src="scene.js?v=96"></script>
-<script src="intro.js?v=96"></script>
-<script src="foes.js?v=96"></script>
-<script src="foes-more-art.js?v=96"></script>
-<script src="foes-more.js?v=96"></script>
-<script src="encounters.js?v=96"></script>
-<script src="run-packs.js?v=96"></script>
-<script src="map-edits.js?v=96"></script>
-<script src="flinch.js?v=96"></script>
-<script src="music.js?v=96"></script>
-<script src="sfx-world.js?v=96"></script>
-<script src="ambience.js?v=96"></script>
-<script src="lore.js?v=96"></script>
-<script src="ui-v94.js?v=96"></script>
-<script src="menu-nav.js?v=96"></script>
-<script src="treasure.js?v=96"></script>
-<script src="pwa.js?v=96"></script>
+<script src="assets/phaser.min.js?v=97"></script>
+<script src="prologue.js?v=97"></script>
+<script src="story.js?v=97"></script>
+<script src="lesson.js?v=97"></script>
+<script src="gear.js?v=97"></script>
+<script src="hats.js?v=97"></script>
+<script src="level.js?v=97"></script>
+<script src="teacher.js?v=97"></script>
+<script src="slots.js?v=97"></script>
+<script src="qr.js?v=97"></script>
+<script src="pass.js?v=97"></script>
+<script src="gates.js?v=97"></script>
+<script src="quest-rooms.js?v=97"></script>
+<script src="danger.js?v=97"></script>
+<script src="quest-foes.js?v=97"></script>
+<script src="quest-giant.js?v=97"></script>
+<script src="sharp.js?v=97"></script>
+<script src="loop-guard.js?v=97"></script>
+<script src="hero-pack.js?v=97"></script>
+<script id="gameScript" src="game.js?v=97"></script>
+<script src="hurtbox.js?v=97"></script>
+<script src="savelamp.js?v=97"></script>
+<script src="herodown.js?v=97"></script>
+<script src="thief-slash.js?v=97"></script>
+<script src="boss.js?v=97"></script>
+<script src="quest.js?v=97"></script>
+<script src="castle.js?v=97"></script>
+<script src="carry.js?v=97"></script>
+<script src="spring.js?v=97"></script>
+<script src="safearea.js?v=97"></script>
+<script src="zones.js?v=97"></script>
+<script src="passage.js?v=97"></script>
+<script src="barrier.js?v=97"></script>
+<script src="edge-wall.js?v=97"></script>
+<script src="hud-fade.js?v=97"></script>
+<script src="zone-reset.js?v=97"></script>
+<script src="zone-puzzle.js?v=97"></script>
+<script src="zone-guard.js?v=97"></script>
+<script src="boss-nameless.js?v=97"></script>
+<script src="zones-rooms.js?v=97"></script>
+<script src="zones-square.js?v=97"></script>
+<script src="trunk.js?v=97"></script>
+<script src="pier.js?v=97"></script>
+<script src="lantern.js?v=97"></script>
+<script src="puzzle-pipes.js?v=97"></script>
+<script src="zone-hall-pipes.js?v=97"></script>
+<script src="zone-hall.js?v=97"></script>
+<script src="run-parts.js?v=97"></script>
+<script src="bird-post.js?v=97"></script>
+<script src="zone-hall-run.js?v=97"></script>
+<script src="zone-city-run.js?v=97"></script>
+<script src="zone-field.js?v=97"></script>
+<script src="puzzle-rails.js?v=97"></script>
+<script src="zone-map.js?v=97"></script>
+<script src="zone-map-run.js?v=97"></script>
+<script src="puzzle-belts.js?v=97"></script>
+<script src="zone-sort-view.js?v=97"></script>
+<script src="zone-sort.js?v=97"></script>
+<script src="zone-b-parts.js?v=97"></script>
+<script src="zone-sort-run.js?v=97"></script>
+<script src="puzzle-gates.js?v=97"></script>
+<script src="zone-reply.js?v=97"></script>
+<script src="zone-reply-run.js?v=97"></script>
+<script src="puzzle-stack.js?v=97"></script>
+<script src="zone-stack.js?v=97"></script>
+<script src="puzzle-giant.js?v=97"></script>
+<script src="puzzle-frames.js?v=97"></script>
+<script src="ch1-board.js?v=97"></script>
+<script src="ch1-board-view.js?v=97"></script>
+<script src="zone-frames-view.js?v=97"></script>
+<script src="zone-frames.js?v=97"></script>
+<script src="zone-giant-view.js?v=97"></script>
+<script src="zone-giant.js?v=97"></script>
+<script src="zone-ch1.js?v=97"></script>
+<script src="ch1-common.js?v=97"></script>
+<script src="zone-ch1-run-view.js?v=97"></script>
+<script src="zone-ch1-run.js?v=97"></script>
+<script src="zone-ch1-teach.js?v=97"></script>
+<script src="castle-grid.js?v=97"></script>
+<script src="castle-map.js?v=97"></script>
+<script src="proof.js?v=97"></script>
+<script src="jobs.js?v=97"></script>
+<script src="world.js?v=97"></script>
+<script src="scene.js?v=97"></script>
+<script src="intro.js?v=97"></script>
+<script src="foes.js?v=97"></script>
+<script src="foes-more-art.js?v=97"></script>
+<script src="foes-more.js?v=97"></script>
+<script src="encounters.js?v=97"></script>
+<script src="run-packs.js?v=97"></script>
+<script src="map-edits.js?v=97"></script>
+<script src="flinch.js?v=97"></script>
+<script src="difficulty.js?v=97"></script>
+<script src="weakness.js?v=97"></script>
+<script src="music.js?v=97"></script>
+<script src="sfx-world.js?v=97"></script>
+<script src="ambience.js?v=97"></script>
+<script src="lore.js?v=97"></script>
+<script src="ui-v94.js?v=97"></script>
+<script src="menu-nav.js?v=97"></script>
+<script src="treasure.js?v=97"></script>
+<script src="pwa.js?v=97"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
  const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
- if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined"&&typeof Lore!=="undefined"&&typeof UI94!=="undefined"&&typeof Treasure!=="undefined")return;
+ if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined"&&typeof Lore!=="undefined"&&typeof UI94!=="undefined"&&typeof Treasure!=="undefined"&&typeof Difficulty!=="undefined"&&typeof weakCategory!=="undefined")return;
  const notice=document.getElementById("updateNotice");
  document.getElementById("mobileTimer").classList.add("hidden");
  if(notice.showModal){notice.hidden=false;notice.showModal()}
