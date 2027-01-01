@@ -150,7 +150,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("ch1-stack")&&typeof ZONES!=="undefi
       {type:"field-shade",id:"shade",x1:240,x2:540,y1:L1+24,y2:L2+2},
       {type:"field-front",id:"front",shade:"shade",style:"bone",name:"骨縫"},
       {type:"run-course",id:"course",waves:[ /* 高層只能放有 {top} 的怪（碎石魔像、石蛇首）；骨衛兵、滾甲蟲走地面，放井底 */
-        {zone:[300,600],y:[L0-60,L0+40],mobs:[foe(660,"rubble",L0)]},
+        {zone:[300,600],y:[L0-60,L0+40],mobs:[foe(660,"rubble",L0),foe(930,"snakehead",L0-FLY)]},
         {zone:[560,900],y:[L1-60,L1+40],mobs:[foe(320,"rubble",L1),foe(200,"snakehead",L1-FLY)]},
         {zone:[560,880],y:[L2-60,L2+40],mobs:[foe(100,"rubble",L2),foe(320,"snakehead",L2-FLY)]},
         {zone:[620,880],y:[L3-60,L3+40],mobs:[foe(420,"rubble",L3),foe(140,"snakehead",L3-FLY)]},

@@ -158,12 +158,12 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&typeof ZONES!=="undefined
       {type:"run-veil",id:"veil",tint:0x0b0a2c,alpha:.5,fog:0x8a86e0,fogAlpha:.22},
       {type:"star-vault",id:"vault",top:T},
       {type:"field-shade",id:"shade",x1:660,x2:1060,y1:-494,y2:-328},{type:"star-chart",id:"chart",shade:"shade"},
-      {type:"run-course",id:"course",waves:[ /* 骷髏不吃 {top}，會掉到地面：高層只放蜘蛛、魔導書、幽靈 */
+      {type:"run-course",id:"course",waves:[ /* 骷髏不吃 {top}，會掉到地面：高層只放蜘蛛、魔導書、幽靈。蜘蛛的 top 是倒掛的高度，要比那一層高，才會落在那一層 */
         {zone:[300,800],y:[380,600],mobs:[[1000,"skeleton"],[1220,"spider"],[1450,"grimoire"]]},
-        {zone:[380,820],y:[-60,300],mobs:[[1040,"spider",false,{top:80}],[1180,"grimoire",false,{top:80}]]},
-        {zone:[1240,1700],y:[-400,-180],mobs:[[900,"spider",false,{top:-330}],[620,"ghost",false,{top:-330}]]},
-        {zone:[1060,1300],y:[-600,-300],mobs:[[620,"spider",false,{top:-512}],[930,"grimoire",false,{top:-512}]]},
-        {zone:[200,600],y:[-900,-560],mobs:[[1000,"ghost",false,{top:T}],[1200,"spider",false,{top:T}],[1380,"grimoire",true,{top:T}]]}]},
+        {zone:[380,820],y:[-60,300],mobs:[[1040,"spider",false,{top:-170}],[1180,"grimoire",false,{top:80}]]},
+        {zone:[1240,1700],y:[-400,-180],mobs:[[900,"spider",false,{top:-460}],[620,"ghost",false,{top:-330}]]},
+        {zone:[1060,1300],y:[-600,-400],mobs:[[620,"spider",false,{top:-640}],[930,"grimoire",false,{top:-512}]]},
+        {zone:[200,600],y:[-900,-560],mobs:[[1000,"ghost",false,{top:T}],[1200,"spider",false,{top:T-230}],[1380,"grimoire",true,{top:T}]]}]},
       /* 第一座環：四座星台，地面就踩得上 */
       {type:"star-ring",id:"ring-a",cx:560,cy:240,r:180,n:4,step:45,console:[780,GROUND_Y]},
       /* 第二座：三座星台，順時針 */

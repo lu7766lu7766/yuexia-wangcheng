@@ -15,7 +15,7 @@ test('每間跑圖房 10～20 隻、一組最多 7 隻、只有一隻菁英守�
   await page.goto('http://localhost');
   const rooms = await page.evaluate(() => Object.entries(ZONES.rooms).filter(([, r]) => r.things?.some(x => x.type === 'run-course')).map(([key, r]) => ({ key, packed: !!RUN_PACKS[key], width: r.width, foes: r.foes, gaps: r.gaps || [], steps: [...(r.platforms || []), ...(r.steps || [])], field: !!r.rise,
     flying: Object.keys(MORE_FOES).filter(k => MORE_FOES[k].fly).concat('grimoire', 'gargoyle', 'imp', 'portrait', 'merman', 'spider'), waves: r.things.find(x => x.type === 'run-course').waves })));
-  assert.equal(rooms.length, 30); /* 27 間跑圖房＋探索場地「城牆外壁」「信塔」「星圖穹頂」 */
+  assert.equal(rooms.length, 33); /* 27 間跑圖房＋探索場地六間 */
   const bad = [];
   let total = 0;
   for (const r of rooms) {
@@ -25,8 +25,8 @@ test('每間跑圖房 10～20 隻、一組最多 7 隻、只有一隻菁英守�
     if (!r.packed && !r.field) bad.push([r.key, '沒加怪']);
     if (mobs.length < 10 || mobs.length > 20) bad.push([r.key, '總數', mobs.length]);
     if (elites.length !== 1) bad.push([r.key, '菁英', elites.length]);
-    for (const w of r.waves) {
-      if (w.mobs.length < 2 || w.mobs.length > 7) bad.push([r.key, '一組', w.zone, w.mobs.length]);
+    for (const w of r.waves) { /* 探索場地的窄井（不到 200 寬）只容得下一隻 */
+      if (w.mobs.length < (r.field && w.zone[1] - w.zone[0] < 200 ? 1 : 2) || w.mobs.length > 7) bad.push([r.key, '一組', w.zone, w.mobs.length]);
       if (!(w.zone[0] < w.zone[1])) bad.push([r.key, '區段', w.zone]);
       const far = w.mobs.filter(m => Math.abs(m[0] - (w.zone[0] + w.zone[1]) / 2) > 200);
       if (far.length < Math.min(2, w.mobs.length)) bad.push([r.key, '站太近不會出來', w.zone]);

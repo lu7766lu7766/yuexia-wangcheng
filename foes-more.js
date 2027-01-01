@@ -876,7 +876,9 @@ const MORE_SCENE={
   moreThread(m,S,to){
     const g=S.thread;if(!g?.active)return;
     g.clear();if(!S.hang)return;
-    g.lineStyle(2,0xdfe6ff,.75).lineBetween(S.home,0,m.x,to);
+    /* 絲從頭上那塊石台底下（沒有就從房頂）垂下來；有樓層的房間，房頂在 0 以上 */
+    const from=S.threadTop??=(this.ledges||[]).reduce((y,p)=>S.home>p.x1&&S.home<p.x2&&p.top<S.hy-30&&p.top+20>y?p.top+20:y,-(this.quest?.data?.rise||0));
+    g.lineStyle(2,0xdfe6ff,.75).lineBetween(S.home,from,m.x,to);
   },
   /* ---- 受擊與倒下 ---- */
   moreFoeHit(m,face,hit){

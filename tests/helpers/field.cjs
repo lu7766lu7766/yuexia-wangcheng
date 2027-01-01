@@ -90,8 +90,9 @@ async function checkWaves(page, room, spots) {
     await page.waitForFunction(i => battleScene.quest.things.find(t => t.def.id === 'course').sent.has(i), i, { timeout: 5000 });
     await page.waitForTimeout(900);
     const out = await page.evaluate(([i, n, low]) => { const s = battleScene, w = s.quest.things.find(t => t.def.id === 'course').waves[i], list = s.mobs.getChildren().slice(-n);
-      return { count: list.length, wrong: list.map(m => ({ kind: m.getData('kind'), tops: w.mobs.filter(d => d[1] === m.getData('kind')).map(d => d[3]?.top ?? low), bottom: Math.round(m.body.bottom), x: m.x | 0, under: m.more?.def.fly ? 128 : 12 })) /* 石蛇首這類飛怪的 top 是盤旋高度（腳下那層往上 116），會往主角飄：不掉到那層地板以下就算 */
-        .filter(m => !m.tops.some(top => m.bottom <= top + m.under && m.bottom >= top - 200)) }; }, [i, waves[i].mobs.length, 470]);
+      return { count: list.length, wrong: list.map(m => ({ kind: m.getData('kind'), tops: w.mobs.filter(d => d[1] === m.getData('kind')).map(d => d[3]?.top ?? low), bottom: Math.round(m.body.bottom), x: m.x | 0, under: m.more?.def.fly ? 128 : 12, land: m.more?.hang ? s.moreFloorUnder(m.x, m.y) : null })) /* 石蛇首這類飛怪的 top 是盤旋高度（腳下那層往上 116），會往主角飄：不掉到那層地板以下就算 */
+         /* 蜘蛛先倒掛著：看牠會落在哪一層 */
+        .filter(m => m.land !== null ? w.y && (m.land < w.y[0] || m.land > w.y[1]) : !m.tops.some(top => m.bottom <= top + m.under && m.bottom >= top - 200)) }; }, [i, waves[i].mobs.length, 470]);
     assert.deepEqual(out, { count: waves[i].mobs.length, wrong: [] }, `第 ${i + 1} 波`);
     await page.evaluate(() => battleScene.mobs.getChildren().forEach(m => { m.body.enable = false; m.setVisible(false); m.setData('dead', true); }));
   }

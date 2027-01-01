@@ -177,7 +177,10 @@ const artOf = page => page.evaluate(() => {
   const s = battleScene;
   return { missing: s.missing.join(), mobs: s.mobs.getChildren().map(m => [m.getData('pre'), m.texture.key, m.texture.key === '__MISSING' || m.frame.name === '__BASE']) };
 });
-const inRoom = (page, key) => page.waitForFunction(k => battleScene?.sys.isActive() && battleScene.quest?.key === k && !battleScene.quest.busy && battleScene.hero?.body.blocked.down, key, { timeout: 90000 });
+const inRoom = (page, key) => page.waitForFunction(k => battleScene?.sys.isActive() && battleScene.quest?.key === k && !battleScene.quest.busy && battleScene.hero?.body.blocked.down, key, { timeout: 90000 }).catch(async e => { /* 逾時要看得出卡在哪：在哪間、是不是回了主選單、分頁裡的旗標 */
+  const at = await page.evaluate(() => { const s = battleScene, h = s?.hero, q = s?.quest; return { active: s?.sys.isActive(), key: q?.key, busy: q?.busy, x: h?.x, y: h?.y, down: h?.body?.blocked.down, flags: { ...sessionStorage, 'wangcheng-live': undefined }, text: document.body.innerText.slice(0, 200) }; });
+  e.message += ' 要到 ' + key + '，當下 ' + JSON.stringify(at); throw e;
+});
 const walk = (page, to) => page.evaluate(to => {
   battleScene.invulnUntil = 1e12;
   const q = battleScene.quest, op = Castle.openings(q.key).find(o => o.to === to);

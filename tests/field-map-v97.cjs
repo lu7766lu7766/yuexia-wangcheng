@@ -179,7 +179,7 @@ for (const [job, phone, route] of [['builder', false, 'inner'], ['mechanic', tru
 test('星圖穹頂：每一波怪出在自己那一層，穹頂那一波有菁英，近戰配遠程', { timeout: 150000 }, async t => {
   const page = await open(t, 'builder', false, true);
   await enter(page, 'stardome', 'to-r2');
-  const waves = await require('./helpers/field.cjs').checkWaves(page, 'stardome', [[550, 470], [860, 80], [1260, -330], [1160, -420], [500, -690]]);
+  const waves = await require('./helpers/field.cjs').checkWaves(page, 'stardome', [[550, 470], [700, 80], [1260, -330], [1160, -420], [500, -690]]);
   assert.ok(waves.at(-1).mobs.some(m => m[2]), '穹頂那一波有菁英');
   for (const w of waves) assert.ok(w.mobs.some(m => /skeleton|spider/.test(m[1])) && w.mobs.some(m => /grimoire|ghost/.test(m[1])), '近戰配遠程');
 });

@@ -224,7 +224,7 @@ test('幽魂淡出時打不到；寶箱怪靠近前不動、先下手多一半�
   assert.deepEqual(r.still, [true, true, true, true, true], JSON.stringify(r));
   assert.equal(r.first, 15); assert.equal(r.scrap, 1); assert.ok(r.woke); assert.equal(r.plain, 10);
   assert.equal(r.punches, 2); assert.equal(r.stall[0], 15); assert.equal(r.stall[1], 'spent');
-  assert.deepEqual(r.front, [5, 10]);
+  assert.deepEqual(r.front, [5, 13]); /* 正面擋普攻；大絕擋不住，還打中硬殼弱點 ×1.3 */
 });
 
 test('墨水怪只分一次：兩隻小的一下就倒、不給經驗、不會再長回來', { timeout: 90000 }, async t => {
