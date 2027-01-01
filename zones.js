@@ -1868,6 +1868,8 @@ const CITY_EXTRA={court:[
   {type:"sign",id:"sign-belfry",x:345,y:272,icon:"bell"},{type:"sign",id:"sign-water",x:565,y:385,icon:"drop"},
   {type:"sign",id:"sign-tower",x:1215,y:300,icon:"moon"},
   {type:"sign",id:"sign-drop-belfry",x:820,y:240,icon:"bell"},{type:"sign",id:"sign-drop-tower",x:2300,y:240,icon:"moon"},
+  /* 歇腳口做成跟引水口同一種井（沒有蓋子）：走路經過不會掉，跳起來才落進去 */
+  {type:"well",id:"art-rest-well",x:1760,op:"rest",open:true},
   {type:"grate-tip",id:"art-tip"}]};
 const zoneExtra=key=>castleOn()&&CITY_EXTRA[key]||[];
 Object.assign(ZONE_PARTS,{
@@ -1875,13 +1877,13 @@ Object.assign(ZONE_PARTS,{
   /* 通往月光泉的地板口：藍色月光和牌子，遠遠就認得出來 */
   "rest-mark"(room,d){
     const s=room.s,glow=s.add.image(d.x,GROUND_Y-70,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x6fb8ff).setScale(2.6,4.2).setAlpha(.5).setDepth(3.35);
-    room.plate(d.x,GROUND_Y-192,"歇腳間");
+    room.plate(d.x,GROUND_Y-192,castleOn()?"歇腳間・跳下去":"歇腳間");
     return {update:time=>glow.setAlpha(s.fxReduced?.45:.45+.12*Math.sin(time/520))};
   },
   /* 井口：先按上掀蓋子（只要一次），之後從地面跳起來落進去。走路經過、從高台走下來都掉不進去，
      沿路直走不會誤掉（缺口本身由 passage.js 管，這裡只決定這一刻井口上有沒有蓋子） */
   well(room,d){
-    const s=room.s,B=d.base,open=()=>room.opened("well-open"),tex=()=>open()?"z-well-open":"z-well-shut";
+    const s=room.s,B=d.base,open=()=>!!d.open||room.opened("well-open"),tex=()=>open()?"z-well-open":"z-well-shut";
     softShadow(s,d.x,B+5,150,16,.6);
     const im=zoneImg(s,tex(),d.x,B+6,68,6.4,124);
     let fromFloor=false,high=false;
