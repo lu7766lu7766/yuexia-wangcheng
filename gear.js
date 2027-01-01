@@ -173,6 +173,8 @@ function validLoot(v){
   for(const [slot] of GEAR_SLOTS)if(slot!=="weapon"){const g=gearById(v.wear[slot]);if(g?.slot===slot)out.wear[slot]=g.id}
   if(rec(v.wear.weapon))for(const [job,id] of Object.entries(v.wear.weapon))if(gearById(id)?.job===job)out.wear.weapon[job]=id;
  }
+ /* v97 淬鍊（temper.js）：只收認得的裝備、1 或 2；沒淬鍊過就不帶這一欄 */
+ if(rec(v.temper)){const t=Object.entries(v.temper).filter(([id,lv])=>GEAR_BY_ID.has(id)&&(lv===1||lv===2));if(t.length)out.temper=Object.fromEntries(t)}
  return out}
 const LOOT_OK=new WeakSet(); /* 檢查過的存檔不重做，S.loot 與班級裡的那一份才會是同一個 */
 function checkedLoot(v){if(v&&typeof v==="object"&&LOOT_OK.has(v))return v;v=validLoot(v);LOOT_OK.add(v);return v}
@@ -218,7 +220,7 @@ function forgePool(state,slot,job){
 function forgeCost(pool){return pool.length?LOOT.craft[pool[0].rare]:0}
 /* 收下：新的進收藏，重複的變成鍛造碎片 */
 function gainLoot(state,g){
- if(state.own.includes(g.id)){const n=LOOT.scrap[g.rare];state.scraps+=n;return {g,scraps:n}}
+ if(state.own.includes(g.id)){const n=LOOT.scrap[g.rare]*(typeof Temper!=="undefined"?Temper.scrapMul():1);state.scraps+=n;return {g,scraps:n}}
  state.own.push(g.id);if(!state.fresh.includes(g.id))state.fresh.push(g.id);return {g,scraps:0}}
 /* 首通第 2、4 關多送一把自己職業的武器（精良、稀有）：先挑同階還沒有的，該階都有了改挑沒有的稀有，再沒有就給碎片。 */
 const ROOM_GIFT={"pro-02":1,"pro-04":2};
@@ -291,7 +293,7 @@ const GEAR_SCENE={
     const used=castleKey?Castle.isPhoenixUsed(this.quest.id):this.phoenixUsed;
     if(!this.gear.revive||used||this.dead)return false;
     this.phoenixUsed=true;if(castleKey)Castle.markPhoenixUsed(this.quest.id);
-    this.hp=Math.round(this.maxhp*.4);this.invulnUntil=this.time.now+2200;
+    this.hp=Math.round(this.maxhp*.4*(this.gear.reviveK||1));this.invulnUntil=this.time.now+2200;
     this.fxPillar(this.hero.x,1.4);this.fxRing(this.hero.x,this.hero.body.center.y,0xffa23c,2);this.gearText("鳳凰重生！","#ffd08a",170);playCue("hero-revive");this.drawHud();return true},
   gearText(txt,color,dy=150){this.floatText(this.hero.x,this.hero.y-dy,txt,color,20)},
   /* 打中之前：武器的暴擊、強化狀態與對 Boss 護盾的上限。變身中的攻擊與武器無關。 */
@@ -321,7 +323,7 @@ const GEAR_SCENE={
     if(heavy&&!hit.gagged){hit.gagged=true;this.gagHit(landed[0])}
     const alive=m=>m.active&&m.body?.enable&&!m.getData("dead");
     if(boost?.kind==="counter"&&this.empower===boost){
-      this.empower=null;const heal=Math.min(8,this.maxhp-this.hp);
+      this.empower=null;const heal=Math.min(Temper.extra(this,8),this.maxhp-this.hp);
       if(heal>0){this.hp+=heal;this.gearText("+"+heal+" HP","#8ff0a4");this.drawHud()}
       this.fxRing(landed[0].x,landed[0].body.center.y,0xfff0b8,1.7);
     }
@@ -329,25 +331,25 @@ const GEAR_SCENE={
     if(fx==="bolt"&&(hit.quake||heavy)&&!once.bolted){
       once.bolted=true;const a=landed[0],away=m=>Math.abs(m.x-a.x);
       const near=this.foes().filter(m=>m&&m!==a&&!m.isBossLetter&&alive(m)&&away(m)<260).sort((p,q)=>away(p)-away(q)).slice(0,2);
-      for(const m of near.length?near:[a]){this.fxBolt(m.x,m.body.center.y);if(alive(m))this.procHit(m,.7,face)}
+      for(const m of near.length?near:[a]){this.fxBolt(m.x,m.body.center.y);if(alive(m))this.procHit(m,.7*(this.arm.tune?.k||1),face)}
     }else if(fx==="frost"&&plain){
-      for(const m of landed){m.setData("slowUntil",now+2500);
+      for(const m of landed){m.setData("slowUntil",now+2500*(this.arm.tune?.k||1));
         this.fxBurst(m.x,m.body.center.y,{n:8,speed:[40,170],grav:260,colors:[0xffffff,0xc4f2ff,0x7fd0ff],ttl:[260,520],scale:1.1})}
     }else if(fx==="poison"&&plain){
       for(const m of landed){const p=m.getData("poison"),live=p&&now<p.until;
         m.setData("poison",{n:Math.min(3,(live?p.n:0)+1),until:now+4000,next:live?p.next:now+1000,venom:this.arm?.tune?.venom})}
-    }else if(fx==="cleave"&&heavy&&!hit.refund){hit.refund=true;this.addMana(4)}
+    }else if(fx==="cleave"&&heavy&&!hit.refund){hit.refund=true;this.addMana(Temper.extra(this,4))}
     else if(fx==="leech"&&plain){
       const got=Math.min(18-(hit.leeched||0),6*landed.length);hit.leeched=(hit.leeched||0)+got;
-      if(got>0){this.addMana(got);this.gearText("+"+got+" MP","#a8ffd0");for(const m of landed.slice(0,3))this.fxDrain(m.x,m.body.center.y)}
+      if(got>0){const more=Temper.extra(this,got);this.addMana(more);this.gearText("+"+more+" MP","#a8ffd0");for(const m of landed.slice(0,3))this.fxDrain(m.x,m.body.center.y)}
     }else if(fx==="vamp"&&plain){
       const got=Math.min((heavy?4:2)-(hit.drunk||0),(heavy?3:1)*landed.length);
-      if(got>0&&this.heal(got)){hit.drunk=(hit.drunk||0)+got;for(const m of landed.slice(0,2))this.fxDrain(m.x,m.body.center.y)}
+      if(got>0&&this.heal(Temper.extra(this,got))){hit.drunk=(hit.drunk||0)+got;for(const m of landed.slice(0,2))this.fxDrain(m.x,m.body.center.y)}
     }else if(fx==="chain"&&hit.impact==="throwBack"){
       for(const m of landed){
-        if(m===this.boss){this.addMana(10);continue}
+        if(m===this.boss){this.addMana(Temper.extra(this,10));continue}
         if(!alive(m))continue;
-        m.setData("lockUntil",now+600);m.setVelocityX(0);
+        m.setData("lockUntil",now+600*(this.arm.tune?.k||1));m.setVelocityX(0);
         this.tweens.add({targets:m,x:this.pullX(m,this.hero.x+face*78),duration:130,ease:"Quad.Out",onComplete:()=>m.body&&m.setVelocityX(0)});
       }
     }else if(fx==="meteor"&&heavy&&!hit.meteor&&this.mana>=10){
@@ -361,7 +363,8 @@ const GEAR_SCENE={
   /* 強化狀態：counter＝擋下攻擊後的下一擊；phantom＝閃過攻擊或瞬殺後的一小段時間 */
   empowerUp(kind){
     const now=this.time.now,fresh=!this.empower||now>=this.empower.until;
-    this.empower=kind==="counter"?{kind,until:now+3000,mul:1.8,cap:5}:{kind,until:now+2500,mul:1,cap:0};
+    const k=this.arm?.tune?.k||1;
+    this.empower=kind==="counter"?{kind,until:now+3000,mul:1+.8*k,cap:5}:{kind,until:now+2500*k,mul:1,cap:0};
     if(kind==="counter")this.addMana(12);
     if(fresh){this.gearText(kind==="counter"?"反擊就緒！":"看破！",kind==="counter"?"#fff0b8":"#d6a8ff");
       this.fxRing(this.hero.x,this.hero.body.center.y,this.tone(1),1.2)}},
@@ -409,7 +412,7 @@ const GEAR_SCENE={
     for(const m of this.foes()){
       if(!m?.body?.enable||m.isBossLetter||m.getData("dead")||Math.hypot(Math.max(m.body.left-t.x,0,t.x-m.body.right),Math.max(m.body.top-t.y,0,t.y-m.body.bottom))>120)continue;
       if(m===this.boss&&this.bossFight){this.meleeStage=0;this.hitCap=null;this.bossFight.hitShield(3,t.face,false,"proc")}
-      else this.procHit(m,1,t.face);
+      else this.procHit(m,this.arm.tune?.k||1,t.face);
     }
     return false},
   dropMeteor(t){t.g.destroy();t.star?.destroy()},

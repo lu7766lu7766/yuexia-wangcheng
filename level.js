@@ -15,6 +15,10 @@ function validHero(v){
  const h=v!==null&&typeof v==="object"&&!Array.isArray(v)?v:{},whole=n=>Number.isFinite(+n)?Math.floor(+n):0;
  h.lv=Math.max(1,Math.min(HERO_LEVEL.max,whole(h.lv)));
  h.xp=h.lv>=HERO_LEVEL.max?0:Math.max(0,Math.min(heroNeed(h.lv)-1,whole(h.xp)));
+ /* v97 升級強化（talents.js）：{5:"a"|"b",…}；spent＝「不倒」用掉了。舊存檔沒有這兩欄照樣可用 */
+ const picks={};for(const at of [5,10,15,20]){const side=h.picks?.[at];if(side==="a"||side==="b")picks[at]=side}
+ if(Object.keys(picks).length)h.picks=picks;else delete h.picks;
+ if(h.spent!==true)delete h.spent;
  return h}
 /* 加經驗，回傳升了幾級。到上限時經驗留在差 1 點的地方，點亮下一間房後打一隻就升級 */
 function addHeroXp(h,n,cap){
@@ -64,7 +68,7 @@ const LEVEL_SCENE={
     const lv=heroLv(),old=this.maxhp;
     this.capTold=false;this.lvMul=levelMul(lv);this.maxhp=heroMaxHp(this.gear);
     const perk=LEVEL_PERKS.filter(([at])=>at>before&&at<=lv).at(-1);
-    if(perk&&!this.bossFight)setMsg("升到 Lv "+perk[0]+"："+perk[1]+"。");
+    if(perk&&!this.bossFight)setMsg("升到 Lv "+perk[0]+"："+perk[1]+"。"+Talents.notice(perk[0]));
     if(this.levelQuiet)return; /* 打贏守衛：升級併進接光球那一刻一起演 */
     if(!this.dead){this.hp=this.maxhp;this.mana=100}
     this.drawHud();
@@ -77,11 +81,11 @@ const LEVEL_SCENE={
   },
   /* 擊倒小怪：經驗與等級帶來的回復 */
   killReward(m){
-    const lv=heroLv(),heal=(lv>=5?4:0)+(m.elite&&lv>=10?12:0)+this.gear.killHp,mana=(m.elite&&lv>=10?15:0)+this.gear.killMp;
+    const lv=heroLv(),[reapHp,reapMp]=Talents.kill(this.cfg.jobKey),heal=(lv>=5?4:0)+(m.elite&&lv>=10?12:0)+this.gear.killHp+reapHp,mana=(m.elite&&lv>=10?15:0)+this.gear.killMp+reapMp;
     if(!this.dead){
       if(heal)this.hp=Math.min(this.maxhp,this.hp+heal);
       if(mana)this.addMana(mana);
-      if(mana||this.gear.killHp)this.gearText([heal&&"+"+heal+" HP",mana&&"+"+mana+" MP"].filter(Boolean).join("　"),"#8ff0a4");
+      if(mana||this.gear.killHp||reapHp)this.gearText([heal&&"+"+heal+" HP",mana&&"+"+mana+" MP"].filter(Boolean).join("　"),"#8ff0a4");
     }
     this.earnXp(Math.round(mobXp(m.getData("kind"),lv,!!m.elite)*(1+this.gear.xp)),m.x,m.y-124);
   },

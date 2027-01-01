@@ -38,6 +38,15 @@ const PASS_WEAPONS=[
    PASS_EXTRA 只能往後接 */
 const PASS_EXTRA=["a-cairn","o13","b-cobble","c-nameplate","o14","a-gild","o15","b-colossus","c-core","c-tally","b-cloister","a-ossuary"];
 const PASS_EXTRA_NO=15,PASS_EXTRA_SLOTS=24;
+/* v97 升級強化與淬鍊：「成長區塊」，區號 0（區域從 1 起算，永遠用不到 0），排在裝備區塊前面。用到才接，沒用到的密語跟以前一模一樣。
+   內容＝強化 4×2 位元（5／10／15／20 級；0 沒選、1＝a、2＝b）＋PASS_TEMPER 每件 2 位元（淬鍊 0～2）；切成 56 位元一段，尾端整段是 0 就不接。PASS_TEMPER 只能往後接 */
+const PASS_TEMPER=["o1","o2","o3","o4","o5","o6","o7","o8","o9","o10","o11","b-moon","b-wind","b-iron","b-gold","b-spike","b-slip","b-star",
+ "c-ask","c-fire","c-lens","c-heart","c-thorn","c-book","c-moon","c-rage","c-phoenix","a-tower","a-frost","a-forge","a-wind","a-blood","a-star","a-crown","a-compass","c-scout","o12","a-atlas",
+ "w-builder-1","w-builder-2","w-builder-3","w-builder-4","w-builder-5","w-builder-6","w-builder-7",
+ "w-mechanic-1","w-mechanic-2","w-mechanic-3","w-mechanic-4","w-mechanic-5","w-mechanic-6","w-mechanic-7",
+ "w-appraiser-1","w-appraiser-2","w-appraiser-3","w-appraiser-4","w-appraiser-5","w-appraiser-6","w-appraiser-7",
+ "a-cairn","o13","b-cobble","c-nameplate","o14","a-gild","o15","b-colossus","c-core","c-tally","b-cloister","a-ossuary"];
+const PASS_GROW_NO=0,PASS_GROW_PICKS=[5,10,15,20];
 const PASS_LIMIT=4095, PASS_DATA_BITS=209;
 /* v2 多帶的地圖進度：已解開的機關（25 格，已用滿）、三把鑰匙、寶箱。一樣只能在尾端加 */
 const PASS_FLAGS=["bridge","gate","tower1","tower2","tower2-fight","tower3","water1","water2","water2-fight","water3",
@@ -86,11 +95,12 @@ const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,key
  {id:"ch1-frames",name:"懸門畫廊",stage:"ch1-frames",flags:["frames-2","frames-3","frames-4","frames-5","frames-ambush","frames-7","frames-8","frames-guard","trunk","frames-blank"],keys:[],chests:["frames-c1","frames-r1-chest","frames-r2-chest","frames-4-chest","frames-7-chest","frames-blank-chest"],implied:{chests:["frames-c1"]},short:{},flagShort:{"frames-8":"trunk"},rooms:[...passRooms("frames",10),"frames-r1","frames-r2"],main:passRooms("frames",9)},
  {id:"ch1-giant",name:"石巨人之廳",stage:"ch1-giant",flags:["giant-2","giant-3","giant-4","giant-5","giant-ambush","giant-7","giant-8","giant-guard"],keys:[],chests:["giant-chest","giant-r1-chest","giant-r2-chest","giant-4-chest","giant-7-chest"],implied:{chests:["giant-chest"]},short:{},flagShort:{"giant-8":"trunk"},rooms:[...passRooms("giant",10),"giant-r1","giant-r2"],main:passRooms("giant",9)}];
 const PASS_LENGTHS=[PASS_DATA_BITS,PASS_DATA_BITS+PASS_WORLD_BITS,PASS_V3_BITS].map(n=>(n+16)/5); /* [v1, v2, v3] 的字數；v4＝v3 字數＋12×區塊數 */
+const PASS_GROW_MAX=Math.ceil((PASS_GROW_PICKS.length+PASS_TEMPER.length)*2/(PASS_BLOCK_BITS-4)); /* 成長區塊最多幾段 */
 /* 字數對應舊版 1～4 或新版 5～8 的版型；不是合法長度回 0。 */
 function passVersionOf(length){
  const fixed=PASS_LENGTHS.indexOf(length);if(fixed>=0)return PASS_VERSION+fixed;
  const blocks=(length-PASS_LENGTHS[2])/(PASS_BLOCK_BITS/5);
- return Number.isInteger(blocks)&&blocks>0&&blocks<PASS_SLOTS.zones?4:0
+ return Number.isInteger(blocks)&&blocks>0&&blocks<PASS_SLOTS.zones+PASS_GROW_MAX?4:0
 }
 /* v3 沒帶到細節的區，讀回來推得的狀態：通關＝機關解完、寶箱拿過、主線走過；沒通關＝什麼都沒有 */
 const passImplied=(z,lit)=>lit?{solved:z.implied?.solved||z.flags,keys:z.keys,chests:z.implied?.chests||z.chests,seen:z.main}:{solved:[],keys:[],chests:[],seen:[]};
@@ -220,6 +230,34 @@ function passCastleRead(ext,c,more="",abilities=false){
  if(zones.ch1?.seen.length)zone("trunk").solved.push("ch1-crack");
  return {v:1,zone:"trunk",room:"trunk-hall",entry:"",rest:spot?{zone:spot[0],room:spot[1],id:spot[2]}:null,echoes,rewards,zones}
 }
+function passGrowth(hero,loot){
+ let payload=PASS_GROW_PICKS.map(at=>passBits(hero.picks?.[at]==="a"?1:hero.picks?.[at]==="b"?2:0,2)).join("")+PASS_TEMPER.map(id=>passBits(loot.temper?.[id]||0,2)).join("");
+ const size=PASS_BLOCK_BITS-4,chunks=[];
+ payload=payload.padEnd(Math.ceil(payload.length/size)*size,"0");
+ for(let p=0;p<payload.length;p+=size)chunks.push(payload.slice(p,p+size));
+ while(chunks.length&&!chunks.at(-1).includes("1"))chunks.pop();
+ return chunks.map(chunk=>passBits(PASS_GROW_NO,4)+chunk).join("")
+}
+/* 從尾端把成長區塊拿下來；rest＝剩下的區域區塊 */
+function passGrowthRead(more){
+ let rest=more,payload="";
+ while(rest.length>=PASS_BLOCK_BITS&&parseInt(rest.slice(-PASS_BLOCK_BITS,4-PASS_BLOCK_BITS),2)===PASS_GROW_NO){
+  payload=rest.slice(4-PASS_BLOCK_BITS)+payload;rest=rest.slice(0,-PASS_BLOCK_BITS)
+ }
+ const picks={},temper={};
+ if(payload){
+  if(!payload.slice(-(PASS_BLOCK_BITS-4)).includes("1"))passInvalid();
+  for(let i=0;i*2<payload.length;i++){
+   const n=parseInt(payload.slice(i*2,i*2+2),2);
+   if(!n)continue;
+   const at=PASS_GROW_PICKS[i],id=PASS_TEMPER[i-PASS_GROW_PICKS.length];
+   if(n>2)passInvalid(); /* 3 從來寫不出來 */
+   if(!at&&!id)passNewer();
+   if(at)picks[at]=n===1?"a":"b";else temper[id]=n
+  }
+ }
+ return {rest,picks,temper}
+}
 function encodePass(state){
  /* 自動存檔可能是舊版寫的：缺的欄位先照讀檔的規則補齊；相依欄位寫成解得回來的樣子 */
  const raw=state.classes?.[state.cls]||state,b=blankClass();
@@ -238,9 +276,10 @@ function encodePass(state){
  const extraOwn=PASS_EXTRA.map(id=>loot.own.includes(id)),extraWear=PASS_WEAR.map(([slot])=>{const id=loot.wear[slot];return PASS_EXTRA.includes(id)&&passCanWear(id,c)?PASS_EXTRA.indexOf(id)+1:0});
  const niches=Array.from({length:PASS_TRUNK_SLOTS},(_,i)=>c.castle?.zones?.trunk?.chests?.includes(PASS_TRUNK_CHESTS[i])?"1":"0").join("");
  const gear=extraOwn.some(Boolean)||extraWear.some(Boolean)||niches.includes("1")||dryHi?passBits(PASS_EXTRA_NO,4)+Array.from({length:PASS_EXTRA_SLOTS},(_,i)=>extraOwn[i]?"1":"0").join("")+extraWear.map(n=>passBits(n,5)).join("")+niches+String(dryHi)+"0":"";
- const full=c.castle?passCastleBits(c,w):null,v3=passNeedsV3(c,w)||!!full?.blocks||!!gear,map=v3?full||passCastleBits(c,w):null;
+ const grow=passGrowth(c.hero,loot);
+ const full=c.castle?passCastleBits(c,w):null,v3=passNeedsV3(c,w)||!!full?.blocks||!!gear||!!grow,map=v3?full||passCastleBits(c,w):null;
  if(map?.lost.length)report.push("帶不走："+map.lost.join("、"));
- put(PASS_ABILITY_OFFSET+(map?.blocks||gear?4:v3?3:mapped?2:1),4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
+ put(PASS_ABILITY_OFFSET+(map?.blocks||gear||grow?4:v3?3:mapped?2:1),4);put(Math.max(0,PASS_JOBS.indexOf(state.job)),2);put(state.gender==="男版");
  put(!!state.tutorialDone);put(!!c.jobPass);
  for(const [id] of PASS_ROOMS)put(c.lit.includes(id));
  for(let i=0;i<3;i++)put(stages.includes(i));
@@ -279,7 +318,7 @@ function encodePass(state){
   for(const k of PASS_KEYS)put(w.keys.includes(k));
   for(const id of PASS_CHESTS)put(w.chests.includes(id));
  }
- if(map)bits+=map.blocks+gear;
+ if(map)bits+=map.blocks+grow+gear;
  return {code:passGroup(passText(bits+passBits(passCrc(bits),16))),report}
 }
 function decodePass(input){
@@ -298,6 +337,7 @@ function decodePass(input){
  /* 裝備區塊固定在最後一段；先取出來，穿戴檢查要知道擁有哪些 */
  const more=bits.slice(PASS_V3_BITS,size),tail=expected===4?more.slice(-PASS_BLOCK_BITS):"";
  const gear=tail&&parseInt(tail.slice(0,4),2)===PASS_EXTRA_NO?tail:"";
+ const growth=passGrowthRead(gear?more.slice(0,-PASS_BLOCK_BITS):more);
  const v3=expected>=3,ext=v3?PASS_SPARE.map(([at,w])=>bits.slice(at,at+w)).join("")+bits.slice(PASS_DATA_BITS,PASS_V3_BITS):"";
  if(v3)c.castle={rewards:PASS_MILESTONES.filter((m,n)=>ext[n]==="1")}; /* 穿戴檢查要先知道領過哪幾件 */
  c.jobPass=!!get();
@@ -348,7 +388,7 @@ function decodePass(input){
  c.hallChest=!!get();
  if(v3)i+=6;else if(get(6))invalid();
  if(v3){
-  c.castle=passCastleRead(ext,c,gear?more.slice(0,-PASS_BLOCK_BITS):more,abilities);
+  c.castle=passCastleRead(ext,c,growth.rest,abilities);
   const niches=PASS_TRUNK_CHESTS.filter((id,n)=>gear[4+PASS_EXTRA_SLOTS+PASS_WEAR.length*5+n]==="1");
   if(niches.length)(c.castle.zones.trunk||(c.castle.zones.trunk={here:"",safe:"",solved:[],keys:[],chests:[],short:[],seen:[],log:{}})).chests=niches;
   if(typeof Chapter1!=="undefined"&&c.castle.zones.ch1?.solved.includes(Chapter1.WIN))c.clues.push(Chapter1.CLUE);
@@ -370,6 +410,8 @@ function decodePass(input){
  }
  if(c.loot.wear.boots==="b-moon"&&(abilities?!passCanWear("b-moon",c):c.lit.length<4))invalid();
  if(!abilities){delete c.abilityVersion;migrateAbilities(c)}
+ if(Object.keys(growth.picks).length)c.hero.picks=growth.picks;
+ if(Object.keys(growth.temper).length)c.loot.temper=growth.temper;
  const limits=[];
  if(c.moonShards===PASS_LIMIT)limits.push("月光碎片");
  if(c.loot.scraps===PASS_LIMIT)limits.push("鍛造碎片");
