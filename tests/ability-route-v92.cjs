@@ -22,7 +22,7 @@ async function open(t, { job = 'builder' } = {}) {
     await showSelect(); S.tutorialDone = true; FOES.off = true; S.transformMode = 'manual'; pickJob(job); startGame();
     window.T = {
       now: 0, freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },
-      step(n = 1, dt = 1000 / 60) { for (let i = 0; i < n; i++) { battleScene.clearHitstop(); phaserGame.step(T.now += dt, dt); } },
+      step(n = 1, dt = 1000 / 60) { for (let i = 0; i < n; i++) { battleScene.clearHitstop(); if (battleScene?.physics?.world) battleScene.physics.world.timeScale = 1; /* 稀有裝備落地的慢動作照真實時間結束，推格時不算 */ phaserGame.step(T.now += dt, dt); } },
       put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; s.quest.routeForget(); },
       give(...keys) { for (const k of keys) grantAbility(k, 'test'); AIR_JUMP.trial = !!__own.airJump; },
       /* 往一個方向走（或飛）n 格 */

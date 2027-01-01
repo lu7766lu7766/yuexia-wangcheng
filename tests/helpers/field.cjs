@@ -24,6 +24,12 @@ async function enter(page, room, at) {
   await inRoom(page, room);
 }
 const pos = page => page.evaluate(() => [battleScene.quest.key, Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom)]);
+/* 輕點方向鍵轉身：按到真的轉過去才放，滿載時按 40 毫秒可能一格都沒算到 */
+async function turn(page, dir) {
+  const key = dir > 0 ? 'ArrowRight' : 'ArrowLeft';
+  await page.keyboard.down(key);
+  await page.waitForFunction(d => battleScene.face === d, dir, { polling: 'raf', timeout: 5000 }).finally(() => page.keyboard.up(key));
+}
 const floor = page => page.waitForFunction(() => battleScene.hero.body.blocked.down && battleScene.hero.body.velocity.y >= 0, null, { polling: 'raf', timeout: 5000 });
 async function walk(page, x) {
   const [, from] = await pos(page), right = from < x, key = right ? 'ArrowRight' : 'ArrowLeft';
@@ -98,4 +104,4 @@ async function checkWaves(page, room, spots) {
   }
   return waves;
 }
-module.exports = { open, enter, inRoom, pos, floor, walk, bot, hop, leap, act, got, has, checkWaves };
+module.exports = { open, enter, inRoom, pos, floor, walk, bot, hop, leap, act, got, has, checkWaves, turn };

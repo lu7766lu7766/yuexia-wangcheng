@@ -1,11 +1,11 @@
 /* v97 探索場地「書庫天井」：真按鍵、一級、沒裝備、沒有能力，從忘了關走進去，推書梯、搭吊梯、轉絞盤、回入口。 */
 const { test } = require('node:test'), assert = require('node:assert/strict');
-const { open, enter, inRoom, pos, floor, walk, bot, hop, leap, act, got, has, checkWaves } = require('./helpers/field.cjs');
+const { open, enter, inRoom, pos, floor, walk, bot, hop, leap, act, got, has, checkWaves, turn } = require('./helpers/field.cjs');
 
 const part = (page, id) => page.evaluate(id => { const t = battleScene.quest.thing(id); return { x: Math.round(t.x), stop: t.stop, moving: t.moving }; }, id);
 /* 面向 dir 敲一下，等梯子滑到底 */
 async function strike(page, id, dir, stop) {
-  await page.keyboard.press(dir > 0 ? 'ArrowRight' : 'ArrowLeft', { delay: 40 });
+  await turn(page, dir);
   await floor(page);
   for (let i = 0; i < 4 && (await part(page, id)).stop !== stop; i++) { await page.keyboard.press('KeyZ', { delay: 90 }); await page.waitForTimeout(900); }
   assert.equal((await part(page, id)).stop, stop, id + ' 敲得動；人在 ' + JSON.stringify(await pos(page)));
@@ -40,7 +40,7 @@ for (const [job, phone] of [['builder', false], ['mechanic', true], ['appraiser'
   /* 吊梯沒人站著會自己滑回來：不會卡死 */
   await walk(page, 1060);
   await strike(page, 'ladder-hang', 1, 1);
-  await page.waitForFunction(() => { const t = battleScene.quest.thing('ladder-hang'); return t.stop === 0 && !t.moving; }, null, { timeout: 10000 });
+  await page.waitForFunction(() => { const t = battleScene.quest.thing('ladder-hang'); return t.stop === 0 && !t.moving; }, null, { timeout: 30000 }); /* 遊戲裡約 6 秒；滿載時要多給真實時間 */
   await walk(page, 1170); await floor(page);
   assert.equal(await page.evaluate(() => battleScene.quest.thing('ladder-hang').parts.includes(battleScene.quest.rider)), true, '站上吊梯了 ' + JSON.stringify(await pos(page)));
   await strike(page, 'ladder-hang', 1, 1);

@@ -1,7 +1,7 @@
 /* v97 探索場地「石骨豎井」：真按鍵、一級、沒裝備、沒有能力。從肋骨長階右邊走進井口，敲碎骨板往下，
    敲斷撐柱爬回來，轉絞盤、開井口的寶箱，再走一次井口到井底的骨階。 */
 const { test } = require('node:test'), assert = require('node:assert/strict');
-const { open, inRoom, pos, floor, walk, hop, leap, act, got, has, checkWaves } = require('./helpers/field.cjs');
+const { open, inRoom, pos, floor, walk, hop, leap, act, got, has, checkWaves, turn } = require('./helpers/field.cjs');
 
 const flags = page => page.evaluate(() => zoneWorld('ch1-stack').solved.filter(f => f.startsWith('ch1-field')).sort());
 async function enterAt(page, room, x, y) {
@@ -12,7 +12,7 @@ async function enterAt(page, room, x, y) {
 /* 走到 x、面向 dir，敲到 done() 成立 */
 async function smash(page, x, dir, done, arg) {
   await walk(page, x);
-  await page.keyboard.press(dir > 0 ? 'ArrowRight' : 'ArrowLeft', { delay: 40 });
+  await turn(page, dir);
   await floor(page);
   for (let i = 0; i < 6 && !await page.evaluate(done, arg); i++) { await page.keyboard.press('KeyZ', { delay: 90 }); await page.waitForTimeout(700); }
   assert.ok(await page.evaluate(done, arg), arg + ' 敲得掉；人在 ' + JSON.stringify(await pos(page)));

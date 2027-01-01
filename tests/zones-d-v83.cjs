@@ -94,7 +94,7 @@ const HARNESS = () => {
   window.T = {
     now: 0,
     freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },
-    step(n = 1, ms = 1000 / 60) { for (let i = 0; i < n; i++) { battleScene?.clearHitstop(); phaserGame.step(T.now += ms, ms); } return 'ok'; },
+    step(n = 1, ms = 1000 / 60) { for (let i = 0; i < n; i++) { battleScene?.clearHitstop(); if (battleScene?.physics?.world) battleScene.physics.world.timeScale = 1; /* 稀有裝備落地的慢動作照真實時間結束，推格時不算 */ phaserGame.step(T.now += ms, ms); } return 'ok'; },
     put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); if (s.quest) s.quest.lastX = x; },
     q: () => battleScene.quest, o: id => battleScene.quest.thing(id),
     act(id, frames = 3) { const o = T.o(id); o.readyAt = 0; o.act(); T.step(frames); },

@@ -19,7 +19,7 @@ async function open(t, { job = 'builder', mobs = false, phone = null } = {}) {
     /* 停掉時鐘自己一幀一幀走：結果不受機器快慢影響 */
     window.T = {
       now: 0, freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },
-      step(n = 1) { for (let i = 0; i < n; i++) { battleScene.clearHitstop(); phaserGame.step(T.now += 1000 / 60, 1000 / 60); } },
+      step(n = 1) { for (let i = 0; i < n; i++) { battleScene.clearHitstop(); if (battleScene?.physics?.world) battleScene.physics.world.timeScale = 1; /* 稀有裝備落地的慢動作照真實時間結束，推格時不算 */ phaserGame.step(T.now += 1000 / 60, 1000 / 60); } },
       put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; },
       q: () => battleScene.quest, o: id => battleScene.quest.thing(id),
       /* 走到東西前面按上：一定要是「按上選得到的那一個」 */
@@ -606,7 +606,7 @@ test('水道箱子：推完連按上、推到一半重置、切頁、掉幀，�
     await run(page, () => { T.home(); T.kick(); T.step(4); battleScene.scene.pause(); T.step(120); battleScene.scene.resume(); T.step(90); });
     assert.equal(await agree(page, slots, room + ' 切頁'), 1, room + ' 切頁');
     /* 掉幀：一幀就跳很久 */
-    await run(page, () => { T.home(); T.kick(); for (const dt of [250, 400, 16]) { battleScene.clearHitstop(); phaserGame.step(T.now += dt, dt); } T.step(90); });
+    await run(page, () => { T.home(); T.kick(); for (const dt of [250, 400, 16]) { battleScene.clearHitstop(); if (battleScene?.physics?.world) battleScene.physics.world.timeScale = 1; /* 稀有裝備落地的慢動作照真實時間結束，推格時不算 */ phaserGame.step(T.now += dt, dt); } T.step(90); });
     assert.equal(await agree(page, slots, room + ' 掉幀'), 1, room + ' 掉幀');
     /* 推到一半離開房間再回來：回到起點 */
     assert.equal(await run(page, () => { T.home(); const moving = T.kick(); T.step(3); return moving; }), true);
