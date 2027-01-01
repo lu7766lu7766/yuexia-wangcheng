@@ -164,7 +164,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
       {type:"field-shade",id:"shade",x1:420,x2:860,y1:-512,y2:-328},{type:"mail-chute",id:"chute",shade:"shade"},
       {type:"run-course",id:"course",waves:[
         {zone:[420,900],y:[380,600],mobs:[[1000,"skeleton"],[1150,"imp"],[1290,"merman"]]},
-        {zone:[300,800],y:[60,200],mobs:[[340,"skeleton",false,{top:140}],[420,"imp",false,{top:60}]]},
+        {zone:[560,800],y:[60,200],mobs:[[340,"skeleton",false,{top:140}],[420,"imp",false,{top:60}]]},
         {zone:[700,1200],y:[-400,-290],mobs:[[520,"skeleton",false,{top:-330}],[1300,"merman",false,{top:-330}]]},
         {zone:[620,900],y:[-600,-460],mobs:[[300,"skeleton",false,{top:-530}],[330,"imp",false,{top:-590}]]},
         {zone:[200,380],y:[-600,-460],mobs:[[700,"merman",false,{top:-530}],[640,"imp",false,{top:-590}]]},
