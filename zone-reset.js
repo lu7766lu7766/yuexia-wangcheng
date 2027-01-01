@@ -41,10 +41,13 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
     const [x,y]=this.entry,keep={fails:this.fails,free:this.free,hint:this.hint,idle:this.idle,boards:this.boards};
     if(typeof Carry!=="undefined")Carry.cancel(); /* 先把手上的東西放回去，再寫回一開始 */
     for(const t of this.things)t.clear?.();
-    if(!Zones.edgeGo(this,this.key,undefined,{reset:true,toX:x,toY:y,at:s.cfg.at}))return;
-    const next=s.quest;Object.assign(next,keep);
-    s.hero.setVelocity(0,0);
-    playCue("gate-open");next.say0("機關回到一開始了。");save(true);
+    /* 缺素材時換房要等載入，edgeGo 回來的當下 s.quest 還是舊房：要帶過去的東西等新房蓋好才給 */
+    const arrived=next=>{
+      Object.assign(next,keep);
+      s.hero.setVelocity(0,0);
+      playCue("gate-open");next.say0("機關回到一開始了。");save(true);
+    };
+    Zones.edgeGo(this,this.key,undefined,{reset:true,toX:x,toY:y,at:s.cfg.at,arrived});
   }
 });
 
