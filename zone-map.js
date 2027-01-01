@@ -1401,8 +1401,14 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
     "map-1":{name:"製圖前廳",width:1170,safe:true,entry:"to-trunk",bg:"m-bg-map-room",ledge:"wood",gaps:[{from:560,to:850}],platforms:[],hints:[],
       alias:{"to-map1":"to-map2"}, /* v93 名冊閣的門改成上層棧道走過去 */
       steps:[{x1:360,x2:520,top:GROUND_Y-115,mat:"brass"},{x1:500,x2:1170,top:GROUND_Y-235,mat:"brass"}], /* 石階＋棧道：走主線；下層斷橋通守衛 */
-      goal:()=>S.lit.includes("pro-03")?"目標：地圖室已點亮，可自由探索或回主幹":zoneWorld("pro-03").solved.includes("map-8")?"目標：走下層過橋進守衛房":"目標：踩石階上棧道，往右走",
-      intro:()=>S.lit.includes("pro-03")?"航線已經恢復，下層過橋或回主幹都可以。":zoneWorld("pro-03").solved.includes("map-8")?"斷橋已經補好了，走下層過橋進守衛房吧！":"這裡是地圖室前廳，踩石階上棧道，就能往裡面走。",
+      goal:textTable(
+        [()=>S.lit.includes("pro-03"),"目標：地圖室已點亮，可自由探索或回主幹"],
+        [()=>zoneWorld("pro-03").solved.includes("map-8"),"目標：走下層過橋進守衛房"],
+        "目標：踩石階上棧道，往右走"),
+      intro:textTable(
+        [()=>S.lit.includes("pro-03"),"航線已經恢復，下層過橋或回主幹都可以。"],
+        [()=>zoneWorld("pro-03").solved.includes("map-8"),"斷橋已經補好了，走下層過橋進守衛房吧！"],
+        "這裡是地圖室前廳，踩石階上棧道，就能往裡面走。"),
       things:[
         {type:"map-npc",id:"npc",x:240,label:"老製圖師",lines:["踩石階上棧道，往右走就是名冊閣。站牌只寫號碼、不寫城名，進房後點畫面上的「名冊」就能查各城是幾號！","下面那座斷橋通往守衛房，學會查名冊、一路運石到總站補好三段石料，就能走過去。"]},
         {type:"map-chest",id:"map-c1",x:355},
@@ -1413,7 +1419,9 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
       earlyFight:true,mobs:[[585,"skeleton"],[755,"grimoire"]],
       afterMobs:{mobs:[[770,"skeleton"],[900,"grimoire"]],range:[300,940]},
       goal:"目標：把貨送到白塔城",
-      intro:()=>MapRosterUI.hasOpened()?"站牌只寫號碼，點「名冊」核對白塔城是幾號，再撥道岔發車。":"站牌只寫號碼！點發亮的「名冊」查白塔城是幾號，再撥道岔發車。",
+      intro:textTable(
+        [()=>MapRosterUI.hasOpened(),"站牌只寫號碼，點「名冊」核對白塔城是幾號，再撥道岔發車。"],
+        "站牌只寫號碼！點發亮的「名冊」查白塔城是幾號，再撥道岔發車。"),
       doneText:"白塔城收到貨了！右邊的門開了。",
       hints:[
         {at:18,text:"不知道白塔城是幾號？點發亮的「名冊」（城名號碼對照表）查一下。",now:()=>MapRosterUI.hasOpened()?"不知道白塔城是幾號？點「名冊」（城名號碼對照表）核對一下。":"不知道白塔城是幾號？點發亮的「名冊」（城名號碼對照表）查一下。"},
@@ -1429,7 +1437,9 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:120,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "map-4":mapRailRoom(4,"m-bg-map-room",1700,{
       afterMobs:{mobs:[[1180,"skeleton"],[1360,"grimoire"]],range:[300,1500]},
-      goal:()=>{const i=zoneWorld("pro-03").puzzle?.["map-4"]?.oi||0;const o=PuzzleRails.R4_ORDERS[Math.min(i,1)];return i>=2?"目標：往右進下一間":"目標：送往 "+o.city+"・"+o.room+"（"+i+"/2）"},
+      goal:textTable(
+        [()=>(zoneWorld("pro-03").puzzle?.["map-4"]?.oi||0)>=2,"目標：往右進下一間"],
+        ()=>{const i=zoneWorld("pro-03").puzzle?.["map-4"]?.oi||0,o=PuzzleRails.R4_ORDERS[Math.min(i,1)];return "目標：送往 "+o.city+"・"+o.room+"（"+i+"/2）"}),
       intro:"軌道分成了兩段，先看看名冊怎麼寫。",
       doneText:"兩趟都送達了！右邊通往換號的門開了。",
       hints:[
@@ -1437,7 +1447,10 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:90,text:"走錯了就再扳一次桿子，把車叫回來重來。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),
     "map-5":mapRailRoom(5,"m-bg-map-room",1820,{
-      goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-5"];return !st?.sn?"目標：弄清楚新漆的號碼":st.st>=2?"目標：往右跳下礦車井":"目標：完成兩趟貨運（"+(st.st||0)+"/2）"},
+      goal:textTable(
+        [()=>!zoneWorld("pro-03").puzzle?.["map-5"]?.sn,"目標：弄清楚新漆的號碼"],
+        [()=>zoneWorld("pro-03").puzzle?.["map-5"].st>=2,"目標：往右跳下礦車井"],
+        ()=>"目標：完成兩趟貨運（"+(zoneWorld("pro-03").puzzle?.["map-5"].st||0)+"/2）"),
       intro:"舊名冊有污漬，好像有條短程線可以去看看。",
       doneText:"兩趟貨運都送達了！右邊地板的礦車井打開了。",
       hints:[
@@ -1453,7 +1466,10 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         reason:"石門連著左邊的高台，要二段跳踩上去才會開。",where:"石座在房間中間，打退怪物就升起來。",doneText:"高台沉了一下，石門和坑口的鐵柵都開了！"},
       steps:[{x1:880,x2:1060,top:GROUND_Y-215,mat:"iron"},{x1:920,x2:1100,top:GROUND_Y-325,mat:"iron"}], /* v93 接右邊石台，跳回礦車井 */
       goal:"目標：打退礦坑裡的怪物",intro:"礦坑裡有動靜，小心周圍！",
-      doneGoal:(w,room)=>!mapBootsNeed(w,room)||room.routeDone("map-boots")?"目標：往左走，或跳下缺口到豎坑":abilityUsable("airJump")?"目標：二段跳上左邊的高台":room.pickupGoal(),
+      doneGoal:textTable(
+        [(w,room)=>!mapBootsNeed(w,room)||room.routeDone("map-boots"),"目標：往左走，或跳下缺口到豎坑"],
+        [(w,room)=>abilityUsable("airJump"),"目標：二段跳上左邊的高台"],
+        (w,room)=>room.pickupGoal()),
       doneText:"伏擊清空了！左邊高台上有個月亮記號。",
       things:[
         {type:"map-mine-decor",id:"decor",x:585},
@@ -1461,7 +1477,9 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {type:"map-door",id:"exit",x:46,flag:"map-ambush",route:mapBootsNeed}
       ]},
     "map-7":{...mapRailRoom(7,"m-bg-mine",44,{
-      goal:()=>{const st=zoneWorld("pro-03").puzzle?.["map-7"];return !st?.u?"目標：到對岸看看鎖台":"目標：返回東岸"},
+      goal:textTable(
+        [()=>!zoneWorld("pro-03").puzzle?.["map-7"]?.u,"目標：到對岸看看鎖台"],
+        "目標：返回東岸"),
       intro:"深谷走不過去，看看礦車能通到哪裡。",
       doneText:"雙向通車了！左邊的門開了。",
       hints:[
@@ -1469,7 +1487,9 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
         {at:90,text:"到對岸開鎖後，從月台開車返回東岸。",glow:"next"},
         {at:135,text:"看好了，下一步按這裡。",glow:"next",demo:"next"}]}),entry:"to-map6"},
     "map-8":{...mapRailRoom(8,"m-bg-station",45,{
-      goal:()=>{const b=zoneWorld("pro-03").puzzle?.["map-8"]?.br||0;const o=PuzzleRails.R8_ORDERS[Math.min(b,2)];return b>=3?"目標：往左過橋進守衛房":"目標：送三趟石料補橋（"+b+"/3）下一站："+o.city},
+      goal:textTable(
+        [()=>(zoneWorld("pro-03").puzzle?.["map-8"]?.br||0)>=3,"目標：往左過橋進守衛房"],
+        ()=>{const b=zoneWorld("pro-03").puzzle?.["map-8"]?.br||0,o=PuzzleRails.R8_ORDERS[Math.min(b,2)];return "目標：送三趟石料補橋（"+b+"/3）下一站："+o.city}),
       intro:"總站的招牌好像不太對勁，仔細核對名冊。",
       doneText:"斷橋補好了！左邊的守衛門開了，過橋吧！",
       hints:[

@@ -650,12 +650,14 @@
         if(PuzzleFrames.solved(state)&&!done())room.later(200,()=>room.solve(flag)); /* 上一趟剛解開就離開：進房補寫 */
         if(id==="5"&&!done()&&!zoneWorld(ZID).puzzle?.["frames-5-demo"]){ /* 開場演一次：牠用手摸牌子讀 */
           putRecord("frames-5-demo",{seen:true});
-          room.later(700,()=>{
+          const show=()=>{
+            if(QuestUi.open){room.later(200,show);return} /* 確認框開著時不開演：演出中按下的「重置」會被吃掉 */
             if(busy())return;
             const cam=s.cameras.main; /* 手機上守衛在技能鈕那一側，鏡頭帶過去看牠摸牌 */
             room.cutscene(2500,()=>{});cam.stopFollow();cam.pan(guard.home,270,400,"Sine.easeInOut");shake();
             room.later(2100,()=>{cam.pan(s.hero.x,270,350,"Sine.easeInOut",true);room.later(370,()=>cam.startFollow(s.hero,false,.08,.08))});
-          });
+          };
+          room.later(700,show);
         }
       },
       solved(f,now){
@@ -785,7 +787,12 @@
         {x1:990,x2:1160,top:250,when:room=>room.done(AMBUSH)&&Ch1Route.passed(room)},
         {x1:880,x2:1080,top:140,when:room=>room.done(AMBUSH)&&Ch1Route.passed(room)}
       ],
-      goal:(w,room)=>room.ambushOn?"目標：打退守在這裡的怪物":!room.done(AMBUSH)?"目標：找路往上走":Ch1Route.passed(room)?"目標：踩石台跳上缺口":abilityUsable("mist")?"目標：化霧飄過牆上的缺口":"目標：到石座拿透明薄紗",
+      goal:textTable(
+        [(w,room)=>room.ambushOn,"目標：打退守在這裡的怪物"],
+        [(w,room)=>!room.done(AMBUSH),"目標：找路往上走"],
+        [(w,room)=>Ch1Route.passed(room),"目標：踩石台跳上缺口"],
+        [(w,room)=>abilityUsable("mist"),"目標：化霧飄過牆上的缺口"],
+        "目標：到石座拿透明薄紗"),
       intro:"路到這裡就斷了。只有一座掛著缺角牌的門，缺口被一道牆隔開。",foes:["skeleton","grimoire"],
       ambush:{flag:AMBUSH,manual:true,mobs:[[760,"skeleton"],[300,"grimoire"]],say:"門裡的怪物被驚動了！打退牠們，石台才會伸出來。"},
       /* v92 打退怪物：牆上露出偏高的缺口、霧石座升起；化霧稍微升起飄過去，石台伸出後跳上缺口 */
@@ -801,7 +808,9 @@
       hints:hints("暗處要先有光。缺口要先有橋。","掛過的牌可以用收回鈴叫回來。"),
       things:[{type:"fr-guard-door",id:"guard-door",to:"frames-9",x:LAYOUT["8"].ox+190,base:230}]}),
     "frames-10":base("密室",{alias:{"stair":"to-f1"},
-      goal:w=>w.chests.includes("frames-c1")?"目標：從缺口落下回畫廊前廳":"目標：看看霧道後藏了什麼",intro:"霧道後是一間堆著舊畫框的小室。",
+      goal:textTable(
+        [w=>w.chests.includes("frames-c1"),"目標：從缺口落下回畫廊前廳"],
+        "目標：看看霧道後藏了什麼"),intro:"霧道後是一間堆著舊畫框的小室。",
       platforms:[{x1:760,x2:920,top:GROUND_Y-115}],
       things:[{type:"fr-show",id:"old",x:430,shows:"door",text:"回家的那扇門"},{type:"chest",id:"frames-c1",x:840,base:GROUND_Y-115},{type:"candle",id:"a",x:620}]})
   });

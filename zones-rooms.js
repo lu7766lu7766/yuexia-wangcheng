@@ -367,7 +367,9 @@ Object.assign(ZONES.rooms,{
   /* ---------- 城樓三：鏡子放在升降台上，有先後順序 ---------- */
   tower3:{name:"城樓・望塔",node:"tower",width:1170,bg:"z-bg-tower",ledge:"stone",gaps:[],platforms:[],solve:"tower3",show:"m1",
     goal:"目標：讓月光從望塔窗口射出去",
-    doneGoal:(w)=>w.keys.includes("moon")?"目標：從右邊的地板口跳回前庭":"目標：拿走月亮鑰匙",
+    doneGoal:textTable(
+      [(w)=>w.keys.includes("moon"),"目標：從右邊的地板口跳回前庭"],
+      "目標：拿走月亮鑰匙"),
     intro:"升降台上的鏡子背對著你。下面這面鏡子，能把月光送到兩個地方。",doneText:"遠方哨塔亮了，光沿著原路傳回來，石門開了！",
     keeperTalk:["升降台升上去以後就不會掉下來。慢慢來。"],
     hints:[{at:40,text:"下面的鏡子先照右邊那顆光石，看看什麼會動。",glow:"m1",when:room=>room.thing("lift").locked===null},
@@ -658,7 +660,9 @@ Object.assign(ZONES.rooms,{
   water3:{name:"地下水道・雙水池",node:"water",width:1170,bg:"z-bg-water",ledge:"iron",gaps:[],platforms:[],solve:"water3",show:"crate",
     steps:[[1120,360],[1320,250],[1200,140]].map(([x1,top])=>({x1,x2:x1+160,top,mat:"iron",when:()=>castleOn()&&zoneWorld().short.includes("water")})), /* v95 往上回歇腳間 */
     goal:"目標：讓箱子頂到右邊的感應板",
-    doneGoal:w=>w.keys.includes("drop")?"目標：踩右邊的石台往上回前庭":"目標：拿走水滴鑰匙",
+    doneGoal:textTable(
+      [w=>w.keys.includes("drop"),"目標：踩右邊的石台往上回前庭"],
+      "目標：拿走水滴鑰匙"),
     intro:"箱子浮在左邊的金色水池裡。右邊的藍色水池上面，吊著一塊感應板。",doneText:"感應板亮了，石門升起來了！",
     keeperTalk:["水閘只有兩邊都沒水的時候才打開。"],
     hints:[{at:40,text:"箱子要到右邊去，可是中間的水閘關著。什麼時候它才會開？",when:room=>room.thing("crate").slot<2},
@@ -872,7 +876,9 @@ Object.assign(ZONES.rooms,{
   /* ---------- 鐘樓三：兩段計時，等遠方回敲 ---------- */
   belfry3:{name:"鐘樓・回聲橋",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:436,x2:622,top:295},{x1:778,x2:1050,top:295}],solve:"belfry3",show:"bellA",
     goal:"目標：走到右邊高台",
-    doneGoal:w=>w.keys.includes("bell")?"目標：從右邊的地板口跳回前庭":"目標：拿走鐘的鑰匙",
+    doneGoal:textTable(
+      [w=>w.keys.includes("bell"),"目標：從右邊的地板口跳回前庭"],
+      "目標：拿走鐘的鑰匙"),
     intro:"左邊一塊升降台，右邊的橋收著。中層還掛著另一口鐘。",doneText:"走過來了！橋扣住了，不會再收回去。",
     keeperTalk:["這裡的鐘聲要等遠方回敲。沒有回音，橋就不會動。"],
     hints:[{at:40,text:"先想辦法上到中層。下面那口鐘管哪一塊？",when:room=>room.thing("lift").locked===null},
@@ -993,7 +999,9 @@ Object.assign(ZONES.rooms,{
   /* ---------- 機房一：光＋鐘 ---------- */
   engine1:{name:"內門機房・升光間",node:"engine",width:1170,bg:"z-bg-engine",ledge:"brass",gaps:[],platforms:[],solve:"engine1",show:"m2",secs:[6,10],
     afterMobs:{mobs:[[360,"skeleton"],[520,"imp"]],range:[270,940]},
-    goal:"目標：讓月光照到高處的光石",doneGoal:()=>zoneEngineDone()?"目標：走進守衛廳":"目標：走進下一間",
+    goal:"目標：讓月光照到高處的光石",doneGoal:textTable(
+      [()=>zoneEngineDone(),"目標：走進守衛廳"],
+      "目標：走進下一間"),
     intro:"日鐘一敲，升降台載著鏡子上去，沒多久又降回來。",doneText:"光石亮了，石門開了。",
     keeperTalk:["不錯。下一間得跟水打交道。"],
     hints:[{at:40,text:"升降台不會等人。敲鐘之前，先想光要走哪條路。",glow:"m2"},
@@ -1017,7 +1025,9 @@ Object.assign(ZONES.rooms,{
       zoneNext(1130,"engine2","engine1")]},
   /* ---------- 機房二：水＋光 ---------- */
   engine2:{name:"內門機房・水光間",node:"engine",width:1170,bg:"z-bg-engine",ledge:"brass",gaps:[],platforms:[{x1:300,x2:475,top:285}],solve:"engine2",show:"crate",
-    goal:w=>w.solved.includes("engine2-chain")?"目標：讓月光照到右邊的光石":"目標：讓鏡子上的鐵鍊鬆開",
+    goal:textTable(
+      [w=>w.solved.includes("engine2-chain"),"目標：讓月光照到右邊的光石"],
+      "目標：讓鏡子上的鐵鍊鬆開"),
     doneGoal:"目標：走進下一間",
     intro:"高台上的鏡子纏著鐵鍊，另一頭接到水池上方。",doneText:"光石亮了！",
     keeperTalk:["浮箱能墊腳，也能擋光。下一間再加一口鐘。"],
@@ -1045,7 +1055,9 @@ Object.assign(ZONES.rooms,{
       zoneNext(1130,"engine3","engine2",zoneGuarded("engine2-fight"))]},
   /* ---------- 機房三：水＋光＋鐘 ---------- */
   engine3:{name:"內門機房・總樞間",node:"engine",width:1170,bg:"z-bg-engine",ledge:"brass",gaps:[],platforms:[],solve:"engine3",show:"m1",secs:[12,16],
-    goal:w=>w.solved.includes("engine3-lock")?"目標：讓月光照到內門的大光石":"目標：把升降台扣在上面",
+    goal:textTable(
+      [w=>w.solved.includes("engine3-lock"),"目標：讓月光照到內門的大光石"],
+      "目標：把升降台扣在上面"),
     doneGoal:"目標：走進守衛廳",
     intro:"內門的大光石蓋著石罩，鐵鍊接在升降台上。",doneText:"整座機房轉起來，內門開了。",
     keeperTalk:["三道機關全通了。守衛廳就在前面。"],

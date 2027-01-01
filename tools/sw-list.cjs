@@ -1,0 +1,62 @@
+/* sw.js 裡「程式檔」的兩份清單照 index.html 產生：PRECACHE 的程式檔那一段、fetch「網路優先」的檔名正則。
+     node tools/sw-list.cjs           重寫 sw.js 那兩段
+     node tools/sw-list.cjs --check   只比對，不一樣就列出檔名、回傳失敗
+   新增 js／css：寫進 index.html（帶 ?v=）後跑一次。圖、音效、assets/ 底下的檔照舊手動列在 sw.js。 */
+"use strict";
+const fs = require("node:fs"), path = require("node:path");
+const ROOT = path.join(__dirname, "..");
+const START = "  /* sw-list:PRECACHE 開始（tools/sw-list.cjs 產生，不要手改） */", END = "  /* sw-list:PRECACHE 結束 */";
+const MARK = "  /* sw-list:網路優先（tools/sw-list.cjs 產生，不要手改） */";
+const CODE = /^[\w.-]+\.(?:js|css|webmanifest)$/; /* 只管根目錄的程式檔 */
+
+/* 首頁掛的，加上程式裡用「檔名?v=版號」載入的 */
+function codeFiles(root = ROOT) {
+  const read = f => fs.readFileSync(path.join(root, f), "utf8"), out = new Set();
+  for (const m of read("index.html").matchAll(/<(?:script|link)\b[^>]*?\s(?:src|href)="([^"?#]+)(?:\?[^"]*)?"/g)) if (CODE.test(m[1])) out.add(m[1]);
+  for (const f of fs.readdirSync(root)) if (f.endsWith(".js") && f !== "sw.js")
+    for (const m of read(f).matchAll(/["'`]([\w.-]+\.(?:js|css))\?v=/g)) if (fs.existsSync(path.join(root, m[1]))) out.add(m[1]);
+  return [...out];
+}
+function parts(sw) {
+  const version = sw.match(/CACHE_PREFIX \+ "([\d.]+)"/)?.[1], a = sw.indexOf(START), b = sw.indexOf(END), mark = sw.indexOf(MARK);
+  const line = mark < 0 ? null : sw.slice(mark + MARK.length + 1).split("\n")[0];
+  if (!version || a < 0 || b < a || !/^ {2}if \(\/.*\/\.test\(url\.pathname\)\) \{$/.test(line || "")) throw new Error("sw.js 的 sw-list 記號不見了或格式不對");
+  return { version, a, b, line };
+}
+function build(sw, files) {
+  const { version, line } = parts(sw);
+  const list = files.map(f => '  "' + f + "?v=" + version + '",').join("\n");
+  const next = "  if (/\\/(" + files.map(f => f.replace(/\./g, "\\.")).join("|") + ")$/.test(url.pathname)) {";
+  const out = sw.replace(line, () => next), now = parts(out);
+  return out.slice(0, now.a) + START + "\n" + list + "\n" + out.slice(now.b);
+}
+/* 哪些檔沒登記、哪些多登記：回傳白話清單，空的＝一致 */
+function problems(sw, files) {
+  const { version, a, b, line } = parts(sw), out = [];
+  const pre = [...sw.slice(a + START.length, b).matchAll(/"([^"]+)"/g)].map(m => m[1]);
+  const fresh = line.slice(line.indexOf("(/\\/(") + 5, line.lastIndexOf(")$/")).split("|").map(s => s.replace(/\\/g, ""));
+  const want = files.map(f => f + "?v=" + version);
+  for (const f of files) {
+    if (!pre.includes(f + "?v=" + version)) out.push("PRECACHE 缺 " + f);
+    if (!fresh.includes(f)) out.push("網路優先缺 " + f);
+  }
+  for (const f of pre) if (!want.includes(f)) out.push("PRECACHE 多了 " + f);
+  for (const f of fresh) if (!files.includes(f)) out.push("網路優先多了 " + f);
+  if (!out.length && build(sw, files) !== sw) out.push("順序或格式跟產生的不一樣");
+  return out;
+}
+
+module.exports = { codeFiles, build, problems };
+
+if (require.main === module) {
+  const file = path.join(ROOT, "sw.js"), sw = fs.readFileSync(file, "utf8"), files = codeFiles();
+  if (process.argv.includes("--check")) {
+    const bad = problems(sw, files);
+    if (bad.length) { console.error("sw.js 清單跟首頁對不上（跑 node tools/sw-list.cjs）：\n  " + bad.join("\n  ")); process.exit(1); }
+    console.log("sw.js 清單一致（" + files.length + " 支程式檔）");
+  } else {
+    const next = build(sw, files);
+    if (next !== sw) fs.writeFileSync(file, next);
+    console.log((next !== sw ? "已更新 sw.js（" : "sw.js 不用改（") + files.length + " 支程式檔）");
+  }
+}

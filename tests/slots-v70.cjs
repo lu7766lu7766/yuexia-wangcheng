@@ -154,7 +154,7 @@ test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級�
   await play(page, 'builder', '112');
   await page.evaluate(() => { S.lit.push('pro-01'); saveToSlot(0); saveToSlot(0); }); assert.deepEqual(page.asked, []);
   const b = await page.newTab(); await play(b, 'appraiser', '301');
-  await b.evaluate(() => { S.lit.push('pro-01', 'pro-02', 'pro-03'); saveToSlot(0); }); assert.equal(b.asked.length, 1);
+  await b.evaluate(() => { S.lit.push('pro-01', 'pro-02', 'pro-03'); return saveToSlot(0); /* 問過才存的，晚一拍寫完 */ }); assert.equal(b.asked.length, 1);
   page.answer = false; await page.evaluate(() => openSlots('save'));
   assert.doesNotMatch(await page.locator('#slotList .slot').first().textContent(), /目前這局/);
   await page.locator('#slotList .slot').first().click(); assert.match(page.asked[0][1], /301 班/); assert.deepEqual((await slots(page))[0], ['appraiser', '301', 3, 1]);

@@ -665,6 +665,21 @@ function build(){
   render();
 }
 
+/* 換了資料夾、或 map-edits.js 被還原：上次送出過的房間在這裡是空的，直接送出會把它們變回原樣。開啟時先提醒，可以載回 */
+async function offerSubmitted(){
+  let before;
+  try{before=(await get("/api/submitted?quiet")).data}catch(e){return}
+  const lost=Object.keys(before).filter(k=>before[k]?.edits?.length&&!MAP_EDITS[k]);
+  if(!lost.length)return;
+  const ok=await ask("上次送出的修改不在這裡","<p>下面 "+lost.length+" 間房上次送出過修改，現在這份地圖裡沒有（可能換了資料夾，或檔案被還原了）。"+
+    "<span class=\"warn\">直接送出的話，這幾間會變回原本的樣子。</span></p><ul>"+lost.map(k=>"<li>"+esc(roomName(k))+"（"+before[k].edits.length+" 項）</li>").join("")+"</ul>",
+    "載回上次的修改","先不要");
+  if(!ok){say("沒有載回。送出時這幾間會變回原本的樣子。");return}
+  past.push(JSON.stringify(MAP_EDITS));future.length=0;
+  for(const k of lost)if(!MAP_EDITS[k])MAP_EDITS[k]=before[k];
+  commit();say("載回來了。看過沒問題就按「存檔」。");
+}
+
 /* ===== 十、開機：跳過主選單，直接站進上次那間 ===== */
 async function start(){
   build();
@@ -683,6 +698,7 @@ async function start(){
     if(takeDraft())say("接回上次沒存的修改了。看過沒問題就按「存檔」。");
     else say(MapEdits.report.length?"有項目要再看一次，請看「檢查」。":"走到有問題的地方，按「在這裡補牆」。");
     setInterval(tick,250);
+    offerSubmitted();
   }catch(e){console.error(e);say("遊戲沒有開成功："+e.message+"。請重新整理。",true)}
 }
 /* 走到別間、換場景時面板跟著換；「不出怪」時把新出現的怪收掉 */

@@ -91,6 +91,9 @@ const MapCheck={
         const L=Math.abs(m.x-w.zone[0])<=PACK.near,R=Math.abs(m.x-w.zone[1])<=PACK.near;
         if(L||R)out.push({level:"yellow",code:"mob-close",room:ctx.key,...at(m),tag:[n,m.i,m.x].join(","),
           text:name+"的"+(MOB_NAME[m.kind]||"怪")+"離出現區太近：從"+(L&&R?"兩邊":L?"左邊":"右邊")+"走進來時，這隻不會出現。請搬到離出現區 "+(PACK.near+10)+" 以外（x="+m.x+"）。"});
+        /* 這一波要爬到上面才出現，新的怪卻放在地面：玩家在上面打不到牠 */
+        if(m.top===undefined&&w.y&&w.y[1]<GROUND)out.push({level:"yellow",code:"mob-floor",room:ctx.key,...at(m),tag:[n,m.i,m.x].join(","),
+          text:name+"是走到上面才出現的，"+(MOB_NAME[m.kind]||"怪")+"卻放在地面，玩家打不到牠。請搬到上層的石台（x="+m.x+"）。"});
         if(AIRBORNE.test(m.kind))continue;
         if(m.top!==undefined){if(!(ctx.steps||[]).some(p=>p.top===m.top&&m.x>=p.x1+10&&m.x<=p.x2-10))say("mob-float",m,"腳下沒有石台，會浮在半空")}
         else if((ctx.gaps||[]).some(g=>m.x>g.from&&m.x<g.to))say("mob-pit",m,"站在坑裡，請搬到地面上");
@@ -285,7 +288,11 @@ const MapCheck={
     const had=new Set(all(before).map(sign));
     let out=all(now).filter(i=>!had.has(sign(i)));
     /* 同一隻怪的同一個毛病只說一次：浮在半空用怪的規則說（比較嚴），缺口壓到怪用缺口的說法（看得出是哪個缺口） */
-    const floating=new Set(out.filter(i=>i.code==="mob-float").map(i=>i.x)),dug=new Set(out.filter(i=>i.code==="gap-mob").map(i=>i.tag));
+    const floating=new Set(out.filter(i=>i.code==="mob-float").map(i=>i.x));
+    /* 缺口沒動、是怪被搬（或加）到坑上：要講「怪站在坑裡」，不是「缺口壓到出生點」 */
+    const oldGap=g=>(before.gaps||[]).some(b=>b.from===g.from&&b.to===g.to),pits=new Set(out.filter(i=>i.code==="mob-pit").map(i=>i.x));
+    out=out.filter(i=>!(i.code==="gap-mob"&&oldGap(i.item.geo)&&[...pits].some(x=>i.tag.endsWith(String(x)))));
+    const dug=new Set(out.filter(i=>i.code==="gap-mob").map(i=>i.tag));
     out=out.filter(i=>!(i.code==="float-mob"&&floating.has(i.x))&&!(i.code==="mob-pit"&&[...dug].some(t=>t.endsWith(String(i.x)))));
     out.push(...this.posts(now,before));
     /* 往上的通路已經照「跳不到／要二段跳」說過一樣嚴重的，不再說第二次 */

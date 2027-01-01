@@ -616,8 +616,14 @@
       entry:"from-5",alias:{"stairs-up":"from-5"},
       /* v93 回第 5 房：四階骨石台接頂口（階差 88～90、最上階 top 112，踏面 170～200，頂口避開左上角的血條） */
       steps:[{x1:40,x2:220,top:380},{x1:200,x2:370,top:290},{x1:40,x2:220,top:200},{x1:160,x2:360,top:112}],
-      goal:(w,room)=>!w.solved.includes("stack-6")?"目標：打退守在坑裡的怪物":Ch1Route.passed(room)?"目標：往右走":abilityUsable("bat")?"目標：化蝠飛上右邊的高崖":room.pickupGoal(),
-      intro:(w)=>w.solved.includes("stack-6")?"坑裡安靜了。右邊是一道很高的崖。":"採石坑裡有東西在動。右邊是一道很高的崖。",
+      goal:textTable(
+        [(w,room)=>!w.solved.includes("stack-6"),"目標：打退守在坑裡的怪物"],
+        [(w,room)=>Ch1Route.passed(room),"目標：往右走"],
+        [(w,room)=>abilityUsable("bat"),"目標：化蝠飛上右邊的高崖"],
+        (w,room)=>room.pickupGoal()),
+      intro:textTable(
+        [(w)=>w.solved.includes("stack-6"),"坑裡安靜了。右邊是一道很高的崖。"],
+        "採石坑裡有東西在動。右邊是一道很高的崖。"),
       /* v92 打退怪物升起蝠石座；右緣高崖要化蝠先往上再往右飛出崖口 */
       platforms:[{x1:1040,x2:1170,top:F-250}],
       abilityPickup:{key:"bat",first:"airJump",nextText:"石座又升起來了，這次是一對翅膀！",x:860,ready:()=>zoneWorld(ZID).solved.includes("stack-6"),riseText:"崖下的石座升起來了！",hint:"崖壁上刻著一對翅膀。"},

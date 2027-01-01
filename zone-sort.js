@@ -107,7 +107,9 @@ function sortBeltRoom(board,slots,things,text){
     platforms:data.platforms.filter(p=>p.floor!=="floor").map(p=>({x1:p.x1,x2:p.x2,top:p.y})),
     solve:key,hintBy:"分揀長",doneGoal:west?"目標：往左走，進下一間":"目標：往右走，進下一間",
     things:[...list,{type:"sort-door",id:"exit",x:west?34:data.width-34,flag:key},...things],...text,
-    goal:(w,room)=>lit()?(west?"目標：往左走，或留下來分信":"目標：往右走，或留下來分信"):typeof goal==="function"?goal(w,room):goal};
+    goal:textTable(
+      [()=>lit(),west?"目標：往左走，或留下來分信":"目標：往右走，或留下來分信"],
+      goal)};
 }
 /* 提示三段：一句白話 → 下一步發光 → 做給你看 */
 const sortHints=(first,second,at)=>[{at,text:first},{at:at+45,text:second,glow:"next"},{at:at+90,text:"看好了，下一步是這樣。",glow:"next",demo:"next"}];
@@ -126,10 +128,16 @@ function sortRooms(){
       {type:"sort-mouths",id:"mouths",x:410},
       {type:"sort-npc",id:"chief",x:600},
       {type:"door",id:"to-guard",x:900,to:"sort-9",at:"back",label:"守衛房",ready:room=>room.opened("sort-8"),readyMsg:"守衛門鎖著。信全部分對了，它才會開。"}
-    ],{width:1580,padR:250,entry:"to-trunk",alias:{"door-pro-04":"to-trunk"},earlyFight:true,mobs:[[1010,"imp"],[1155,"skeleton"]],goal:w=>S.lit.includes("pro-04")?"目標：印章拿回來了，到處看看或回主幹":w.solved.includes("sort-8")?"目標：到守衛房找骨頭總管"
-        :w.solved.includes("sort-2")?"目標：往左走，把信分完":"目標：往左走，開始分信",
-      intro:w=>S.lit.includes("pro-04")?"回信又看得懂了。":w.solved.includes("sort-8")?"信全分對了，守衛門開了。"
-        :w.solved.includes("sort-2")?"分信的帶子接到一半了。卡住就找分揀長問問。":"回信堆成山了，分揀長忙不過來。"}),
+    ],{width:1580,padR:250,entry:"to-trunk",alias:{"door-pro-04":"to-trunk"},earlyFight:true,mobs:[[1010,"imp"],[1155,"skeleton"]],goal:textTable(
+      [w=>S.lit.includes("pro-04"),"目標：印章拿回來了，到處看看或回主幹"],
+      [w=>w.solved.includes("sort-8"),"目標：到守衛房找骨頭總管"],
+      [w=>w.solved.includes("sort-2"),"目標：往左走，把信分完"],
+      "目標：往左走，開始分信"),
+      intro:textTable(
+        [w=>S.lit.includes("pro-04"),"回信又看得懂了。"],
+        [w=>w.solved.includes("sort-8"),"信全分對了，守衛門開了。"],
+        [w=>w.solved.includes("sort-2"),"分信的帶子接到一半了。卡住就找分揀長問問。"],
+        "回信堆成山了，分揀長忙不過來。")}),
     "sort-6":sortPlainRoom("廢信坑","s-bg-belt",[
       {type:"sort-heap",id:"heap-a",x:800,k:.9},
       {type:"sort-vent",id:"to-secret",x:480,top:200},
@@ -142,12 +150,17 @@ function sortRooms(){
       abilityRoute:{id:"sort-flight",key:"bat",kind:"fly",fromX:215,toX:415,within:true,top:230,markX:384,markY:168,safeBefore:560,safeAfter:290,
         reason:"上面的缺口還沒打開，先化蝠飛到高台的羽翼記號。",where:"石座在廢信坑裡，打退怪物就升起來。",doneText:"羽翼記號亮了！上面的石台伸出來了，跳上去就是共用帶。"},
       ambush:{flag:"sort-ambush",say:"廢信堆裡鑽出小鬼！打退牠們，路才打得開。",mobs:[[650,"imp"],[490,"skeleton"],[310,"imp"]]},
-      goal:(w,room)=>!w.solved.includes("sort-ambush")?"目標：打退怪物":room.routeDone("sort-flight")?"目標：踩著石台跳進上面的缺口"
-        :abilityUsable("bat")?"目標：化蝠飛到高台的羽翼記號":room.pickupGoal(),intro:"廢信堆得比人還高。高處有個缺口和一個通風口。"}),
+      goal:textTable(
+        [(w,room)=>!w.solved.includes("sort-ambush"),"目標：打退怪物"],
+        [(w,room)=>room.routeDone("sort-flight"),"目標：踩著石台跳進上面的缺口"],
+        [(w,room)=>abilityUsable("bat"),"目標：化蝠飛到高台的羽翼記號"],
+        (w,room)=>room.pickupGoal()),intro:"廢信堆得比人還高。高處有個缺口和一個通風口。"}),
     "sort-10":sortPlainRoom("密室","s-bg-front",[
       {type:"sort-heap",id:"old",x:540,label:"舊信堆",say:"一疊退回來的舊信，地址都寫錯了。沒改對之前，寄幾次都一樣。"},
       {type:"chest",id:"sort-vent-chest",x:780}
-    ],{entry:"to-6",mobs:[[900,"imp"]],goal:w=>w.chests.includes("sort-vent-chest")?"目標：從左邊的缺口跳回廢信坑":"目標：看看通風口後面藏了什麼",intro:"分揀長找不到的舊信，都堆在這裡。"}),
+    ],{entry:"to-6",mobs:[[900,"imp"]],goal:textTable(
+      [w=>w.chests.includes("sort-vent-chest"),"目標：從左邊的缺口跳回廢信坑"],
+      "目標：看看通風口後面藏了什麼"),intro:"分揀長找不到的舊信，都堆在這裡。"}),
     "sort-2":sortBeltRoom(2,{x:420,y:236},[],{
       goal:"目標：兩封信都換成綠印，送進收件口",
       intro:"兩封信，兩種印章，一次只出一封。",
@@ -172,7 +185,9 @@ function sortRooms(){
       hints:partHints(sortHints("看看待修架的燈：紅燈是那邊的機器還壞著。哪裡能送東西過去？","右邊有一堆零件，先拿一個。",50))}),
     "sort-8":sortBeltRoom(8,{x:808,y:262},[],{
       alias:{"pile":"to-7","short-sort":"to-7"}, /* v95 滑道搬到守衛房：舊存檔停在滑道口的落在左邊入口 */
-      goal:()=>SortBelts.load(8,zoneWorld("pro-04").puzzle?.["sort-8"]).settings.outlet?"目標：四封信都換成綠印，送進收件口":"目標：讓左邊的出信機出信",
+      goal:textTable(
+        [()=>SortBelts.load(8,zoneWorld("pro-04").puzzle?.["sort-8"]).settings.outlet,"目標：四封信都換成綠印，送進收件口"],
+        "目標：讓左邊的出信機出信"),
       intro:"出信機壞了，一封信都出不來。",
       doneText:"四封都收到了！右邊往守衛房的石門開了。",
       hints:sortHints("四種印各一封。看清楚藍印在改址台換完以後，變成什麼顏色。","紅印的那一封要先拿零件修機器；黃印挑缺口對得上的附件。",60)}),

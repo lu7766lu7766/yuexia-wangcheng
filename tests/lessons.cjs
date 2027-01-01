@@ -149,7 +149,8 @@ test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自
   // F4: 驗證暖身切換鈕真的有視覺差異
   const renOpacityBefore = await p.locator('.ls-html-compare .ls-parchment-pane').evaluate(el => getComputedStyle(el).opacity);
   await p.getByRole('button', { name: '瀏覽器渲染畫面' }).click();
-  await p.waitForTimeout(300);
+  /* 透明度是 CSS 過場，走真實時間，快轉推不動：等它真的變了再量 */
+  await p.waitForFunction(was => getComputedStyle(document.querySelector('.ls-html-compare .ls-parchment-pane')).opacity !== was, renOpacityBefore, { timeout: 5000 }).catch(() => {});
   const renOpacityAfter = await p.locator('.ls-html-compare .ls-parchment-pane').evaluate(el => getComputedStyle(el).opacity);
   assert.notEqual(renOpacityBefore, renOpacityAfter, '切換鈕應明顯改變渲染欄視覺狀態');
   await p.locator('.ls-nav-btn.primary').click();
