@@ -1205,7 +1205,6 @@ const OFFLINE_ASSETS = [
   "assets/hd82/lock-drop.webp",
   "assets/hd82/lock-moon-open.webp",
   "assets/hd82/lock-moon.webp",
-  "assets/hd82/telegraph.webp",
   "assets/hd82/bell-moon.webp",
   "assets/hd82/bell-sun.webp",
   "assets/hd82/bg-belfry.webp",

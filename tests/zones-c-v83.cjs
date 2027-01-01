@@ -196,10 +196,6 @@ for (const job of JOBS) test('v83 全程：' + job + ' 除了城門矮拱化一�
   const got = await run(page, () => ({ lit: S.lit.slice(), xp: S.hero.xp, lv: S.hero.lv, shards: S.moonShards, gear: S.equipment.length, job: S.jobPass }));
   assert.deepEqual([got.lit, got.gear >= 1, got.job], [['pro-01'], true, true]);
   await T(page, 'primary'); await T(page, 'primary'); await T(page, 'button', '往前庭走'); await run(page, () => { T.step(20); T.wake(); }); await inRoom(page, 'engine1'); await run(page, () => T.freeze()); await enter(page, 'court', 'side-engine'); await T(page, 'walk', 1860); await T(page, 'hop', 1640);
-  /* 電報機收到第一封回信 */
-  await T(page, 'until', ["T.q().phase==='explore'", 900]); await T(page, 'walk', 700); await T(page, 'use', 'telegraph'); await T(page, 'talkThrough');
-  assert.ok((await world(page)).solved.includes('reply'));
-  await lap('電報回信');
   const total = +Object.values(part).reduce((a, b) => a + b, 0).toFixed(1);
   times[job] = { total, ...part }; t.diagnostic(job + ' 最短通關（秒，不含讀對話）：' + JSON.stringify(times[job]));
   assert.ok(total > 90 && total < 900, String(total)); /* 只是防呆；實際秒數看 diagnostic */
@@ -349,11 +345,11 @@ test('v83 廣場：四件兩類各兩件、沒選完不能送出；一定要打�
   assert.deepEqual([got.lit, got.pass, (got.text.match(/經驗/g) || []).length], [['pro-01'], false, 1]);
   assert.ok(got.gear > 0 && got.shards > 0 && (got.lv > before.lv || got.xp > before.xp));
   await T(page, 'primary'); assert.match(await run(page, () => document.querySelector('.q-core').textContent), /手機[\s\S]*連線/);
-  const notes = await run(page, () => questNotesHtml()), OLD = ['自鳴鐘', '石油燈', '傳訊水鏡', '信鴿架'], NEW = ['閥門', '鏡子', '城裡的鐘', '望塔回光', '遠方的鐘', '斷線的電報機'];
+  const notes = await run(page, () => questNotesHtml()), OLD = ['自鳴鐘', '石油燈', '傳訊水鏡', '信鴿架'], NEW = ['閥門', '鏡子', '城裡的鐘', '望塔回光', '遠方的鐘'];
   assert.match(notes, /本機[\s\S]*伺服器/);
   assert.deepEqual([NEW.filter(w => !notes.includes(w)), OLD.filter(w => notes.includes(w))], [[], []], '課堂筆記寫的是守衛廳這一版');
   const off = await run(page, () => { ZONES.on = false; const html = questNotesHtml(); ZONES.on = true; return html; });
-  assert.deepEqual([OLD.filter(w => !off.includes(w)), off.includes('斷線的電報機')], [[], false], '關掉開關才用舊表');
+  assert.deepEqual([OLD.filter(w => !off.includes(w)), off.includes('望塔回光')], [[], false], '關掉開關才用舊表');
   await T(page, 'primary'); await T(page, 'button', '回到主幹'); await run(page, () => T.wake()); await inRoom(page, 'trunk-hall'); /* v94：今天記住→接下來→按鈕 */
   await toSquare(page);
   assert.ok(await run(page, () => T.q().retired && !T.q().points().some(p => p.id === 'statue')));

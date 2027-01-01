@@ -358,7 +358,7 @@ test('v83 機關圖讀不到：箱子、門、拉桿、鏡子、鐘、閥門都�
     await run(page, () => { zoneWorld('pro-01').solved = ['bridge', 'gate']; });
     await go(page, key, ''); await run(page, () => T.step(5));
     missing.push(...await run(page, () => {
-      const q = T.q(), s = battleScene, need = ['passage', 'liftpad', 'well', 'cut', 'door', 'keeper', 'barrel', 'lever', 'chest', 'telegraph', 'gate', 'boards', 'mirror', 'lightstone', 'key', 'valve', 'crate', 'plate', 'bell'];
+      const q = T.q(), s = battleScene, need = ['passage', 'liftpad', 'well', 'cut', 'door', 'keeper', 'barrel', 'lever', 'chest', 'gate', 'boards', 'mirror', 'lightstone', 'key', 'valve', 'crate', 'plate', 'bell'];
       const seen = s.children.list.filter(o => o.texture && o.visible && o.alpha > .3 && o.displayWidth >= 20 && o.displayHeight >= 14 && (/^(door$|z-cv-miss-)/.test(o.texture.key) && o.displayHeight >= 20 || String(o.texture.key).startsWith('z-cv-liftpad'))); /* 升降台沒圖時畫石板（扁的） */
       /* v95 地板口的鐵柵是通路自己畫的（cut 零件只管開合），看的是口子上那兩片柵；側廊鐵柵的牆看的是那扇鐵柵 */
       const hung = o => o.type === 'cut' && q.passage.holes.some(h => h.op.id === o.def.op && h.grate.some(g => g.visible && g.alpha > .3 && g.displayWidth >= 20));

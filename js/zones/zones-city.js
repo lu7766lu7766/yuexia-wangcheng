@@ -8,16 +8,15 @@ const zoneCityShort=id=>zoneWorld(ZONES.stage).short.includes(id);
 const CITY_EXTRA={court:[
   {type:"cut",id:"art-cut-tower",x:2300,op:"cut-tower",open:()=>zoneCityShort("tower"),flag:"cut-tower",label:"望塔的地板口打開了：以後從上面跳下來就回到前庭。"},
   {type:"cut",id:"art-cut-belfry",x:820,op:"cut-belfry",open:()=>zoneCityShort("belfry"),flag:"cut-belfry",label:"回聲橋的地板口打開了：以後從上面跳下來就回到前庭。"},
-  /* 哪一條路通哪一把鑰匙：只留圖案，不掛房名牌 */
-  {type:"sign",id:"sign-belfry",x:345,y:272,icon:"bell"},{type:"sign",id:"sign-water",x:565,y:385,icon:"drop"},
-  {type:"sign",id:"sign-tower",x:1215,y:300,icon:"moon"},
-  {type:"sign",id:"sign-drop-belfry",x:820,y:240,icon:"bell"},{type:"sign",id:"sign-drop-tower",x:2300,y:240,icon:"moon"},
+  /* 哪一條路通哪一把鑰匙：圖案＋去哪裡（使用者 2027-01-01：只有鈴鐺看不懂）。從上面掉下來的洞口上不去，不掛牌 */
+  {type:"sign",id:"sign-belfry",x:345,y:272,icon:"bell",text:"往上：鐘樓"},{type:"sign",id:"sign-water",x:565,y:385,icon:"drop",text:"往下：地下水道"},
+  {type:"sign",id:"sign-tower",x:1262,y:326,icon:"moon",text:"往上：城樓"},
   /* 歇腳口做成跟引水口同一種井（沒有蓋子）：走路經過不會掉，跳起來才落進去 */
   {type:"well",id:"art-rest-well",x:1760,op:"rest",open:true},
   {type:"grate-tip",id:"art-tip"}]};
 const zoneExtra=key=>castleOn()&&CITY_EXTRA[key]||[];
 Object.assign(ZONE_PARTS,{
-  sign(room,d){room.emblem(d.x,d.y,d.icon,true);return {}},
+  sign(room,d){room.emblem(d.x,d.y,d.icon,true);room.plate(d.x,d.y-34,d.text);return {}},
   /* 通往月光泉的地板口：藍色月光和牌子，遠遠就認得出來 */
   "rest-mark"(room,d){
     const s=room.s,glow=s.add.image(d.x,GROUND_Y-70,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0x6fb8ff).setScale(2.6,4.2).setAlpha(.5).setDepth(3.35);

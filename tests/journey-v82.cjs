@@ -128,8 +128,6 @@ async function clearCity(page) {
   await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; });
   await press(page); await press(page); await press(page); await zone('engine1'); /* 繼續 → 繼續 → 接下來的「往前庭走」 */
   await page.evaluate(() => Zones.enter('court', 'side-engine')); await zone('court');
-  await page.evaluate(() => battleScene.quest.use(battleScene.quest.thing('telegraph'))); await say(page);
-  assert.ok(await page.evaluate(() => zoneWorld().solved.includes('reply')), '收到第一封回信');
   await page.evaluate(() => Zones.enter('square', 'back')); await zone('square');
   await page.evaluate(() => { const s = battleScene; s.hero.setPosition((ZONES.rooms.square.width || 1170) - 90, 245); s.hero.setVelocity(0, 0); s.syncHeroBody(); }); await page.waitForTimeout(400);
   await page.keyboard.down('ArrowRight'); await hall(page, 'trunk-west'); await page.keyboard.up('ArrowRight'); /* v93 守衛廳右邊高台走回主幹 */

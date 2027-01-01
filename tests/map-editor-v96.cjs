@@ -295,7 +295,7 @@ test('全城每個機關、每個起點：用整面牆跟入口隔開，一定�
       if (d.solve) for (let x = 60; x < ctx.width - 60; x += 90) if (!room(ctx, x).length) silent.push(key + ' ' + x);
     }
     const levels = Object.fromEntries([['cloud-pier', 400], ['frames-8', 1000], ['reply-4', 1100], ['reply-4', 1350], ['reply-7', 140], ['reply-7', 230]].map(([key, x]) => [key + ' ' + x, room(MapCheck.context(key), x).map(i => i.level + ':' + i.code)]));
-    const decor = ['ctl', 'c1stone', 'cut', 'telegraph', 'run-tablet', 'run-note', 'c1-title', 'c1-title-block'].filter(type => MapCheck.DECOR.test(type));
+    const decor = ['ctl', 'c1stone', 'cut', 'run-tablet', 'run-note', 'c1-title', 'c1-title-block'].filter(type => MapCheck.DECOR.test(type));
     return { bad, silent, n, levels, decor, pier: MapCheck.spawns('cloud-pier') };
   });
   t.diagnostic(JSON.stringify([out.n, out.levels]));
