@@ -160,3 +160,13 @@ test('雙擊檔：可執行、原生 arm64、找不到 Node 有白話說明；�
   assert.match(ignored, /^tools\/map-edit\/problems\.jsonl$/m);
   assert.match(ignored, /^tools\/map-edit\/backups\/$/m);
 });
+
+test('備份資料夾經由捷徑指到專案外時拒絕存檔', async t => {
+  const s = await open(t), before = s.file(), outside = path.join(s.top, 'backup-outside');
+  fs.mkdirSync(outside);
+  fs.symlinkSync(outside, path.join(s.root, 'tools', 'map-edit', 'backups'));
+  const r = await s.post('/api/save', { base: await s.rev(), data: wall(500) });
+  assert.equal(r.status, 409);
+  assert.equal(s.file(), before);
+  assert.deepEqual(fs.readdirSync(outside), []);
+});

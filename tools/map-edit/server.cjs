@@ -30,12 +30,28 @@ function writeAtomic(file,text){
   try{fs.renameSync(tmp,file)}catch(e){fs.rmSync(tmp,{force:true});throw e}
 }
 
+/* 寫檔目錄必須落在指定根目錄內，沿路都要是真目錄。 */
+function safeDirectory(base,dir){
+  const rel=path.relative(base,dir),parts=rel?rel.split(path.sep):[];
+  if(parts[0]===".."||path.isAbsolute(rel))return false;
+  let current=base;
+  for(const part of parts){
+    current=path.join(current,part);
+    try{if(!fs.lstatSync(current).isDirectory())return false}
+    catch(e){if(e.code!=="ENOENT")throw e;fs.mkdirSync(current)}
+  }
+  return true;
+}
 /* repo＝「送出」要收進哪個 git 專案。只換了存檔位置（測試）卻沒指定專案時，不准送出，免得動到真的分支 */
 function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBytes(24).toString("hex"),branch,repo}={}){
   root=fs.realpathSync(root);
   if(repo===undefined)repo=editsFile?null:root;
   editsFile=editsFile||path.join(root,"map-edits.js");
   dataDir=dataDir||path.join(root,"tools","map-edit");
+  const storePath=editsFile===path.join(root,"map-edits.js")?root:path.dirname(path.resolve(editsFile));
+  const storeRoot=fs.realpathSync(storePath);
+  dataDir=path.resolve(storeRoot,path.relative(storePath,path.resolve(dataDir)));
+  editsFile=path.join(fs.realpathSync(path.dirname(editsFile)),path.basename(editsFile));
   const backups=path.join(dataDir,"backups"),problems=path.join(dataDir,"problems.jsonl");
   const {MapEdits}=require(path.join(DEFAULT_ROOT,"map-edits.js"));
   if(branch===undefined){
@@ -54,7 +70,9 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
   function editorPage(){
     const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
     const boot=JSON.stringify({token,branch,folder,id,rev:revOf(editsFile)}).replace(/</g,"\\u003c");
-    const add='<script>window.MAPEDIT_BOOT='+boot+'</script><script src="tools/map-edit/check.js"></script><script src="tools/map-edit/drag.js"></script><script src="tools/map-edit/things.js"></script><script src="tools/map-edit/panel-view.js"></script><script src="tools/map-edit/panel.js"></script>';
+    const files=["check","drag","things","panel-view","catalog","objects","workspace-view","clearance","workspace","panel"];
+    const add='<script>window.MAPEDIT_BOOT='+boot+'</script>'+
+      files.map(name=>'<script src="tools/map-edit/'+name+'.js"></script>').join("");
     const at=/<meta charset="utf-8">/i.exec(html)||/<head[^>]*>/i.exec(html);
     if(!at)throw Error("index.html 找不到插入編輯器的位置");
     return html.slice(0,at.index+at[0].length)+add+html.slice(at.index+at[0].length);
@@ -69,7 +87,7 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
     if(parts.some(p=>p.startsWith(".")))return fail(res,403,"不能讀這個檔");
     if(parts.join("/").toLowerCase()==="sw.js")return fail(res,404,"本機不用離線快取"); /* 免得一直看到舊檔 */
     let file=path.join(root,...parts),real;
-    if(parts.join("/")==="map-edits.js")real=editsFile;
+    if(parts.join("/")==="map-edits.js"){if(!plainFile(editsFile))return fail(res,403,"不能讀這個檔");real=editsFile;}
     else{
       try{real=fs.realpathSync(file)}catch(e){return fail(res,404,"沒有這個檔")}
       const rel=path.relative(root,real);
@@ -90,7 +108,7 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
     if(base!==sha(parts.block))return fail(res,409,"map-edits.js 在別的地方改過了。請重新整理頁面，再改一次。");
     const block="\nconst MAP_EDITS="+MapEdits.serialize(data)+";\n",next=parts.head+block+parts.tail;
     if(next!==text){
-      fs.mkdirSync(backups,{recursive:true});
+      if(!safeDirectory(storeRoot,backups))return fail(res,409,"備份位置不在編輯器資料夾，沒有存檔。");
       const stamp=new Date().toISOString().replace(/[:.]/g,"-")+"-"+String(++backupNo).padStart(4,"0");
       fs.writeFileSync(path.join(backups,"map-edits-"+stamp+".js"),text,{flag:"wx"});
       const old=fs.readdirSync(backups).filter(f=>/^map-edits-.*\.js$/.test(f)).sort();
@@ -104,7 +122,7 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
     const {room,x,y,text}=body,num=v=>Number.isInteger(v)&&v>=-2000&&v<=20000;
     const say=typeof text==="string"?text.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g," ").trim():"";
     if(typeof room!=="string"||!/^[a-z0-9-]{1,40}$/.test(room)||!num(x)||!num(y)||!say||say.length>300)return fail(res,400,"回報內容不對（一句話，300 字以內）");
-    fs.mkdirSync(dataDir,{recursive:true});
+    if(!safeDirectory(storeRoot,dataDir))return fail(res,409,"回報位置不在編輯器資料夾，沒有寫入。");
     if(!plainFile(problems))return fail(res,409,"回報檔不是一般檔案，不寫");
     if(fs.existsSync(problems)&&fs.statSync(problems).size>REPORT_CAP)return fail(res,409,"回報檔太大了，請先請人處理掉");
     fs.appendFileSync(problems,JSON.stringify({at:new Date().toISOString(),room,x,y,text:say})+"\n");

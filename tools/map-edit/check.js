@@ -84,15 +84,18 @@ const MapCheck={
   /* ---------- 怪：數量、菁英、站位（只看有波次的房間） ---------- */
   mobs(ctx){
     if(!ctx.waves)return [];
-    const out=[],all=ctx.waves.flatMap(w=>w.mobs),
+    const out=[],all=ctx.waves.flatMap(w=>w.off?[]:w.mobs),
       add=(code,text,extra)=>out.push({level:"red",code,room:ctx.key,text,tag:extra?.mob?[extra.mob.wave,extra.mob.i??"",extra.x].join(","):"",...extra});
     const elites=all.filter(m=>m.elite).length;
     if(all.length<PACK.total[0]||all.length>PACK.total[1])add("mob-total","這間有 "+all.length+" 隻怪，要 "+PACK.total.join("～")+" 隻。"+(all.length>PACK.total[1]?"請拿掉幾隻。":"請再加幾隻。"));
     if(elites!==PACK.elite)add("mob-elite","這間要剛好一隻菁英（現在 "+elites+" 隻）。");
     ctx.waves.forEach((w,n)=>{
+      if(w.off)return;
       const name="第 "+(n+1)+" 波",mid=(w.zone[0]+w.zone[1])/2;
       const at=m=>({x:m.x,top:(m.top??GROUND)-90,box:{x1:m.x-26,x2:m.x+26,top:(m.top??GROUND)-90,bottom:m.top??GROUND},mob:{wave:n,i:m.i}}),
         say=(code,m,what)=>add(code,name+"的"+(MOB_NAME[m.kind]||"怪")+what+"（x="+m.x+"）。",at(m));
+      if(w.zone[0]<0||w.zone[1]>ctx.width||w.zone[0]>=w.zone[1]||w.y&&(w.y[0]<-ctx.rise||w.y[1]>GROUND||w.y[0]>=w.y[1]))
+        add("wave-outside",name+"的出現區超出房間。",{x:mid,top:w.y?.[0]??GROUND,mob:{wave:n}});
       if(w.mobs.length<PACK.wave[0]||w.mobs.length>PACK.wave[1])add("mob-wave",name+"有 "+w.mobs.length+" 隻，一波要 "+PACK.wave.join("～")+" 隻。"+(w.mobs.length>PACK.wave[1]?"請拿掉幾隻，或改加到別的波。":"請再加幾隻。"),{x:mid,top:200,mob:{wave:n}});
       else if(w.mobs.filter(m=>Math.abs(m.x-mid)>PACK.near).length<PACK.wave[0])add("mob-near",name+"的怪站得離出現區中間太近，走進來時不會出現（至少兩隻要站遠一點）。",{x:mid,top:200,mob:{wave:n}});
       for(const m of w.mobs){
@@ -417,7 +420,7 @@ const MapCheck={
         exits.push({dir:op.dir,x:op.dir==="left"?0:width,y:Passage.y(op),label:sideLabel(op)});
     }
     const list=a=>(a||[]).flatMap((m,i)=>m[3]?.off?[]:[{x:m[0],kind:m[1],i,elite:!!m[2],...(m[3]?.top!==undefined&&{top:m[3].top})}]);
-    const course=things.filter(t=>t.type==="run-course").flatMap(t=>(t.waves||[]).flatMap(w=>list(w.mobs)));
+    const course=things.filter(t=>t.type==="run-course").flatMap(t=>(t.waves||[]).flatMap(w=>w.off?[]:list(w.mobs)));
     const pos=t=>{const x=num(t.x)?t.x:t.x1;return num(x)&&x>=0&&x<=width?x:null}; /* 房外的 x＝拿來藏東西的，不算 */
     /* 搬石台、改缺口要看的東西 */
     const posts=[],beds=[],floats=[],bridges=[];
@@ -440,7 +443,7 @@ const MapCheck={
     for(const x of this.spawns(key))landings.push({x,y:GROUND,label:"「遊戲開始」",entry:"遊戲開始時站的位置"});
     return {
       key,width,zone:Castle.zoneOf(key),guard:!!d.arena,
-      waves:things.find(t=>t.type==="run-course")?.waves?.map(w=>({zone:w.zone,y:w.y,mobs:list(w.mobs)})),
+      waves:things.find(t=>t.type==="run-course")?.waves?.map(w=>({zone:w.zone,y:w.y,off:w.off,mobs:list(w.mobs)})),
       foes:d.foes,
       traps:things.filter(t=>TRAP.test(t.type)),
       walls:things.filter(t=>t.type==="edit-wall").map(t=>({id:t.id,x:t.x,top:t.top||0})),

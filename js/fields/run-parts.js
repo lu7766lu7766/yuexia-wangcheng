@@ -128,7 +128,7 @@ function runCoursePart(room,d){
       run.track();
       const x=s.hero.x;
       (d.waves||[]).forEach((w,i)=>{
-        if(sent.has(i)||s.dead||x<w.zone[0]||x>w.zone[1])return;
+        if(w.off||sent.has(i)||s.dead||x<w.zone[0]||x>w.zone[1])return;
         if(w.y&&(s.hero.body.bottom<w.y[0]||s.hero.body.bottom>w.y[1]))return; /* 上下多層的房間：站在那一層才出 */
         sent.add(i);
         const mobs=EntryCalm.place(room,room.availableMobs(w.mobs,100*(i+1)),w).filter(({m})=>Math.abs(m[0]-x)>200)

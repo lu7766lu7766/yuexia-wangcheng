@@ -7,6 +7,7 @@
      石台、缺口（step、gap）的搬移與刪除用 at 寫「原本的樣子」認出是哪一個（畫面上的座標，翻面之後的）。
      怪（mob，只有跑圖房和探索場地）：at 寫第幾波（wave，從 0 算）第幾隻（i）。新增一律加在那一波最後；
        刪掉是標記 off（不生成），不抽掉，所以後面的重生編號不會錯位。
+     出現區（wave）：可以調整既有波的位置或在最後新增，既有波的索引不變。
      寶箱、擺設、陷阱（thing）：用代號 id 認，只改位置；新增的擺設代號用 edit- 開頭。
    指紋跟現在的房間不同（程式後來改過那間）時，找不到原本那一項就跳過那一項，不會亂猜。 */
 /* MAP_EDITS:START */
@@ -18,13 +19,24 @@ const MapEdits={
   NEAR:24,              /* 指紋不同時，位置差多少以內算同一個 */
   WALL:{half:26,w:51},  /* 一道牆：擋人的半寬、圖寬 */
   FLOOR:-2000,          /* 不知道是哪一間時（伺服器端），高度最低收到這裡 */
-  OPS:{wall:["add"],step:["add","move","delete"],gap:["add","move","delete"],mob:["add","move","delete"],thing:["add","move","hide"]},
+  OPS:{wall:["add"],step:["add","move","delete"],gap:["add","move","delete"],mob:["add","move","delete"],wave:["add","move"],thing:["add","move","hide"]},
   OP_NAME:{add:"新增",move:"搬動",delete:"刪掉",hide:"隱藏"},
-  KIND_NAME:{wall:"牆",step:"石台",gap:"缺口",mob:"怪",thing:"東西"},
+  KIND_NAME:{wall:"牆",step:"石台",gap:"缺口",mob:"怪",wave:"出現區",thing:"東西"},
   MOBS:["skeleton","grimoire","gargoyle","imp","boneguard","rollbug","merman","raven","hound","archer","spider","ghost","mimic","clockwork","inkslime","quill","snakehead","rubble","portrait"],
   /* 可以搬的東西：名字是「高度寫在哪個欄位」。寶箱只能搬位置，內容和代號不能改 */
   THINGS:{"run-cache":"base",chest:"base","run-reward":"base",candle:"y","run-decor":"y","run-spikes":"top","run-crumble":"top","run-mover":"top","run-blade":"floor","run-lamp":"y"},
-  DRESS:["candle","run-decor"], /* 只有這兩種可以新增、隱藏 */
+  DRESS:["candle","run-decor"], /* 可放進一般房的擺設；陷阱限跑圖房 */
+  ADD_THINGS:{
+    candle:{fields:{},make:(x,y)=>({x,...(y!==470&&{y})})},
+    "run-decor":{fields:{name:"decor"},make:(x,y,p)=>({x,...(y!==470&&{y}),name:p.name})},
+    "run-spikes":{fields:{w:"width"},make:(x,y,p)=>({x1:x,x2:x+p.w,top:y})},
+    "run-crumble":{fields:{w:"width"},make:(x,y,p)=>({x1:x,x2:x+p.w,top:y})},
+    "run-mover":{fields:{w:"width",dx:"offset",dy:"offset"},make:(x,y,p)=>({x1:x,x2:x+p.w,top:y,to:{x:p.dx,top:y+p.dy}})},
+    "run-lamp":{fields:{floor:"height"},make:(x,y,p)=>({x,y,floor:p.floor})},
+    "run-blade":{fields:{hang:"height",arc:"arc"},make:(x,y,p)=>({x,floor:y,y:p.hang,arc:p.arc})}
+  },
+  canHide(type){return Object.hasOwn(this.ADD_THINGS,type)}, /* 寶箱和關卡機關只移動 */
+  waveAt(w){return {x1:w.zone[0],x2:w.zone[1],...(w.y?{y1:w.y[0],y2:w.y[1]}:{})}},
   DECOR:["brazier","candelabra","banner","books","big-gear","sarcophagus"],
   report:[],            /* 最近一次套用時跳過或要再看的項目 */
   _prints:new WeakMap(),
@@ -53,7 +65,11 @@ const MapEdits={
     const same=a=>["x","y","kind","elite","top"].every(k=>a[k]===item.orig?.[k]);
     const head=item.kind==="thing"?{kind:"thing",id:item.id,type:item.type}:{kind:"mob"},gone=item.kind==="thing"?"hide":"delete";
     const i=item.edit?edits.indexOf(item.edit):-1,e=edits[i];
-    if(e?.op==="add"){if(next)edits[i]={...e,to:item.kind==="thing"?{...e.to,...next}:next};else edits.splice(i,1)}
+    if(e?.op==="add"){
+      if(next){const {off,...active}=e;edits[i]={...active,to:item.kind==="thing"?{...e.to,...next}:next}}
+      else if(item.kind==="mob")edits[i]={...e,off:true};
+      else edits.splice(i,1);
+    }
     else{
       const made=!next?{op:gone,...head,at:item.at}:same(next)?null:{op:"move",...head,at:item.at,to:next};
       if(i<0){if(made)edits.push(made)}else if(made)edits[i]=made;else edits.splice(i,1);
@@ -135,14 +151,24 @@ const MapEdits={
       const entry=data[key];
       if(!Object.prototype.hasOwnProperty.call(rooms,key)){out.push({room:key,index:-1,kind:"skipped",reason:"找不到這間房"});continue}
       const room=rooms[key],stale=this.fingerprint(room)!==entry.base;
-      let skipped=0,added=0;
-      (entry.edits||[]).forEach((e,index)=>{
-        const why=this._one(room,e,e?.op==="add"?added++:0);
-        if(why){skipped++;out.push({room:key,index,kind:"skipped",reason:why})}
-      });
-      if(stale&&!skipped)out.push({room:key,index:-1,kind:"stale",reason:"這間後來有變，請再看一次"});
+      const skipped=this._applyRoom(room,entry.edits||[]);
+      for(const item of skipped)out.push({room:key,kind:"skipped",...item});
+      if(stale&&!skipped.length)out.push({room:key,index:-1,kind:"stale",reason:"這間後來有變，請再看一次"});
     }
     return this.report=out;
+  },
+  _applyRoom(room,edits){
+    let added=0;
+    const blocked=new Set(),skipped=[];
+    edits.forEach((e,index)=>{
+      const copy=e?.op==="add"?added++:0,w=e?.op==="add"?e.wave:e?.at?.wave;
+      const reason=e?.kind==="mob"&&blocked.has(w)?"原本那個出現區沒有套上":this._one(room,e,copy);
+      if(reason){
+        if(e?.kind==="wave"&&e.op==="add")blocked.add(e.wave);
+        skipped.push({index,reason});
+      }
+    });
+    return skipped;
   },
   _one(room,e,addNo){
     if(!this.OPS[e?.kind]?.includes(e.op))return "這一版還不會套用這種修改（"+e?.op+" "+e?.kind+"）";
@@ -152,7 +178,7 @@ const MapEdits={
       this._touch(room,"pier");room.pier=true; /* 石牆的圖要跟著房間先載好 */
       return "";
     }
-    if(e.kind==="mob"||e.kind==="thing")return this._thing(room,e);
+    if(e.kind==="mob"||e.kind==="thing"||e.kind==="wave")return this._thing(room,e);
     const gap=e.kind==="gap",fields=gap?["gaps"]:["steps","platforms"];
     if(e.op==="add"){
       const list=this._touch(room,fields[0]),mat=!gap&&list.find(p=>p.mat)?.mat,made={...(mat?{mat}:{}),...e.to}; /* 新石台跟這間原有的同一種石材 */
@@ -172,16 +198,28 @@ const MapEdits={
 
   /* 怪、寶箱、擺設、陷阱：只有跑圖房和探索場地。原本的物件一個都不就地改 */
   _thing(room,e){
-    if(!(room.things||[]).some(t=>t.type==="run-course")||room.arena)return "這間的怪和東西不能在這裡改";
+    const dress=e.kind==="thing"&&this.DRESS.includes(e.type??e.to?.type);
+    if(room.arena||!dress&&!(room.things||[]).some(t=>t.type==="run-course"))return "這間的怪和東西不能在這裡改";
     const list=this._touch(room,"things");
+    if(e.kind==="wave"){
+      const waves=this._waves(list),w=waves?.[e.wave];
+      if(!waves)return "找不到這間的出現區";
+      const next={zone:[e.to.x1,e.to.x2],...(e.to.y1!==undefined&&{y:[e.to.y1,e.to.y2]})};
+      if(e.op==="add"){
+        if(e.wave!==waves.length)return "波次編號已變，請重新放這個出現區";
+        waves.push({...next,mobs:[],...(e.off&&{off:true})});return "";
+      }
+      if(!w||JSON.stringify(this.waveAt(w))!==JSON.stringify(e.at))return "找不到原本的出現區";
+      waves[e.wave]={...next,mobs:w.mobs};return "";
+    }
     if(e.kind==="mob"){
       if((e.op==="add"||e.op==="move")&&!(room.foes||[]).includes(e.to.kind))return "這間沒有載入這種怪";
-      const c=list.findIndex(t=>t.type==="run-course"),w=e.op==="add"?e.wave:e.at.wave;
-      if(!list[c].waves?.[w])return "找不到第 "+(w+1)+" 波";
-      if(!this._made.has(list[c])){list[c]={...list[c],waves:list[c].waves.map(x=>({...x,mobs:[...x.mobs]}))};this._made.add(list[c])}
-      const mobs=list[c].waves[w].mobs,tuple=(to,old)=>{
+      const w=e.op==="add"?e.wave:e.at.wave,mobs=this._waves(list)?.[w]?.mobs;
+      if(!mobs)return "找不到第 "+(w+1)+" 波";
+      const tuple=(to,old)=>{
         const opt={...old?.[3]};delete opt.top;
         if(to.top!==undefined)opt.top=to.top;
+        if(e.off)opt.off=true;else delete opt.off;
         return Object.keys(opt).length?[to.x,to.kind,to.elite,opt]:[to.x,to.kind,to.elite];
       };
       if(e.op==="add"){const made=tuple(e.to);this._made.add(made);this._src.set(made,{edit:e});mobs.push(made);return ""}
@@ -193,7 +231,9 @@ const MapEdits={
     }
     if(e.op==="add"){
       if(list.some(t=>t.id===e.id))return "代號 "+e.id+" 重複了";
-      const {type,x,y,name}=e.to,made={type,id:e.id,x,...(y!==this.GROUND?{y}:{}),...(name?{name}:{})};
+      const {type,x,y}=e.to;
+      if(!Object.hasOwn(this.ADD_THINGS,type))return "這種東西不能新增";
+      const made={type,id:e.id,...this.ADD_THINGS[type].make(x,y,e.to)};
       this._made.add(made);this._src.set(made,{edit:e});list.push(made);return "";
     }
     const i=list.findIndex(t=>t.id===e.id&&t.type===e.type),old=list[i],a=old&&this.anchor(old);
@@ -201,6 +241,16 @@ const MapEdits={
     if(e.op==="hide"){list.splice(i,1);return ""}
     const made=this.shifted(old,e.to.x-a.x,e.to.y-a.y);
     this._made.add(made);this._src.set(made,{edit:e,orig:old});list[i]=made;return "";
+  },
+
+  _waves(list){
+    const i=list.findIndex(t=>t.type==="run-course"),course=list[i];
+    if(!course?.waves)return null;
+    if(!this._made.has(course)){
+      list[i]={...course,waves:course.waves.map(w=>({...w,mobs:[...w.mobs]}))};
+      this._made.add(list[i]);
+    }
+    return list[i].waves;
   },
 
   /* ---------- 格式檢查（編輯器、伺服器共用）：回傳白話的錯誤清單，空的＝合格 ---------- */
@@ -220,9 +270,17 @@ const MapEdits={
     const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k),top=o=>!own(o,"top")||Y(o.top);
     const WAVE=v=>int(v,0,15),ID=(v,re)=>typeof v==="string"&&re.test(v),NEW=/^edit-[a-z0-9-]{1,32}$/,OLD=/^[A-Za-z0-9_-]{1,40}$/;
     const spot=o=>plain(o)&&only(o,["x","y"])&&X(o.x)&&Y(o.y);
-    const mobTo=o=>plain(o)&&only(o,["x","kind","elite",...(own(o,"top")?["top"]:[])])&&X(o.x)&&this.MOBS.includes(o.kind)&&typeof o.elite==="boolean"&&top(o);
+    const mobTo=o=>plain(o)&&only(o,["x","kind","elite",...(own(o,"top")?["top"]:[])])
+      &&X(o.x)&&this.MOBS.includes(o.kind)&&typeof o.elite==="boolean"&&top(o);
     const mobAt=o=>plain(o)&&only(o,["wave","i","x","kind"])&&WAVE(o.wave)&&int(o.i,0,99)&&X(o.x)&&this.MOBS.includes(o.kind);
-    const newThing=o=>plain(o)&&this.DRESS.includes(o.type)&&only(o,o.type==="run-decor"?["type","x","y","name"]:["type","x","y"])&&X(o.x)&&Y(o.y)&&(o.type!=="run-decor"||this.DECOR.includes(o.name));
+    const extra={decor:v=>this.DECOR.includes(v),width:v=>int(v,20,400),offset:v=>int(v,-400,400),height:Y,arc:v=>int(v,1,45)};
+    const newThing=o=>{
+      if(!plain(o)||!Object.hasOwn(this.ADD_THINGS,o.type)||!X(o.x)||!Y(o.y))return false;
+      const fields=this.ADD_THINGS[o.type].fields;
+      return only(o,["type","x","y",...Object.keys(fields)])&&Object.entries(fields).every(([key,rule])=>extra[rule](o[key]));
+    };
+    const waveRange=o=>plain(o)&&only(o,["x1","x2",...(own(o,"y1")||own(o,"y2")?["y1","y2"]:[])])
+      &&X(o.x1)&&X(o.x2)&&o.x2>o.x1&&(!own(o,"y1")||Y(o.y1)&&Y(o.y2)&&o.y2>o.y1);
     if(!plain(data))return ["檔案裡的內容讀不出來"];
     const keys=Object.keys(data);
     if(keys.length>200)errs.push("改到的房間太多了");
@@ -237,11 +295,15 @@ const MapEdits={
         const at=name+"第 "+(i+1)+" 項";
         if(!plain(e)||!Object.prototype.hasOwnProperty.call(this.OPS,e.kind)||!this.OPS[e.kind].includes(e.op)){errs.push(at+"：這一版認不得這種修改");return}
         const what=at+"（"+this.OP_NAME[e.op]+this.KIND_NAME[e.kind]+"）";
-        const fields=e.kind==="thing"?{add:["op","kind","id","to"],move:["op","kind","id","type","at","to"],hide:["op","kind","id","type","at"]}[e.op]
-          :{add:{wall:["op","kind","id","to"],mob:["op","kind","wave","to"]}[e.kind]||["op","kind","to"],move:["op","kind","at","to"],delete:["op","kind","at"]}[e.op];
+        const fields=e.kind==="wave"?["op","kind","wave","to",...(e.op==="move"?["at"]:own(e,"off")?["off"]:[])]:e.kind==="thing"?{add:["op","kind","id","to"],move:["op","kind","id","type","at","to"],hide:["op","kind","id","type","at"]}[e.op]
+          :{add:{wall:["op","kind","id","to"],mob:["op","kind","wave","to",...(own(e,"off")?["off"]:[])]}[e.kind]||["op","kind","to"],move:["op","kind","at","to"],delete:["op","kind","at"]}[e.op];
         if(!only(e,fields)){errs.push(what+"：資料多了或少了東西");return}
+        if(e.kind==="wave"){
+          if(!WAVE(e.wave)||!waveRange(e.to)||e.op==="move"&&!waveRange(e.at)||own(e,"off")&&e.off!==true)errs.push(what+"：出現區的位置不合理");
+          return;
+        }
         if(e.kind==="mob"){
-          if(e.op==="add"&&!WAVE(e.wave))errs.push(what+"：第幾波不對");
+          if(e.op==="add"&&(!WAVE(e.wave)||own(e,"off")&&e.off!==true))errs.push(what+"：第幾波不對");
           if(e.op!=="add"&&!mobAt(e.at))errs.push(what+"：認不出原本是哪一隻");
           if(e.op!=="delete"&&!mobTo(e.to))errs.push(what+"：改後的位置或怪種不合理");
           return;
@@ -252,7 +314,7 @@ const MapEdits={
             if(!newThing(e.to))errs.push(what+"：這種東西不能新增，或位置不合理");
             ids.add(e.id);return;
           }
-          if(!ID(e.id,OLD)||!own(this.THINGS,e.type)||e.op==="hide"&&!this.DRESS.includes(e.type))errs.push(what+"：這個東西不能這樣改");
+          if(!ID(e.id,OLD)||!own(this.THINGS,e.type)||e.op==="hide"&&!this.canHide(e.type))errs.push(what+"：這個東西不能這樣改");
           if(!spot(e.at))errs.push(what+"：原本的位置或大小不合理");
           if(e.op==="move"&&!spot(e.to))errs.push(what+"：改後的位置或大小不合理");
           return;
@@ -269,7 +331,7 @@ const MapEdits={
   },
   /* 固定的排法：房號照字母、欄位照固定順序，同樣的內容一定產生同樣的文字 */
   serialize(data){
-    const ORDER=["op","kind","id","type","wave","at","to"],INNER=["type","name","wave","i","x","y","x1","x2","from","to","top","art","kind","elite"];
+    const ORDER=["op","kind","id","type","wave","at","to","off"],INNER=["type","name","wave","i","x","y","x1","x2","from","to","top","art","kind","elite","y1","y2","w","dx","dy","floor","hang","arc"];
     const flat=o=>"{"+INNER.filter(k=>k in o).map(k=>JSON.stringify(k)+":"+JSON.stringify(o[k])).join(",")+"}";
     const item=e=>"{"+ORDER.filter(k=>k in e).map(k=>JSON.stringify(k)+":"+(k==="at"||k==="to"?flat(e[k]):JSON.stringify(e[k]))).join(",")+"}";
     const rooms=Object.keys(data).sort().filter(k=>data[k].edits.length).map(k=>

@@ -1,17 +1,7 @@
 /* v96 地圖編輯器：送出這次修改（收進暫時的 git 專案）、搬腳下的石台人跟著走、多份壞草稿都講原因。設 SHOTS=資料夾 會存截圖。 */
-const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { execFileSync } = require('node:child_process');
-const { ROOT, editor, ready, frames, inRoom, shot, goRoom, screen, settled, stand, drag, moves, status } = require('./helpers/map-editor.js');
+const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
+const { tempRepo, editor, ready, frames, inRoom, shot, goRoom, screen, settled, stand, drag, moves, status } = require('./helpers/map-editor.js');
 
-function tempRepo(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'map-repo-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_/.test(k))), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@localhost', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@localhost' };
-  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { env, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
-  fs.writeFileSync(path.join(dir, 'map-edits.js'), fs.readFileSync(path.join(ROOT, 'map-edits.js'), 'utf8').replace(/(MAP_EDITS:START \*\/\n)[\s\S]*?(\n\/\* MAP_EDITS:END)/, '$1const MAP_EDITS={};$2'));
-  git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', '開頭');
-  return { dir, git };
-}
 const box = page => page.textContent('#me-box');
 const hero = page => page.evaluate(() => [Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom), Math.round(battleScene.cameras.main.scrollY)]);
 const send = async page => { await page.click('#me-send'); await page.waitForSelector('#me-dialog', { state: 'visible' }); };

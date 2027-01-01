@@ -26,6 +26,7 @@ const PREFS="mapedit-prefs";
 const prefs=Object.assign({room:"",job:"builder",solved:true,mobs:false,powers:false,open:true,drag:false,things:false},
   (()=>{try{return JSON.parse(realStore.getItem(PREFS)||"{}")}catch(e){return {}}})());
 /* 還沒存檔的修改也留一份在這台電腦：關錯視窗、當機、檔案在別處改過時接得回來。每個資料夾各一份（代號照完整路徑算，同名的不會搞混） */
+if(!prefs.directVersion){prefs.drag=false;prefs.things=false;prefs.directVersion=1}
 const DRAFT="mapedit-draft:"+(BOOT.id||BOOT.folder||"");
 const KEPT=DRAFT+":kept"; /* 讀不懂、接不回來的草稿：另外留著，之後的修改蓋不到它 */
 const remember=()=>{try{realStore.setItem(PREFS,JSON.stringify(prefs))}catch(e){}};
@@ -46,6 +47,7 @@ if(navigator.serviceWorker)navigator.serviceWorker.register=()=>new Promise(()=>
 /* ===== 二、鍵盤：在面板裡打字或搬牆時，按鍵不可以傳進遊戲 ===== */
 let panel=null;
 for(const type of ["keydown","keyup","keypress"])addEventListener(type,e=>{
+  if(panel&&!answer&&workspace?.keyboard(type,e))return;
   if(panel&&panel.contains(e.target)){
     e.stopImmediatePropagation();
     if(type==="keydown")panelKey(e);
@@ -58,7 +60,7 @@ for(const type of ["keydown","keyup","keypress"])addEventListener(type,e=>{
 addEventListener("pointerdown",e=>{const a=document.activeElement;if(panel&&!panel.contains(e.target)&&panel.contains(a))a.blur()},true);
 
 /* ===== 三、狀態 ===== */
-let tool=null,things=null,builtSig="",rebuildTimer=0; /* 搬石台・缺口（drag.js）、怪・寶箱・陷阱（things.js）；畫面上這間是照什麼蓋的 */
+let tool=null,things=null,workspace=null,trialMobs=null,builtSig="",rebuildTimer=0; /* 搬石台・缺口（drag.js）、怪・寶箱・陷阱（things.js）；畫面上這間是照什麼蓋的 */
 let ride=null; /* 主角腳下的石台被搬走了：重進房間後把人放到石台的新位置 {room,x,y} */
 let ready=false,busy=false,selected=null,rev=BOOT.rev,saved="",shownKey="",marks=[],markScene=null,issues=[],castleErrors=null,query="",listDirty=true;
 const past=[],future=[];
@@ -293,15 +295,15 @@ async function enter(key,keep,rebuilt){
   busy=true;render();
   try{
     const old=battleScene.quest,same=old?.key===key;
-    if(same)tool?.leaving();else selected=null;
+    if(same){tool?.leaving();workspace?.leaving()}else selected=null;
     if(typeof QuestUi!=="undefined"&&QuestUi.open)QuestUi.close();
-    applyProgress();FOES.off=!prefs.mobs;applyPowers();
+    applyProgress();FOES.off=!(trialMobs??prefs.mobs);applyPowers();
     const built=sig(key);
     Zones.enter(key,"",keep);
     await waitFor(()=>battleScene?.quest&&battleScene.quest!==old&&battleScene.quest.key===key&&battleScene.hero?.body&&!enteringExplore);
     if(carried){battleScene.quest.place(carried.x,carried.y);battleScene.hero.setVelocity(0,0);if(ride===carried)ride=null}
     prefs.room=key;remember();settleHero();
-    builtSig=built;shownKey=key;tool?.entered(same);things?.entered(same);
+    builtSig=built;shownKey=key;tool?.entered(same);things?.entered(same);workspace?.entered(same);
     say(rebuilt?(dirty()?"改好了，還沒存檔。":"跟存檔一樣。"):"進到「"+roomName(key)+"」了。");
   }catch(e){say("進不去這間："+e.message,true)}
   busy=false;listDirty=true;check();render();
@@ -390,8 +392,8 @@ function ask(title,html,yes,no){
   $$("#me-dialog").hidden=false;
   return new Promise(done=>{answer=ok=>{answer=null;$$("#me-dialog").hidden=true;done(ok)};setTimeout(()=>$$("#me-no").focus(),0)});
 }
-const describe=(e,key)=>window.MapThings?.describe(e,key)??window.MapDrag.describeEdit(e);
-const clearTools=()=>{tool?.clear();things?.clear()};
+const describe=(e,key)=>window.MapThings?.describe(e,key)??(e.kind==="wave"?(e.op==="add"?"新增":"調整")+"第 "+(e.wave+1)+" 波出現區　"+e.to.x1+"～"+e.to.x2+(e.off?"（關閉）":""):window.MapDrag.describeEdit(e));
+const clearTools=()=>{tool?.clear();things?.clear();workspace?.clear()};
 /* 跟上次送出的比：哪幾間房不一樣 */
 function changedRooms(before){
   const one=(data,k)=>data[k]?JSON.stringify(data[k].edits):"";
@@ -484,7 +486,7 @@ function render(){
     $$("#me-full").setAttribute("aria-pressed",!wall.to.top);$$("#me-part").setAttribute("aria-pressed",!!wall.to.top);
     $$("#me-hrow").hidden=!wall.to.top;
   }
-  tool?.render();things?.render();
+  tool?.render();things?.render();workspace?.render();
   $$("#me-undo").disabled=off||!past.length;$$("#me-redo").disabled=off||!future.length;
   $$("#me-save").textContent=dirty()?"存檔 ●":"存檔";
   const reds=issues.filter(i=>i.level==="red").length;
@@ -537,6 +539,9 @@ function build(){
   tool?.mount($$("#me-terrain"));
   things=window.MapThings?.(api,tool.stage);
   things?.mount($$("#me-things"));
+  workspace=window.MapWorkspace({...api,enter,undo,redo,testMobs:on=>{trialMobs=on},
+    defaultMode:()=>{prefs.drag=prefs.things=false;tool?.clear();things?.clear();remember()}},tool.stage);
+  workspace.mounts($$("#me-workspace"));
   const toggleOpen=open=>{if(!open)tool?.release();prefs.open=open;remember();document.body.classList.toggle("mapedit-closed",!open);dispatchEvent(new Event("resize"))};
   tab.addEventListener("click",()=>{tab.blur();toggleOpen(true)});
   $$("#me-where").textContent=(BOOT.branch?"分支 "+BOOT.branch:"資料夾 "+BOOT.folder)+"・不會動到平常的存檔";
@@ -558,7 +563,7 @@ function build(){
         if(it.index>=0)revertItem(it.room,it.index);
         else for(let n=MAP_EDITS[it.room]?.edits.length;n>0;n--)revertItem(it.room,0)}
       else if(b.dataset.job){prefs.job=b.dataset.job;remember();S.job=prefs.job;applySkillIcons(S.job);refreshChar();reenter()}
-      else if(!tool?.click(b.id)&&!things?.click(b))actions[b.id]?.();
+      else if(!workspace?.click(b)&&!tool?.click(b.id)&&!things?.click(b))actions[b.id]?.();
     }else if(li){
       const it=issues[+li.dataset.i];
       const pick=()=>{if(it.id){clearTools();selected={room:it.room,id:it.id};if(curRoom()?.rise)tool?.pick({x:it.x,top:GROUND});drawMarks();render()}
@@ -598,14 +603,14 @@ async function start(){
     TRIAL.on=false;AIR_JUMP.trial=false;
     Intro.due=()=>false;
     if(typeof Lore!=="undefined")Lore.show=()=>{}; /* 知識卡不要擋住畫面 */
-    FOES.off=!prefs.mobs;
+    FOES.off=!(trialMobs??prefs.mobs);
     await showSelect();S.tutorialDone=true;S.cls="112";
     pickJob(JOBS[prefs.job]?prefs.job:"builder");startGame();
     await waitFor(()=>battleScene?.quest?.key&&battleScene.hero?.body&&!enteringExplore);
     ready=true;saved=text();
     await enter(ZONES.rooms[prefs.room]?prefs.room:"court");
     if(takeDraft())say("接回上次沒存的修改了。看過沒問題就按「存檔」。");
-    else say(MapEdits.report.length?"有項目要再看一次，請看「檢查」。":"走到有問題的地方，按「在這裡補牆」。");
+    else say(MapEdits.report.length?"有項目要再看一次，請看「檢查」。":"從物件選單拖到地圖，或直接點圖上的東西。也可以按「在這裡補牆」。");
     setInterval(tick,250);
     offerSubmitted();
   }catch(e){console.error(e);say("遊戲沒有開成功："+e.message+"。請重新整理。",true)}
@@ -614,9 +619,9 @@ async function start(){
 function tick(){
   if(!ready||busy)return;
   const s=battleScene;if(!s?.sys?.isActive())return;
-  if(!prefs.mobs&&s.mobs)for(const m of s.mobs.getChildren())if(!m.getData("dead"))m.setData("dead",true);
+  if(!(trialMobs??prefs.mobs)&&s.mobs)for(const m of s.mobs.getChildren())if(!m.getData("dead"))m.setData("dead",true);
   const key=curKey();
-  if(key&&key!==shownKey){shownKey=key;prefs.room=key;remember();selected=null;builtSig=sig(key);tool?.entered(false);things?.entered(false);listDirty=true;check();render()}
+  if(key&&key!==shownKey){shownKey=key;prefs.room=key;remember();selected=null;builtSig=sig(key);tool?.entered(false);things?.entered(false);workspace?.entered(false);listDirty=true;check();render()}
   else if(marks.length&&!marks[0].scene)drawMarks();
 }
 /* 這支排在最前面，所以這個 load 會比遊戲的先跑：不讓它去讀試算表（編輯器不連外面） */

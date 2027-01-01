@@ -1,5 +1,20 @@
 /* BattleScene 的一部分：示範區、陽台、Boss 區的建置與小怪生成、第一堂課的提示。 */
 "use strict";
+const MOB_KINDS={skeleton:{sheet:"skeleton",pre:"sk",hp:40,fly:false},
+  grimoire:{sheet:"enemy-grimoire",pre:"grimoire",hp:34,fly:true},
+  gargoyle:{sheet:"enemy-gargoyle",pre:"gargoyle",hp:58,fly:true},
+  imp:{sheet:"enemy-letter-imp",pre:"imp",hp:30,fly:true}};
+/* 生成與本機圖鑑共用相同的怪種設定、區域血量。 */
+function mobDefinition(kind){
+  const stone=typeof STONE_FOES!=="undefined"&&STONE_FOES[kind];
+  const more=typeof MORE_FOES!=="undefined"&&MORE_FOES[kind],special=stone||more;
+  return special?{sheet:kind,pre:kind,hp:special.hp,fly:!!special.fly,special,more:!!more}:MOB_KINDS[kind];
+}
+function mobBaseHp(def,room){
+  if(def.special&&!def.more)return def.hp;
+  const scale=encounterHp(room);
+  return Math.round(def.hp*(def.more?(1+scale)/2:scale));
+}
 if(BattleScene)Object.assign(BattleScene.prototype,{
   /* v23 示範區物件：斷橋/鐵柵欄/高台/月光碎片/提示牌；v50 換城堡石作，碰撞與流程不變 */
   buildDemoZone(){
@@ -159,13 +174,8 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
     return sheets
   },
   spawnMobs(mobDefs,practice=false){
-    const MOB_KINDS={skeleton:{sheet:"skeleton",pre:"sk",hp:40,fly:false},
-      grimoire:{sheet:"enemy-grimoire",pre:"grimoire",hp:34,fly:true},
-      gargoyle:{sheet:"enemy-gargoyle",pre:"gargoyle",hp:58,fly:true},
-      imp:{sheet:"enemy-letter-imp",pre:"imp",hp:30,fly:true}};
     mobDefs.forEach(([mx,kind,elite,opt], idx) => { /* opt：新怪的高度等（foes-more.js） */
-      const stone=typeof STONE_FOES!=="undefined"&&STONE_FOES[kind]||typeof MORE_FOES!=="undefined"&&MORE_FOES[kind]||null;
-      const kd=stone?{sheet:kind,pre:kind,hp:stone.hp,fly:!!stone.fly}:MOB_KINDS[kind];
+      const kd=mobDefinition(kind),stone=kd?.special;
       if(!kd)return;
       const mh=stone?.height??{skeleton:128,"enemy-grimoire":112,"enemy-gargoyle":124,"enemy-letter-imp":96}[kd.sheet];
       const tall=mh*(elite?ELITE_RULE.size:1);
@@ -183,7 +193,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
       const warnTxt=this.add.text(mx,m.y-96,"!",{fontSize:"28px",fontStyle:"bold",color:"#ffdf6b",stroke:"#b81d2c",strokeThickness:4})
         .setOrigin(.5).setDepth(16).setVisible(false);
       if(kd.fly){m.body.setAllowGravity(false);m.body.checkCollision.down=false;}
-      const maxhp=practice?25:stone?Math.round(kd.hp*(typeof MORE_FOES!=="undefined"&&MORE_FOES[kind]?(1+encounterHp(this.cfg.zone))/2:1)):Math.round(kd.hp*encounterHp(this.cfg.zone)); /* v94 血依區遞增（encounters.js） */
+      const maxhp=practice?25:mobBaseHp(kd,this.cfg.zone);
       m.setData({ hp: maxhp, maxhp, practice, kind, spawnIdx: idx, home: mx, dir: idx % 2 ? 1 : -1, lastAtk: 0,
         dead: false, lockUntil: 0, pre: kd.pre, fly: kd.fly, baseY: m.y, phase: idx*1.7,
         hpBg, hpFill, hpUntil: 0, warnTxt, telegraphUntil: 0 });

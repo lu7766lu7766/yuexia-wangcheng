@@ -38,7 +38,7 @@ function describe(e,key){
     const height=y=>y===undefined||y===GROUND?"":" 高 "+(GROUND-y); /* 地面上的不寫高度 */
     if(e.kind==="mob"){
       const one=m=>mobName(m.kind)+(m.elite?"（菁英）":"")+" x="+m.x+height(m.top);
-      if(e.op==="add")return "第 "+(e.wave+1)+" 波加一隻 "+one(e.to);
+      if(e.op==="add")return "第 "+(e.wave+1)+" 波加一隻 "+one(e.to)+(e.off?"（不出現）":"");
       const head="第 "+(e.at.wave+1)+" 波的"+mobName(e.at.kind)+"（原本 x="+e.at.x+"）";
       return e.op==="delete"?head+"不出現":head+" → "+one(e.to);
     }
@@ -117,7 +117,7 @@ root.MapThings=function(api,stage){
   /* ---------- 這間房裡有什麼 ---------- */
   function items(){
     if(!api.room())return [];
-    const mobs=waves().flatMap((w,wave)=>w.mobs.map((tuple,i)=>{
+    const mobs=waves().flatMap((w,wave)=>w.off?[]:w.mobs.map((tuple,i)=>{
       const m=MapEdits.mobAt(tuple),src=MapEdits.source(tuple);
       return {kind:"mob",key:"m:"+wave+":"+i,wave,i,m,off:!!tuple[3]?.off,edit:src?.edit,
         orig:src?.edit?.op==="add"?undefined:MapEdits.mobAt(src?.orig||tuple),at:src?.edit?.at||{wave,i,x:m.x,kind:m.kind}};
@@ -188,8 +188,8 @@ root.MapThings=function(api,stage){
   }
   function remove(){
     const item=selected();if(!item||api.busy())return;
-    if(item.off)return change(item,item.orig); /* 放回來 */
-    if(item.kind==="thing"&&!added(item)&&!MapEdits.DRESS.includes(item.type))return;
+    if(item.off)return change(item,item.orig||item.m); /* 放回來 */
+    if(item.kind==="thing"&&!added(item)&&!MapEdits.canHide(item.type))return;
     if(added(item)||item.kind==="thing")sel=null;
     change(item,null);
   }
@@ -301,6 +301,7 @@ root.MapThings=function(api,stage){
   function zones(){
     let out="";
     waves().forEach((w,i)=>{
+      if(w.off)return;
       const [x1,x2]=w.zone,c=color(i),low=GROUND+8+(i%3)*20,row=w.y?Math.min(w.y[1]-18,low):low; /* 多層的房間：長條畫在那一層 */
       if(w.y)out+=rect("floor",{x1,x2,y1:w.y[0],y2:w.y[1]},' fill="'+c+'" stroke="'+c+'"');
       out+=rect("zone",{x1,x2,y1:row,y2:row+17},' fill="'+c+'"')+text((x1+x2)/2,row+14,"第 "+(i+1)+" 波出現區","zonename");
@@ -404,12 +405,12 @@ root.MapThings=function(api,stage){
       $("me-thingtoggle").hidden=!run;$("me-thingtoggle").setAttribute("aria-pressed",!!api.prefs.things);
       $("me-thingbox").hidden=!on();
       if(!on())return;
-      const live=waves().flatMap(w=>w.mobs).filter(m=>!m[3]?.off),elite=live.filter(m=>m[2]).length,[lo,hi]=MapCheck.PACK.total;
+      const live=waves().flatMap(w=>w.off?[]:w.mobs).filter(m=>!m[3]?.off),elite=live.filter(m=>m[2]).length,[lo,hi]=MapCheck.PACK.total;
       put($("me-mobsum"),'這間 <b>'+live.length+"</b> 隻怪（要 "+lo+"～"+hi+"）・菁英 <b>"+elite+"</b> 隻（要 "+MapCheck.PACK.elite+"）"+
         (live.length<lo||live.length>hi||elite!==MapCheck.PACK.elite?' <span class="bad">← 不合</span>':""));
       $("me-choose").hidden=!choosing;
       put($("me-choose"),choosing==="mob"?"<small class=\"mut\" style=\"flex:1 0 100%\">加在哪一波？（放在主角面前）</small>"+
-          waves().map((w,i)=>'<button data-wave="'+i+'" style="box-shadow:inset 0 -3px 0 '+color(i)+'!important">第 '+(i+1)+" 波</button>").join("")
+          waves().map((w,i)=>w.off?"":'<button data-wave="'+i+'" style="box-shadow:inset 0 -3px 0 '+color(i)+'!important">第 '+(i+1)+" 波</button>").join("")
         :choosing==="decor"?chips(MapEdits.DECOR,"decor",v=>DECOR_NAME[v]):"");
       const item=selected();
       $("me-opick").hidden=!item;
@@ -424,7 +425,7 @@ root.MapThings=function(api,stage){
         $("me-oelite").textContent=item.m.elite?"菁英：是（按一下變普通）":"菁英：不是（按一下變菁英）";
       }else put($("me-okinds"),"");
       const del=$("me-odelete");
-      del.hidden=!mob&&!added(item)&&!MapEdits.DRESS.includes(item.type);
+      del.hidden=!mob&&!added(item)&&!MapEdits.canHide(item.type);
       del.textContent=off?"放回來":added(item)?"拿掉":mob?"讓牠不出現":"隱藏";
     },
     /* 焦點在「用方向鍵搬」那一格時 */
@@ -452,7 +453,7 @@ root.MapThings=function(api,stage){
       api.render();
     },
     /* 怪和東西改了就要重進房間（牆不用，石台由 drag.js 看） */
-    sig(key){return JSON.stringify((MAP_EDITS[key]?.edits||[]).filter(e=>e.kind==="mob"||e.kind==="thing"))},
+    sig(key){return JSON.stringify((MAP_EDITS[key]?.edits||[]).filter(e=>e.kind==="mob"||e.kind==="thing"||e.kind==="wave"))},
     entered(same){
       cancel();choosing="";if(!same)sel=null;
       if(focus&&same)stage.scrollTo(focus.x-stage.cam().width/2,focus.y-stage.cam().height/2);focus=null;
@@ -461,4 +462,5 @@ root.MapThings=function(api,stage){
   return instance;
 };
 root.MapThings.describe=describe;
+root.MapThings.geometry={mobBox,mobY,thingBox,thingName};
 })(typeof window!=="undefined"?window:globalThis);

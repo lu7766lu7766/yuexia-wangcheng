@@ -64,6 +64,7 @@ const HTML=`
 <div class="me-row"><h2 style="flex:1">地圖編輯器</h2><button id="me-close" style="flex:0 0 92px">收起</button></div>
 <small class="mut" id="me-where"></small>
 <section><h3>選房間</h3><input id="me-search" placeholder="找房間：打中文名或房號" autocomplete="off"><div id="me-list"></div></section>
+<section id="me-workspace"></section>
 <section><h3 id="me-title">這一間</h3>
  <button id="me-add" class="primary me-wide">在這裡補牆</button>
  <div id="me-note"><small class="mut"></small></div>
