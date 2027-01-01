@@ -179,6 +179,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&typeof ZONES!=="undefined
   z.chests.push(...F.chests);z.solved.push(F.flag); /* 沒登記的旗標讀檔時會被清掉；只能往後接 */
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
   Castle.setOpenings("pro-03",F.room,[edge("to-r2","left","map-r2","to-dome")]);
-  Castle.setOpenings("pro-03","map-r2",[...Castle.openings("map-r2"),edge("to-dome","right",F.room,"to-r2",{land:[3160,GROUND_Y]})]);
-  ZONES.rooms["map-r2"].things.push({type:"zone-sign",id:"sign-dome",x:3110,y:250,text:"星圖穹頂 →"});
+  Castle.setOpenings("pro-03","map-r2",[...Castle.openings("map-r2"),edge("to-dome","right",F.room,"to-r2",{land:[3440,GROUND_Y]})]);
+  ZONES.rooms["map-r2"].width=Castle.roomDef("map-r2").width=3500; /* 右端接長：原本落點離「往下：換號房」的洞只有 35px，按著走回來的人會直接掉下去 */
+  ZONES.rooms["map-r2"].things.push({type:"zone-sign",id:"sign-dome",x:3370,y:250,text:"星圖穹頂 →"});
 }

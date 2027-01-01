@@ -192,7 +192,8 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
   Castle.setOpenings("pro-02",F.room,[edge("to-hall5","left","hall-5","to-tower",{y:GROUND_Y}),
     edge("to-r2","left","hall-r2","to-tower",{y:T,need:F.flag,needMsg:shut})]);
   add("hall-5",edge("to-tower","right",F.room,"to-hall5"));
-  add("hall-r2",edge("to-tower","right",F.room,"to-r2",{y:GROUND_Y,need:F.flag,needMsg:shut,land:[2740,GROUND_Y]}));
+  add("hall-r2",edge("to-tower","right",F.room,"to-r2",{y:GROUND_Y,need:F.flag,needMsg:shut,land:[3040,GROUND_Y]}));
+  ZONES.rooms["hall-r2"].width=Castle.roomDef("hall-r2").width=3100; /* 右端接長：落點離「往下：暗管間」的洞太近，按著走回來的人會直接掉下去 */
   ZONES.rooms["hall-5"].things.push({type:"zone-sign",id:"sign-tower",x:1540,y:300,text:"信塔 →"});
-  ZONES.rooms["hall-r2"].things.push({type:"zone-sign",id:"sign-tower",x:2740,y:240,text:"信塔 →",when:()=>zoneWorld("pro-02").solved.includes(F.flag)});
+  ZONES.rooms["hall-r2"].things.push({type:"zone-sign",id:"sign-tower",x:2970,y:240,text:"信塔 →",when:()=>zoneWorld("pro-02").solved.includes(F.flag)});
 }

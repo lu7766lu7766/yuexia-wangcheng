@@ -171,7 +171,7 @@ for (const [job, phone, route] of [['builder', false, 'inner'], ['mechanic', tru
   await hop(page, 420, 1700, -690);
   /* 走回斷軌懸橋，再走進來 */
   await down(); await opened(page, 'map-r2', 'ArrowLeft');
-  const at = await pos(page); assert.equal(at[2], 470); assert.ok(at[1] > 3100, '落在缺口右邊 ' + at);
+  const at = await pos(page); assert.equal(at[2], 470); assert.ok(at[1] > 3125, '落在缺口右邊 ' + at);
   await opened(page, 'stardome', 'ArrowRight');
   assert.equal((await pos(page))[2], 470);
 });

@@ -13,7 +13,7 @@ const STORY_BEATS=[
     lines:["從屋頂往裡走，整條街看不到一個人。桌上的湯還擺著。","我說三天就回來。今天已經是第四天了。","——羅恩"]},
   {id:"gate-tomb",area:"pro-01",rooms:["catacomb"],kind:"note",x:660,
     lines:["這些石棺裡沒有人，裝的全是沒人領的信。","最舊的那一格空了，灰塵上留著手印。很小的手。","——羅恩"]},
-  {id:"gate-hum",area:"pro-01",rooms:["clockhall"],kind:"voice",sound:"murmur",
+  {id:"gate-hum",area:"pro-01",rooms:["clockhall"],kind:"voice",sound:"hum",
     lines:["齒輪後面有人哼歌。師父修東西的時候，哼的就是這一首。","你喊了一聲。歌停了，只剩齒輪在轉。"]},
   {id:"gate-quake",area:"pro-01",rooms:["tower3","belfry3"],kind:"quake",
     lines:["腳下猛地一沉，城又掉了一截。","從這裡看得見家鄉的燈火。比剛下船時近多了。"]},
@@ -306,10 +306,11 @@ const StoryBeats={
   voice(room,sound){
     const s=room.s,view=s.cameras.main.worldView,right=s.hero.x<view.x+view.width/2;
     const x=right?view.right-110:view.x+110,y=GROUND_Y-170;
-    if(typeof Music!=="undefined")Music.duck([.45,2]);
-    const beat={knock:["prop-stamp",.72,[0,300,600]],whisper:["foe-paper",.7,[0,380,760]],murmur:["npc-talk",.55,[0,330,660]]}[sound];
-    beat[2].forEach(ms=>room.later(ms+60,()=>{
-      playCue(beat[0],beat[1]);
+    if(typeof Music!=="undefined")Music.duck([.45,sound==="whisper"?2:3.2]);
+    /* 整段人聲播一次（assets/sfx99/story-*）；光圈跟著敲門的三下、字句的起伏 */
+    const beat={knock:[20,360,700],whisper:[200,750,1300],murmur:[250,1450,2050],hum:[200,900,1600,2400]}[sound];
+    room.later(60,()=>playCue("story-"+sound));
+    beat.forEach(ms=>room.later(ms+60,()=>{
       s.fxRing(x,y,0xbfd8ff,.9);
       if(sound==="whisper"&&!s.fxReduced)s.fxBurst(x,y,{n:5,spread:Math.PI*2,speed:[20,80],grav:60,colors:[0xfff4d6,0xd8c9a0],blend:"NORMAL",ttl:[600,1100],scale:1.2});
     }));
