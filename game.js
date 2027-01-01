@@ -2650,9 +2650,10 @@ updateSkillUI();
   }
   /* 上推＝互動。使用者 2027-01-01：手機移動時常常不小心觸發機關。
      走路時拇指會往上飄、左右換向會從上面滑過去，所以要「推得正、推得深、停一下」才算：
-     左右各約 23° 以內；從中間直接推上去停 0.11 秒（輕撥一下就放開也算），剛才還在走路就要停 0.3 秒。移動本身不受影響。 */
-  const UP={deep:.7,lean:.42,calm:110,walked:300,recent:320};
-  let upTimer=0,walkAt=-1e9,flick=false;
+     正上方左右 22° 以內；從中間直接推上去停 0.11 秒（輕撥一下就放開也算），剛才還在走路就要停 0.3 秒。移動本身不受影響。
+     斜著往上走（68～75°，還在範圍裡）不算：走路中、或推上去時還沒走到機關前，要扶正到 76° 以上或放開再推。 */
+  const UP={deep:.7,lean:Math.tan(22*Math.PI/180),straight:.25,calm:110,walked:300,recent:320};
+  let upTimer=0,walkAt=-1e9,flick=false,inUp=false,passing=false;
   const upOff=()=>{clearTimeout(upTimer);upTimer=0;flick=false};
   function fireUp(){
     upOff();
@@ -2661,14 +2662,18 @@ updateSkillUI();
   }
   function aim(x,y){
     const now=performance.now(),up=-y>UP.deep&&Math.abs(x)<UP.lean*-y;
-    if(!up){upOff();if(Math.abs(x)>.35)walkAt=now;if(y>-.45)doorArmed=true;return}
+    if(!up){upOff();inUp=passing=false;if(Math.abs(x)>.35)walkAt=now;if(y>-.45)doorArmed=true;return}
     if(battleScene?.flying){upOff();doorArmed=false;return} /* 往上飛時變回人形，要先放開再上推才進門 */
+    const slant=Math.abs(x)>=UP.straight*-y;
+    if(!inUp){inUp=true;passing=slant&&(now-walkAt<UP.recent||!battleScene?.doorInRange?.())}
+    else if(passing&&!slant)passing=false;
+    if(passing){upOff();walkAt=now;return} /* 斜著走過機關：照常走，不停也不觸發 */
     if(battleScene?.hero?.body?.blocked.down&&keyGameActive()&&battleScene.doorInRange()){BattleInput.axisX=0;BattleInput.left=BattleInput.right=false} /* 正在推上：站定，不要滑出機關 */
     if(upTimer||!doorArmed||!battleScene?.doorInRange?.())return;
     flick=now-walkAt>=UP.recent;
     upTimer=setTimeout(fireUp,flick?UP.calm:UP.walked);
   }
-  function release(){upOff();walkAt=-1e9;pid=null;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;
+  function release(){upOff();walkAt=-1e9;inUp=passing=false;pid=null;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;
     BattleInput.left=BattleInput.right=false;base.classList.remove("active");setKnob(0,0);TouchLayout.homeJoy()}
   resetTouchControls.push(()=>{if(!keepStick)release()});
   zone.addEventListener("pointerdown",e=>{
