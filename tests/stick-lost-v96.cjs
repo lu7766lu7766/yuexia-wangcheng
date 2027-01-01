@@ -52,6 +52,28 @@ test('平板：放開訊號被系統吃掉時，搖桿與按鍵不會卡住', { 
   await touch('touchMove', [{ x: x - 90, y, id: 5 }, { x: x + 150, y: y - 20, id: 6 }]);
   await page.waitForFunction(() => BattleInput.right && !BattleInput.left, null, { timeout: 3000 });
   await touch('touchEnd', []); assert.deepEqual(await stick(), rest);
+  /* 3b. 新手指直接按在看得到的底座上，一路拖遠也不會斷 */
+  await place(); await touch('touchStart', [{ x, y, id: 11 }]); await touch('touchMove', [{ x: x - 30, y, id: 11 }]);
+  await page.waitForFunction(() => BattleInput.left);
+  const c = await page.evaluate(() => { const r = $('joyBase').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }), old = { x: x - 30, y, id: 11 };
+  await touch('touchStart', [old, { ...c, id: 12 }]);
+  for (const d of [20, 30, 45, 70, 110]) await touch('touchMove', [old, { x: c.x + d, y: c.y, id: 12 }]);
+  await page.waitForTimeout(80);
+  assert.deepEqual(await page.evaluate(() => [BattleInput.joyActive, BattleInput.right]), [true, true], '按在底座上接手，拖遠仍在走');
+  await touch('touchEnd', []); assert.deepEqual(await stick(), rest);
+  /* 3c. 拇指還按著、第二指不見了：不可以把搖桿交給不見的那根 */
+  await touch('touchStart', [{ x, y, id: 13 }]); await touch('touchMove', [{ x: x - 90, y, id: 13 }]); await page.waitForFunction(() => BattleInput.left);
+  await touch('touchStart', [{ x: x - 90, y, id: 13 }, { x: x + 120, y: y - 60, id: 14 }]);
+  await page.evaluate(() => { window.eat = true; }); await touch('touchEnd', [{ x: x + 120, y: y - 60, id: 14 }]); await page.evaluate(() => { window.eat = false; });
+  await touch('touchStart', [{ x: x - 90, y, id: 13 }, { x: 590, y: 300, id: 15 }]);
+  assert.equal((await stick()).left, true, '拇指還在推就繼續走'); await touch('touchEnd', []); assert.deepEqual(await stick(), rest);
+  /* 3d. 固定搖桿：手掌在遠處一拖，不會害按著的拇指放掉 */
+  await page.evaluate(() => { TouchLayout.data.joyMode = 'fixed'; TouchLayout.apply(); });
+  const h = await page.evaluate(() => TouchLayout.joyCenter()), zone = await page.locator('#joyZone').boundingBox(), px = zone.x + zone.width - 12, py = zone.y + 12;
+  await touch('touchStart', [{ ...h, id: 16 }]); await touch('touchMove', [{ x: h.x + 60, y: h.y, id: 16 }]); await page.waitForFunction(() => BattleInput.right);
+  await touch('touchStart', [{ x: h.x + 60, y: h.y, id: 16 }, { x: px, y: py, id: 17 }]); await touch('touchMove', [{ x: h.x + 60, y: h.y, id: 16 }, { x: px - 50, y: py + 10, id: 17 }]);
+  assert.equal((await stick()).right, true, '遠處的手掌不搶'); await touch('touchEnd', []); assert.deepEqual(await stick(), rest);
+  await page.evaluate(() => { TouchLayout.data.joyMode = 'float'; TouchLayout.apply(); });
   /* 4. 按鍵：攻擊的放開被吃掉，下一次碰畫面就放開；另一根手指還按著的搖桿不受影響 */
   const atk = await page.locator('#tAtk').boundingBox(), ax = atk.x + atk.width / 2, ay = atk.y + atk.height / 2;
   await touch('touchStart', [{ x: ax, y: ay, id: 7 }]); assert.equal(await page.evaluate(() => BattleInput.attack), true);

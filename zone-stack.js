@@ -395,7 +395,7 @@
     lost:"被石匠像壓倒了…已通過的考驗會保留，這次它的石塊鬆了些，再來一次！",help:"石匠會在途中拋進愛心幫你！",
     winTitle:"石匠像疊回原樣了！",replayTitle:"石匠像又倒下了！",
     hint:"想想你搬過的石頭：誰疊在誰上面？一件事框成一塊了嗎？順序能不能換？",retry:"再想一想",
-    tipAsk:"走近石匠像，頭上出現符號就按上。",tipPass:"考驗已通過：走近石匠像按上，直接開戰。",tipWon:"石匠像安穩地站好了。想再挑戰，走近按上就行。",
+    tipAsk:"走近石匠像，頭上出現符號就按上。",tipPass:"考驗已通過：走近石匠像按上，直接開戰。",tipWon:"石匠像安穩地站好了。",
     goalAsk:"目標：通過石匠像的考驗",goalFight:"目標：打倒石匠像",goalWon:"石匠像疊好了",goalBattle:"目標：打倒石匠像"};
   const NOTES=["先立主標 h1，次標才有地方掛；建議一頁一個 h1","原始碼換行通常不自動分段；換到 ul 仍有順序但不再表示先後","少了結尾標籤，後面的字會一起變大"];
   function stackGuardData(){
@@ -409,6 +409,7 @@
   const StackGuardRoom=typeof GuardRoom==="function"&&GuardRoom?class extends GuardRoom{
     constructor(scene){super(scene,stackGuardData(),"stack-9")}
     get q(){const w=zoneWorld(ZID);w.puzzle||={};return w.puzzle[GUARD_WON]||(w.puzzle[GUARD_WON]={pass:false,lose:0})}
+    get beaten(){return beaten()}
     fresh(p){return p.id==="statue"&&!beaten()}
     tip(){const t=this.data.talk;if(this.phase!=="explore")return;showTip($("tutorialMsg"),this.q.pass?t.tipPass:beaten()?t.tipWon:t.tipAsk,true)}
     goal(){const t=this.data.talk;if(this.phase==="explore")return this.q.pass?t.goalFight:beaten()?t.goalWon:t.goalAsk;return this.phase==="won"?t.goalWon:t.goalBattle}

@@ -76,12 +76,12 @@ test('v72 完整流程：看四樣→守衛出題→答對仍不算過關→一�
   assert.match(await page.evaluate(() => questNotesHtml()), /本機[\s\S]*伺服器/);
   await primary(page); await primary(page); /* v94：今天記住 → 接下來 → 離開 */
   await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body?.blocked.down);
-  /* 重玩：打贏只給裝備與經驗，不會再點亮一次或再拿碎片 */
-  await page.evaluate(() => openRoom('pro-01')); assert.equal(await page.locator('#roomPanel').isVisible(), true, '點亮後可選再挑戰或看教材');
-  await page.evaluate(() => { closeRoomPanel(); startQuest(); }); await page.waitForFunction(() => battleScene?.quest?.phase === 'explore' && battleScene.hero?.body?.blocked.down && QuestUi.open === false);
-  await toPass(page); await fight(page); await page.evaluate(() => { battleScene.hurtHero = () => {}; battleScene.quest.second = true; battleScene.damageBoss(9999, 1, true); });
-  await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 20000 });
-  assert.deepEqual(await page.evaluate(() => [S.lit.length, S.moonShards]), [1, got.shards]);
+  /* 點亮後還進得去，可是守衛倒下了，不能重複刷（使用者 2027-01-01） */
+  await page.evaluate(() => openRoom('pro-01')); assert.equal(await page.locator('#roomPanel').isVisible(), true, '點亮後可以走進去看看或看教材');
+  await page.evaluate(() => { closeRoomPanel(); startQuest(); }); await page.waitForFunction(() => battleScene?.quest?.phase === 'explore' && battleScene.hero?.body?.blocked.down);
+  assert.ok(await page.evaluate(() => battleScene.quest.retired && !battleScene.quest.points().some(p => p.id === 'statue')));
+  await page.evaluate(() => battleScene.quest.meetStatue());
+  assert.deepEqual(await page.evaluate(() => [QuestUi.open, battleScene.quest.phase, S.lit.length, S.moonShards]), [false, 'explore', 1, got.shards]);
 });
 
 test('v72 答錯會說原因並換題；第二次起守門人提示；連錯三次剩兩件；答錯不扣血也不加強守衛', { timeout: 60000 }, async t => {

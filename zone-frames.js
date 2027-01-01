@@ -900,7 +900,7 @@
     pass:"說得清楚……那就看你打不打得過我！",roar:"畫框動起來了！",
     lost:"不敵缺角畫框…已通過的考驗會保留，這次牠的體力變弱了，再來一次！",help:"看守人會在途中拋進愛心幫你！",
     winTitle:"缺角畫框倒下了！",replayTitle:"再次擊敗缺角畫框！",hint:"想想剛才的門和畫：門看掛的牌，畫看那行小字說它做什麼。",retry:"再想一想",
-    tipAsk:"走近缺角畫框，頭上出現符號就按上。",tipPass:"考驗已通過：走近畫框按上，直接開戰。",tipWon:"畫廊安靜了。想再挑戰，走近按上就行。",
+    tipAsk:"走近缺角畫框，頭上出現符號就按上。",tipPass:"考驗已通過：走近畫框按上，直接開戰。",tipWon:"畫廊安靜了。",
     goalAsk:"目標：通過缺角畫框的考驗",goalFight:"目標：打倒缺角畫框",goalWon:"缺角畫框倒下了",goalBattle:"目標：打倒缺角畫框"};
   const NOTES=["href 寫目標檔名，中文檔名合法；404 是伺服器說找不到","<img> 無結尾標籤；純裝飾圖寫 alt=\"\"","<a> 包住 <img>，按圖就走","target=\"_blank\" 開新分頁，原頁還在"];
   function framesGuardData(){
@@ -915,6 +915,7 @@
     constructor(scene){super(scene,framesGuardData(),"frames-9")}
     buildDecor(){super.buildDecor();dim(this.s,this.data.width)}
     get q(){const w=zoneWorld(ZID);w.puzzle||={};return w.puzzle["frames-guard"]||(w.puzzle["frames-guard"]={pass:false,lose:0})}
+    get beaten(){return beaten()}
     fresh(p){return p.id==="statue"&&!beaten()}
     tip(){const t=this.data.talk;if(this.phase!=="explore")return;showTip($("tutorialMsg"),this.q.pass?t.tipPass:beaten()?t.tipWon:t.tipAsk,true)}
     goal(){const t=this.data.talk;if(this.phase==="explore")return this.q.pass?t.goalFight:beaten()?t.goalWon:t.goalAsk;return this.phase==="won"?t.goalWon:t.goalBattle}

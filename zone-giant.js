@@ -9,7 +9,7 @@ const giantGuardData=()=>guardData("ch1-giant",{startX:250,exit:100,platforms:[]
 
 /* 無頭石衛：打贏後的獎勵不走序章那套（這一關不是序章的房），進度記在本區存檔 */
 const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends GuardRoom{
-  get beaten(){return zoneWorld(this.zoneId).solved.includes("giant-guard")}
+  get beaten(){return zoneWorld("ch1-giant").solved.includes("giant-guard")}
   review(done){done()}
   fresh(p){return p.id==="statue"&&!this.beaten}
   tip(){const t=this.data.talk;if(this.phase!=="explore")return;showTip($("tutorialMsg"),this.q.pass?t.tipPass:this.beaten?t.tipWon:t.tipAsk,true)}

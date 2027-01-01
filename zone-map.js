@@ -1526,6 +1526,6 @@ if(typeof Castle!=="undefined"&&typeof PuzzleRails!=="undefined"&&typeof ZONES!=
 function mapGuardData(){
   return guardData("pro-03",{platforms:ZONES.rooms["map-9"].platforms,exit:1080,startX:980,
     talk:{exit:"回地圖室",tipAsk:"走近失序的地圖冊，頭上出現符號就按上。",tipPass:"考驗已通過：走近地圖冊按上，直接開戰。",
-      tipWon:"航線恢復了。想再挑戰，走近按上就行。",retry:"再想一想",goalAsk:"目標：接受地圖冊的考驗",goalFight:"目標：馴服失序的地圖冊"},
+      tipWon:"航線恢復了。",retry:"再想一想",goalAsk:"目標：接受地圖冊的考驗",goalFight:"目標：馴服失序的地圖冊"},
     guard:{bg:"m-bg-map-room",exit:["map-1","to-guard"],after:["回地圖室看看","map-1","to-guard"],notes:MAP_NOTES}});
 }

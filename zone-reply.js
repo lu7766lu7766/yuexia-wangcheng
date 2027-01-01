@@ -969,7 +969,7 @@ function replyGuardData(){
     candles:[],
     scene:{center:{...QUEST_ROOMS["pro-05"].scene.center,tint:0x8e92b8}},
     talk:{exit:"回失控長廊",tipAsk:"走近墨影，頭上出現符號就按上。",tipPass:"考驗已通過：走近墨影按上，直接開戰。",
-      tipWon:"墨影退散了。想再挑戰，走近按上就行。",retry:"再想一想",goalAsk:"目標：接受墨影的考驗",goalFight:"目標：迎戰墨影"},
+      tipWon:"墨影退散了。",retry:"再想一想",goalAsk:"目標：接受墨影的考驗",goalFight:"目標：迎戰墨影"},
     guard:{bg:"r-bg-front",exit:["reply-8","to-guard"],after:["回回信室看看","reply-8","to-guard"],notes:REPLY_NOTES,
       backlight:0xffc890,decor:[{key:"r-frame-moon",x:360,h:210,alpha:.85},{key:"r-frame-full",x:810,h:210,alpha:.85}]}});
 }

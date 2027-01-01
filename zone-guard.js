@@ -67,7 +67,7 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     this.gateGlow=ctr?this.glow(r.bossX,GROUND_Y-(ctr.glowY||170),ctr.glowColor??0xffd98a,ctr.glowScale||9,4.2).setAlpha(0):null;
   }
   /* ---------- 互動 ---------- */
-  points(){const r=this.data;return [{id:"exit",x:r.exit},{id:"statue",x:r.bossX,wide:150}]}
+  points(){const r=this.data;return [{id:"exit",x:r.exit},...(this.retired?[]:[{id:"statue",x:r.bossX,wide:150}])]}
   markKind(p){return this.fresh(p)?"new":"seen"}
   fresh(p){return p.id==="statue"&&!S.lit.includes(this.id)}
   use(p){

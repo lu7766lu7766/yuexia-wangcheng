@@ -5,7 +5,7 @@ const Chapter1=(()=>{
   const ZONE="ch1",ROOM="ch1-boss";
   const WIN="nameless"; /* 打贏無名骸骨記在石骨迴廊的 solved（跟 Boss 包的預設旗標同名） */
   const LETTER=STORY.letter[1],CLUE="信紙・"+LETTER;
-  /* 順序固定。flag＝守衛打贏的旗標；rares＝首次打贏固定送的兩件（守衛專屬傳說是重打時掉，寫在 gear.js 的 drop） */
+  /* 順序固定。flag＝守衛打贏的旗標；rares＝首次打贏固定送的兩件，另外再給守衛專屬的那一件傳說（gear.js 的 guardRelic） */
   const STAGES={
     "ch1-stack":{flag:"stack-guard",rares:["o13","b-cobble"]},
     "ch1-frames":{flag:"frames-guard",rares:["o14","a-gild"]},
@@ -16,16 +16,15 @@ const Chapter1=(()=>{
   const cleared=id=>!!STAGES[id]&&solvedIn(id).includes(STAGES[id].flag);
   const beaten=()=>solvedIn(ZONE).includes(WIN);
   const gotText=got=>got.scraps?got.g.name+"（重複，鍛造碎片 +"+got.scraps+"）":GEAR_RARE[got.g.rare].name+"裝備「"+got.g.name+"」";
-  /* 三關守衛打贏時呼叫一次。first＝第一次打贏：固定送兩件稀有；重打：跟序章守衛一樣必掉一件。
-     回傳 list＝結算要列的字；drop＝重打掉的那一件（交給 scene.spawnDrop 做地上的光） */
+  /* 三關守衛打贏時呼叫一次。first＝第一次打贏：固定送兩件稀有和守衛專屬的傳說。守衛只打得到一次，不是第一次就什麼都不給。
+     回傳 list＝結算要列的字；drop＝專屬的那一件（交給 scene.spawnDrop 做地上的光） */
   function guardReward(id,first){
     const list=[];let drop=null;
     if(!STAGES[id])return {list,drop};
-    if(first)for(const gid of STAGES[id].rares)list.push(gotText(gainLoot(S.loot,gearById(gid))));
-    else{
-      const g=rollLoot(S.loot,{kind:id,job:S.job});
-      if(g){drop=gainLoot(S.loot,g);list.push(gotText(drop))}
-    }
+    if(!first)return {list,drop};
+    const relic=guardRelic(id);
+    if(relic&&!S.loot.own.includes(relic.id)){drop=gainLoot(S.loot,relic);list.push(gotText(drop))}
+    for(const gid of STAGES[id].rares)list.push(gotText(gainLoot(S.loot,gearById(gid))));
     save(true);
     return {list,drop};
   }
