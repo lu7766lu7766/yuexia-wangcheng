@@ -4637,7 +4637,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const mh=stone?.height??{skeleton:128,"enemy-grimoire":112,"enemy-gargoyle":124,"enemy-letter-imp":96}[kd.sheet];
       const tall=mh*(elite?ELITE_RULE.size:1);
       const lift=stone?tall/2+8:kd.fly?118:elite?64*ELITE_RULE.size:64;
-      const m=this.mobs.create(mx,GROUND_Y-lift,this.mobArt(kd.pre).walk||kd.sheet,0).setDepth(9);
+      const m=this.mobs.create(mx,(kd.fly&&!stone&&opt?.top!==undefined?opt.top:GROUND_Y)-lift,this.mobArt(kd.pre).walk||kd.sheet,0).setDepth(9); /* 飛行小怪可以指定在高層盤旋 */
       m.setCollideWorldBounds(true);
       if(!(typeof FOE_ART!=="undefined"&&this.fitFoeMob(m,kd.pre,tall))){
         const ms=this.hdFit(m,tall);

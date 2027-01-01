@@ -12,6 +12,7 @@ const SAVE_LAMPS={
   rampart:1110,catacomb:980,rooftops:460,clockhall:1255,
   /* 城牆外壁：中層右段，往上層去的路上（高度在 SAVE_LAMP_BASE） */
   outerwall:2200,
+  "sort-field":2130,"reply-field":250,"stack-field":420, /* v97 探索場地；燈在高處的房間在房間資料寫 lampBase */
   /* 信使大廳、地圖室、分揀室、回信室：前廳、伏擊房前一間、守衛房前一間 */
   "hall-1":1420,"hall-r1":2340,"hall-r3":1290,"hall-5":150,"hall-8":1830,mailtower:300,stardome:200,
   "map-1":455,"map-5":140,"map-8":1990,
@@ -31,7 +32,7 @@ const SAVE_LAMPS={
 };
 /* 放在高層石台上的燈：房間代號 → 燈座的高度（石台的 top；探索場地的上層可以是負的）。沒列在這裡的都站在地面 */
 const SAVE_LAMP_BASE={outerwall:120};
-const saveLampBase=room=>SAVE_LAMP_BASE[room]??GROUND_Y;
+const saveLampBase=room=>SAVE_LAMP_BASE[room]??ZONES.rooms[room]?.lampBase??GROUND_Y;
 /* reach＝左右多近算走到；above／below＝腳底離燈座多高多低以內（在別層跳過去不算） */
 const SAVE_LAMP={reach:46,stand:40,above:130,below:30,h:124,fall:1100,fallCalm:500,fallOld:1600,fallOldCalm:900,skipAfter:250};
 

@@ -134,6 +134,7 @@ function starChartPart(room,d){
 if(typeof Castle!=="undefined")for(const [type,part] of [["star-ring",starRingPart],["star-vault",starVaultPart],["star-chart",starChartPart]])Castle.registerPart(type,part);
 
 if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&typeof ZONES!=="undefined"&&ZONES.rooms["map-r2"]&&typeof zoneSignPart==="function"){
+  FIELD_BLOCKS.push(FIELD_MAP);
   const F=FIELD_MAP,T=F.top,step=(x1,x2,top)=>({x1,x2,top,mat:"iron",...(x2-x1>260?{tile:true}:{})});
   const candle=(id,x,y)=>({type:"candle",id,x,...(y!==undefined?{y}:{})}),chest=(id,x,base)=>({type:"run-cache",id,x,base});
   const ladder=(x1,x2,top)=>({...step(x1,x2,top),when:F.flag}); /* 星梯：絞盤轉開才有 */

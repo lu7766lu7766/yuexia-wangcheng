@@ -83,9 +83,11 @@ const PRECACHE = [
   "zone-sort.js?v=97",
   "zone-b-parts.js?v=97",
   "zone-sort-run.js?v=97",
+  "zone-field-sort.js?v=97",
   "puzzle-gates.js?v=97",
   "zone-reply.js?v=97",
   "zone-reply-run.js?v=97",
+  "zone-field-reply.js?v=97",
   "puzzle-stack.js?v=97",
   "zone-stack.js?v=97",
   "puzzle-giant.js?v=97",
@@ -101,6 +103,7 @@ const PRECACHE = [
   "zone-ch1-run-view.js?v=97",
   "zone-ch1-run.js?v=97",
   "zone-ch1-teach.js?v=97",
+  "zone-field-ch1.js?v=97",
   "castle-grid.js?v=97",
   "castle-map.js?v=97",
   "proof.js?v=97",
@@ -1460,7 +1463,7 @@ self.addEventListener("fetch", (event) => {
 
   // 程式碼網路優先，只有本版教材允許老師單檔更新後寫回離線副本。
   /* sw-list:網路優先（tools/sw-list.cjs 產生，不要手改） */
-  if (/\/(manifest\.webmanifest|style\.css|ui-v94\.css|story\.css|ui-v97\.css|ui-v95\.css|talents\.css|prologue\.js|story\.js|lesson\.js|gear\.js|hats\.js|level\.js|talents\.js|temper\.js|teacher\.js|slots\.js|qr\.js|pass\.js|gates\.js|quest-rooms\.js|danger\.js|quest-foes\.js|quest-giant\.js|power\.js|sharp\.js|loop-guard\.js|hero-pack\.js|game\.js|hurtbox\.js|savelamp\.js|herodown\.js|thief-slash\.js|boss\.js|quest\.js|castle\.js|carry\.js|spring\.js|safearea\.js|zones\.js|passage\.js|barrier\.js|edge-wall\.js|hud-fade\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|boss-nameless\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|lantern\.js|story-beats\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|run-parts\.js|bird-post\.js|zone-hall-run\.js|zone-city-run\.js|zone-field\.js|zone-field-hall\.js|puzzle-rails\.js|zone-map\.js|zone-map-run\.js|zone-field-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|zone-b-parts\.js|zone-sort-run\.js|puzzle-gates\.js|zone-reply\.js|zone-reply-run\.js|puzzle-stack\.js|zone-stack\.js|puzzle-giant\.js|puzzle-frames\.js|ch1-board\.js|ch1-board-view\.js|zone-frames-view\.js|zone-frames\.js|zone-giant-view\.js|zone-giant\.js|zone-ch1\.js|ch1-common\.js|zone-ch1-run-view\.js|zone-ch1-run\.js|zone-ch1-teach\.js|castle-grid\.js|castle-map\.js|proof\.js|jobs\.js|world\.js|scene\.js|intro\.js|foes\.js|foes-more-art\.js|foes-more\.js|encounters\.js|run-packs\.js|map-edits\.js|flinch\.js|difficulty\.js|weakness\.js|music\.js|sfx-world\.js|ambience\.js|lore\.js|ui-v94\.js|ui-v97\.js|menu-nav\.js|treasure\.js|pwa\.js)$/.test(url.pathname)) {
+  if (/\/(manifest\.webmanifest|style\.css|ui-v94\.css|story\.css|ui-v97\.css|ui-v95\.css|talents\.css|prologue\.js|story\.js|lesson\.js|gear\.js|hats\.js|level\.js|talents\.js|temper\.js|teacher\.js|slots\.js|qr\.js|pass\.js|gates\.js|quest-rooms\.js|danger\.js|quest-foes\.js|quest-giant\.js|power\.js|sharp\.js|loop-guard\.js|hero-pack\.js|game\.js|hurtbox\.js|savelamp\.js|herodown\.js|thief-slash\.js|boss\.js|quest\.js|castle\.js|carry\.js|spring\.js|safearea\.js|zones\.js|passage\.js|barrier\.js|edge-wall\.js|hud-fade\.js|zone-reset\.js|zone-puzzle\.js|zone-guard\.js|boss-nameless\.js|zones-rooms\.js|zones-square\.js|trunk\.js|pier\.js|lantern\.js|story-beats\.js|puzzle-pipes\.js|zone-hall-pipes\.js|zone-hall\.js|run-parts\.js|bird-post\.js|zone-hall-run\.js|zone-city-run\.js|zone-field\.js|zone-field-hall\.js|puzzle-rails\.js|zone-map\.js|zone-map-run\.js|zone-field-map\.js|puzzle-belts\.js|zone-sort-view\.js|zone-sort\.js|zone-b-parts\.js|zone-sort-run\.js|zone-field-sort\.js|puzzle-gates\.js|zone-reply\.js|zone-reply-run\.js|zone-field-reply\.js|puzzle-stack\.js|zone-stack\.js|puzzle-giant\.js|puzzle-frames\.js|ch1-board\.js|ch1-board-view\.js|zone-frames-view\.js|zone-frames\.js|zone-giant-view\.js|zone-giant\.js|zone-ch1\.js|ch1-common\.js|zone-ch1-run-view\.js|zone-ch1-run\.js|zone-ch1-teach\.js|zone-field-ch1\.js|castle-grid\.js|castle-map\.js|proof\.js|jobs\.js|world\.js|scene\.js|intro\.js|foes\.js|foes-more-art\.js|foes-more\.js|encounters\.js|run-packs\.js|map-edits\.js|flinch\.js|difficulty\.js|weakness\.js|music\.js|sfx-world\.js|ambience\.js|lore\.js|ui-v94\.js|ui-v97\.js|menu-nav\.js|treasure\.js|pwa\.js)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CORE_CACHE);
       try {

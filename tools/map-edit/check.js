@@ -442,7 +442,7 @@ const MapCheck={
       exits,holes,landings,
       doors:things.filter(t=>t.type==="door"&&t.to&&num(t.x)).map(t=>({x:t.x,y:t.base??GROUND,label:"往「"+name(t.to)+"」的門"})),
       lamp:typeof SAVE_LAMPS!=="undefined"&&num(SAVE_LAMPS[key])?SAVE_LAMPS[key]:null,
-      lampY:typeof SAVE_LAMP_BASE!=="undefined"?SAVE_LAMP_BASE[key]:undefined, /* 高層的燈 */
+      lampY:typeof SAVE_LAMP_BASE!=="undefined"?SAVE_LAMP_BASE[key]??ZONES.rooms[key]?.lampBase:undefined, /* 高層的燈 */
       chests:things.filter(t=>CHEST.test(t.type)&&num(pos(t))).map(t=>({x:pos(t),y:t.base??GROUND})),
       rise:d.rise||0, /* 探索場地往上長的高度 */
       mobs:[...list(d.mobs),...list(d.ambush?.mobs),...list(d.wave2),...list(d.ambush?.wave2),...list(d.afterMobs?.mobs),...course,

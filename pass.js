@@ -168,8 +168,8 @@ function passCastleBits(c,city){
  const listed=new Set([...PASS_HUB.map(([z])=>z),...PASS_ZONES.map(z=>z.id)]);
  /* v94 城門跑圖房放不進固定 16 格的房間表：走過的紀錄和新寶箱帶不走 */
  if(cw.zones?.["pro-01"]?.seen?.some(id=>!PASS_CITY_ROOMS.includes(id))||cw.zones?.["pro-01"]?.chests?.some(id=>!PASS_CHESTS.includes(id)))lost.push("城門跑圖房走過的紀錄和新寶箱");
- /* v97 其他區的探索場地（信塔…）也放不進固定的房間表與寶箱格：一樣帶不走，匯出時明講 */
- for(const z of PASS_ZONES.slice(1))if(cw.zones?.[z.id]?.seen?.some(id=>!z.rooms.includes(id))||cw.zones?.[z.id]?.chests?.some(id=>!z.chests.includes(id)))lost.push("「"+z.name+"」探索場地走過的紀錄和寶箱");
+ /* v97 其他區的探索場地也一樣放不進去（城門那一塊算在上面那一句裡） */
+ if(typeof FIELD_BLOCKS!=="undefined"&&FIELD_BLOCKS.some(F=>{const id=Castle.zoneOf(F.room),w=cw.zones?.[id];return id!=="pro-01"&&!!w&&(w.seen?.includes(F.room)||F.chests.some(c=>w.chests?.includes(c)))}))lost.push("探索場地走過的紀錄和寶箱");
  for(const [id,w] of Object.entries(cw.zones||{}))if(!listed.has(id)&&w.seen?.length)lost.push("「"+(typeof Castle!=="undefined"&&Castle.zone(id)?.name||id)+"」走過的房間");
  let bits="";
  const put=(n,w=1)=>{bits+=passBits(Number(n),w)};

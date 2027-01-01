@@ -144,6 +144,7 @@ if(typeof RUN_FILES!=="undefined"){RUN_FILES["bird-bell"]=Object.entries(BIRD_AR
 if(typeof Castle!=="undefined")for(const [type,part] of [["bird-bell",birdBellPart],["mail-tower",mailTowerPart],["mail-chute",mailChutePart]])Castle.registerPart(type,part);
 
 if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined"&&ZONES.rooms["hall-r2"]&&typeof zoneSignPart==="function"){
+  FIELD_BLOCKS.push(FIELD_HALL);
   const F=FIELD_HALL,T=F.top,step=(x1,x2,top)=>({x1,x2,top,mat:"brass",...(x2-x1>260?{tile:true}:{})});
   const candle=(id,x,y)=>({type:"candle",id,x,...(y!==undefined?{y}:{})}),chest=(id,x,base)=>({type:"run-cache",id,x,base});
   ZONES.rooms[F.room]={name:"信塔",width:1400,rise:1060,bg:FIELD_HALL_BG,bgTop:true,ledge:"brass",hints:[],gaps:[],

@@ -35,7 +35,7 @@ const die = page => page.evaluate(() => { const s = battleScene; s.invulnUntil =
 const castle = page => page.evaluate(() => { const c = Castle.world(); return { savepoint: c.savepoint || null, lamps: c.lamps || [] }; });
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
 
-test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使大廳與第 1 章三區另加跑圖房、主幹與第 1 章前廳各 1），避開門、缺口、地洞、升降籠、怪的出生點', { timeout: 90000 }, async t => {
+test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使大廳與第 1 章三區另加跑圖房、主幹與第 1 章前廳各 1、分揀室、回信室、第 1 章疊石庭探索場地各 1），避開門、缺口、地洞、升降籠、怪的出生點', { timeout: 90000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const bad = [], count = {};
@@ -59,7 +59,7 @@ test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使�
     return { bad, count };
   });
   assert.deepEqual(r.bad, []);
-  assert.deepEqual(r.count, { 'pro-01': 9, 'pro-02': 6, 'pro-03': 8, 'pro-04': 7, 'pro-05': 7, trunk: 1, ch1: 2, 'ch1-stack': 5, 'ch1-frames': 5, 'ch1-giant': 5 });
+  assert.deepEqual(r.count, { 'pro-01': 9, 'pro-02': 6, 'pro-03': 8, 'pro-04': 8, 'pro-05': 8, trunk: 1, ch1: 2, 'ch1-stack': 6, 'ch1-frames': 5, 'ch1-giant': 5 });
 });
 
 test('每一間都進得去、走到燈前會亮；有機關要解的房間地上不放燈，一進門就記住', { timeout: 300000 }, async t => {
