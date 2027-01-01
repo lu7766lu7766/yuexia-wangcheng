@@ -56,7 +56,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
       for(const [k,w,h] of STAR_ART)if(!this.textures.exists("fx-star-"+k))this.load.spritesheet("fx-star-"+k,STAR_DIR(k)+"fx-star-"+k+".webp",{frameWidth:w,frameHeight:h}); /* v76 星落：星陣、巨星、爆光（缺檔時改用柔光圖） */
       if(!this.textures.exists("fx-magic-hit"))this.load.spritesheet("fx-magic-hit","assets/hd59/fx-magic-hit.webp",{frameWidth:384,frameHeight:384});
     }
-    if(!this.textures.exists("fx-hit-hd"))this.load.spritesheet("fx-hit-hd","assets/hd14/fx-hit-hd.webp",{frameWidth:384,frameHeight:384});
+    if(!this.textures.exists("fx-hit-hd"))this.load.spritesheet("fx-hit-hd","assets/hd97/fx/fx-hit-hd.webp",{frameWidth:384,frameHeight:384});
     loadImg("door", "assets/hd94/props/door.webp");
     if(this.cfg.mode==="explore"||(this.cfg.mode==="battle"&&!castleOn())){
       loadImg("door-lit", "assets/hd27/door-lit.webp");

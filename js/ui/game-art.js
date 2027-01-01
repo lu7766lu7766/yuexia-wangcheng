@@ -364,7 +364,7 @@ const STARFALL={bolt:{n:4,at:150,gap:85,fall:150,dmg:1.55,rx:62,ry:80,lift:58,kn
   main:{at:620,fall:270,dmg:10.6,rx:165,ry:130,lift:92,knock:420},reach:[130,330],near:235,sky:330,fade:900};
 const STAR_CRYSTALS={m:[[139,233],[395,185]],f:[[379,243],[362,299]]};
 const STAR_ART=[["sigil",512,512],["comet",256,512],["burst",512,384]];
-const STAR_DIR=k=>k==="comet"?"assets/hd76/":"assets/hd97/fx/"; /* v97 星陣、爆光的透明度再壓一次，第一次下載少 87 KB，樣子一樣 */
+const STAR_DIR=()=>"assets/hd97/fx/"; /* v97 星陣、爆光的透明度再壓一次，第一次下載少 87 KB，樣子一樣 */
 const STAR_VIOLET=0xa56bff, STAR_GOLD=0xffd58b, STAR_CORE=0xfff1db;
 /* 每格的位移為順滑曲線相鄰兩點的差，總和等於可用距離。 */
 function dashSpeed(distance,step,start,end){

@@ -137,6 +137,12 @@ test('v94 介面：電腦兩種尺寸；電腦只看到按鍵設定，原本的�
   assert.deepEqual(await panes(), ['setTouch']);
 });
 
+test('v97 按鈕材質在打開任何面板前就抓好，慢網路不會出現深色字配深色底', { timeout: 60000 }, async t => {
+  const page = await open(t);
+  const need = ['plate-iron-s', 'plate-brass-s', 'tile', 'tile-gold', 'medal'];
+  await page.waitForFunction(need => need.every(n => performance.getEntriesByType('resource').some(e => e.name.endsWith('/' + n + '.webp') && e.responseEnd)), need, { timeout: 15000 });
+});
+
 test('v94 介面：文字對比 ≥4.5（量實際畫面的底色）', { timeout: 120000 }, async t => {
   const page = await open(t, { w: 844, h: 390, touch: true });
   await enter(page);

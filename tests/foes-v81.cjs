@@ -11,7 +11,7 @@ async function open(t, { noArt = false, foes = false } = {}) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
-    if (noArt && url.pathname.includes('/hd81/')) return route.fulfill({ status: 404 });
+    if (noArt && /\/(hd81|hd97\/foes)\//.test(url.pathname)) return route.fulfill({ status: 404 });
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);

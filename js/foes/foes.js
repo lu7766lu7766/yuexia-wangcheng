@@ -6,7 +6,7 @@ const FOE_ART={
   gargoyle:{file:"foe-gargoyle.webp",w:828,h:592,cols:4,foot:587,stature:500,names:["idle","flyup","flymid","flydown","dive","run1","run2","raise","slam","swipe","stun","hurt","perch"],s:{file:"foe-gargoyle-s.webp",w:376,h:269,foot:265,stature:224}},
   imp:{file:"foe-imp.webp",w:744,h:577,cols:4,foot:573,stature:500,names:["flyup","flymid","flydown","wind","throw","cast","crouch","pounce","stun","hurt"],s:{file:"foe-imp-s.webp",w:338,h:263,foot:259,stature:224}},
   grimoire:{file:"foe-grimoire.webp",w:892,h:487,cols:4,foot:483,stature:500,names:["open","half","cast","bite","shut","fling","stun","hurt"],s:{file:"foe-grimoire-s.webp",w:402,h:222,foot:218,stature:224}},
-  skeleton:{file:"foe-skeleton.webp",w:754,h:553,cols:4,foot:548,stature:500,names:["idle","walk1","walk2","raise","slash","thrust","ready","command","windup","toss","stun","hurt"],s:{file:"foe-skeleton-s.webp",w:342,h:251,foot:247,stature:224}},
+  skeleton:{file:"foe-skeleton.webp",w:754,h:553,cols:4,foot:548,stature:500,names:["idle","walk1","walk2","raise","slash","thrust","ready","command","windup","toss","stun","hurt"],s:{dir:"assets/hd97/foes/",file:"foe-skeleton-s.webp",w:342,h:251,foot:247,stature:224}},
   ink:{file:"foe-ink.webp",w:850,h:669,cols:4,foot:661,stature:500,names:["drift","raise","strike","sweep0","sweep","cast","stun","hurt"]},
   boneguard:{dir:"assets/hd90/chars/",right:true,cols:3,names:["idle","walk-1","walk-2","guard","windup","bash","recover","hurt","fall"],
     s:{file:"foe-boneguard-s.webp",w:280,h:231,foot:227,stature:224}},
@@ -21,8 +21,8 @@ const FOE_ART={
 };
 const FOE_DIR="assets/hd81/";
 function foeFile(kind,small){
-  const a=FOE_ART[kind],file=(small?a?.s:a)?.file;
-  return file?(a.dir||FOE_DIR)+file:null;
+  const a=FOE_ART[kind],sheet=small?a?.s:a; /* 圖集重壓後換了資料夾的，寫在那一份自己的 dir */
+  return sheet?.file?(sheet.dir||a.dir||FOE_DIR)+sheet.file:null;
 }
 /* 小怪：[姿勢順序, 每秒幾格, 重複]。出手那一格要對上扣血時間（石像鬼 210 毫秒，其餘 320 毫秒） */
 const FOE_MOBS={

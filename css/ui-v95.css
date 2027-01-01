@@ -12,6 +12,10 @@
  --tile:url("../assets/hd95/ui/tile.webp");--tile-gold:url("../assets/hd95/ui/tile-gold.webp");
  --medal:url("../assets/hd95/ui/medal.webp");--cursor:url("../assets/hd95/ui/cursor.webp")}
 
+/* 開場就把按鈕材質抓好：等面板打開才抓，網路慢時深色字會先落在深色底上，看不清楚 */
+body::after{content:"";position:absolute;width:0;height:0;visibility:hidden;pointer-events:none;
+ background-image:var(--iron),var(--brass),var(--tile),var(--tile-gold),var(--medal)}
+
 /* ---------- 鐵牌與銅牌 ----------
    尖角往外伸 3px，不佔版面；只動 transform 與 filter，不重排。 */
 button:where(:not(.skill,.hud-ico,.tool-ico,.gear-ico,.key-ico,.title-back,.slot,.job-card,.key-slot,.gear-card,.gear-lack,.gear-tab,

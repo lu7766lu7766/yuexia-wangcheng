@@ -427,7 +427,7 @@ test('裝圖工具：放進資料夾、跑一次就換上，壞掉的圖不裝',
   const os = require('node:os'), { spawnSync } = require('node:child_process');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'foe-art-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const src = path.join(tmp, 'in'), root = path.join(tmp, 'root'), art = path.join(ROOT, 'assets/hd94/foes');
-  fs.mkdirSync(src); fs.mkdirSync(root); fs.copyFileSync(path.join(ROOT, 'sw.js'), path.join(root, 'sw.js'));
+  fs.mkdirSync(src); fs.mkdirSync(path.join(root, 'js/foes'), { recursive: true }); fs.copyFileSync(path.join(ROOT, 'sw.js'), path.join(root, 'sw.js'));
   const meta = JSON.parse(fs.readFileSync(path.join(art, 'hound.json'), 'utf8'));
   const put = (kind, m) => { fs.copyFileSync(path.join(art, 'foe-hound-s.webp'), path.join(src, `foe-${kind}-s.webp`)); fs.writeFileSync(path.join(src, kind + '.json'), JSON.stringify(m)); };
   put('archer', meta); put('rubble', { ...meta, w: meta.w + 1 });

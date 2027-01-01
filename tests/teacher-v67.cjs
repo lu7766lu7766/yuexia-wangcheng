@@ -55,7 +55,7 @@ test('v67 程式裡只有加鹽雜湊；換密碼工具會寫入新的雜湊、�
   assert.match(key, /^\{salt:"[0-9a-f]{32}",rounds:600000,hash:"[0-9a-f]{64}"\}$/);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teacher-'));
   try {
-    fs.mkdirSync(dir + '/tools');
+    fs.mkdirSync(dir + '/tools'); fs.mkdirSync(dir + '/js/story', { recursive: true });
     fs.copyFileSync(path.join(ROOT, 'tools/teacher-password.cjs'), dir + '/tools/teacher-password.cjs');
     fs.writeFileSync(dir + '/js/story/teacher.js', teacherSource);
     const run = input => execFileSync(process.execPath, [dir + '/tools/teacher-password.cjs'], { input, stdio: ['pipe', 'pipe', 'pipe'] });
