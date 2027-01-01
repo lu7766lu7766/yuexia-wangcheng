@@ -47,6 +47,8 @@ test('手機搖桿：走路不會誤觸機關，停住往上推才觸發', { tim
   assert.equal(swing.ups, 0, '左右換向從上面滑過去誤觸');
   const push = await stick(lever, [[90, 260]]);
   assert.equal(push.ups, 1, '直接往上推要觸發');
+  for (const ms of [20, 60]) assert.equal((await stick(lever, [[90, ms]])).ups, 1, `輕撥一下就放開（${ms} 毫秒）也要觸發`);
+  assert.equal((await stick(lever - 60, [[0, 200], [90, 60]])).ups, 0, '走路中往上飄一下就放開不算');
   const lean = await stick(lever, [[72, 260]]);
   assert.deepEqual([lean.ups, Math.abs(lean.moved) < 8], [1, true], '推得有點歪也要觸發，而且人不滑走 ' + JSON.stringify(lean));
   const stop = await stick(lever - 60, [[0, 200], [90, 480]]);

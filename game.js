@@ -2642,22 +2642,23 @@ updateSkillUI();
   }
   /* 上推＝互動。使用者 2027-01-01：手機移動時常常不小心觸發機關。
      走路時拇指會往上飄、左右換向會從上面滑過去，所以要「推得正、推得深、停一下」才算：
-     左右各約 23° 以內；從中間直接推上去停 0.11 秒，剛才還在走路就要停 0.3 秒。移動本身不受影響。 */
+     左右各約 23° 以內；從中間直接推上去停 0.11 秒（輕撥一下就放開也算），剛才還在走路就要停 0.3 秒。移動本身不受影響。 */
   const UP={deep:.7,lean:.42,calm:110,walked:300,recent:320};
-  let upTimer=0,walkAt=-1e9;
-  const upOff=()=>{clearTimeout(upTimer);upTimer=0};
+  let upTimer=0,walkAt=-1e9,flick=false;
+  const upOff=()=>{clearTimeout(upTimer);upTimer=0;flick=false};
+  function fireUp(){
+    upOff();
+    if(pid===null||!doorArmed||!keyGameActive()||battleScene.flying||!battleScene.doorInRange())return;
+    doorArmed=false;battleScene.pressUp(); /* 還沒開放的門也要回話，說明為什麼進不去 */
+  }
   function aim(x,y){
     const now=performance.now(),up=-y>UP.deep&&Math.abs(x)<UP.lean*-y;
     if(!up){upOff();if(Math.abs(x)>.35)walkAt=now;if(y>-.45)doorArmed=true;return}
     if(battleScene?.flying){upOff();doorArmed=false;return} /* 往上飛時變回人形，要先放開再上推才進門 */
     if(battleScene?.hero?.body?.blocked.down&&keyGameActive()&&battleScene.doorInRange()){BattleInput.axisX=0;BattleInput.left=BattleInput.right=false} /* 正在推上：站定，不要滑出機關 */
-    if(upTimer||!doorArmed)return;
-    const wait=now-walkAt<UP.recent?UP.walked:UP.calm;
-    upTimer=setTimeout(()=>{
-      upTimer=0;
-      if(pid===null||!doorArmed||!keyGameActive()||battleScene.flying||!battleScene.doorInRange())return;
-      doorArmed=false;battleScene.pressUp(); /* 還沒開放的門也要回話，說明為什麼進不去 */
-    },wait);
+    if(upTimer||!doorArmed||!battleScene?.doorInRange?.())return;
+    flick=now-walkAt>=UP.recent;
+    upTimer=setTimeout(fireUp,flick?UP.calm:UP.walked);
   }
   function release(){upOff();walkAt=-1e9;pid=null;BattleInput.axisX=0;BattleInput.axisY=0;BattleInput.joyActive=false;
     BattleInput.left=BattleInput.right=false;base.classList.remove("active");setKnob(0,0);TouchLayout.homeJoy()}
@@ -2692,7 +2693,7 @@ updateSkillUI();
     aim(rawX,rawY);
   });
   ["pointerup","pointercancel","lostpointercapture"].forEach(t=>zone.addEventListener(t,e=>{
-    if(e.pointerId===pid){e.preventDefault();release()}}));
+    if(e.pointerId===pid){e.preventDefault();if(t==="pointerup"&&upTimer&&flick)fireUp();release()}}));
   zone.addEventListener("contextmenu",e=>e.preventDefault());
 })();
 /* 雙指按住搖桿時，第二指點擊 DOM 按鈕只會發 pointerup 而不會發 click，這裡補觸發避免靜默失效。 */
