@@ -84,7 +84,7 @@ class SaveLampPost{
     const bottom=h.body.bottom,R=SAVE_LAMP.reach;
     /* 狼衝一步跨很遠：看這一步掃過的範圍 */
     const near=Math.min(from,x)<=this.x+R&&Math.max(from,x)>=this.x-R&&bottom>this.base-SAVE_LAMP.above&&bottom<this.base+SAVE_LAMP.below;
-    if(near&&!this.inside)this.touch();
+    if(near&&!this.inside){this.touch();Talents.refill()}
     this.inside=near;
   }
   touch(){

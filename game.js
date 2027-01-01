@@ -70,8 +70,9 @@ function syncGear(){pruneGear();if(battleScene?.hero?.active)battleScene.applyGe
 function gearSets(list=wornGear()){const ids=new Set(list.map(g=>g.id));return GEAR_SETS.filter(t=>t.need.every(id=>ids.has(id)))}
 function gearMods(list=wornGear()){
  const m={...GEAR_BASE};
- for(const {mod} of [...list,...gearSets(list)])for(const [k,v] of Object.entries(mod))m[k]=GEAR_ADD.has(k)?m[k]+v:m[k]*v;
- return m}
+ const sets=gearSets(list);
+ for(const {mod} of [...list.map(g=>({mod:Temper.mod(g)})),...sets])for(const [k,v] of Object.entries(mod))m[k]=GEAR_ADD.has(k)?m[k]+v:m[k]*v;
+ return Temper.finish(m,list,sets)}
 const ABILITY_VERSION=1;
 const ABILITY_KEYS=[...Object.keys(RELICS),"airJump"];
 const ABILITY_SEARCH="在城裡找得到。";
@@ -1635,11 +1636,11 @@ function showMainEquipRefresh(){renderEquip()}
 /* ===== v65 裝備畫面：左邊是穿好裝備的角色與數值，右邊選部位、點一下就換上；沒拿到的看得到從哪裡來 ===== */
 let gearTab="weapon",gearPick=null,gearNew=new Set();
 function heroNumbers(m,weaponId,job=S.job){
- const j=JOBS[job],tune=WEAPON_TUNE[weaponId],w=tuneWeapon(WEAPONS[job],tune),base=WEAPONS[job],pct=v=>Math.round(v*100)+"%",lvl=levelMul(heroLv());
+ const j=JOBS[job],tune=Temper.tune(weaponId),w=tuneWeapon(WEAPONS[job],tune),base=WEAPONS[job],pct=v=>Math.round(v*100)+"%",lvl=levelMul(heroLv());
  const spell=tune?.magicCost||MAGIC[job].cost,rest=w.stages[2].rest*m.rest,power=w.stages[0].dmg/base.stages[0].dmg;
  return [["生命",heroMaxHp(m,job)],["攻擊",Math.round(j.atk*m.atk*power*lvl)],["攻速",pct(base.stages[0].dur/w.stages[0].dur)],
   ["暴擊率",pct(critRate(j.crit+m.crit+(tune?.crit||0)))],["暴擊傷害","×"+((j.critMul||2)+m.critMul).toFixed(1)],["受到傷害",pct(m.taken)],["移動",pct(m.speed)],
-  ["重擊喘息",(rest/1000).toFixed(2)+"秒"],["魔法傷害",pct(m.magic)],["魔法耗魔",Math.round(spell*m.cost)],["每秒回魔",8+m.regen],["掉寶機率","×"+(1+Math.min(m.luck,LOOT.luck)).toFixed(2).replace(/0$/,"")]]}
+  ["重擊喘息",(rest/1000).toFixed(2)+"秒"],["魔法傷害",pct(m.magic)],["魔法耗魔",Math.round(spell*m.cost*Talents.cost())],["每秒回魔",8+m.regen],["掉寶機率","×"+(1+Math.min(m.luck,LOOT.luck)).toFixed(2).replace(/0$/,"")]]}
 const num=v=>+String(v).replace(/[^\d.-]/g,""),better=(k,v,b)=>/受到傷害|喘息|耗魔/.test(k)?num(v)<num(b):num(v)>num(b);
 let eliteAgainAt=0;
 const MOB_NAME={skeleton:"骷髏兵",grimoire:"飛魔書",gargoyle:"石像鬼",imp:"信件小鬼",boss:"迷途信使","pro-01":"城門守衛","pro-02":"信使大廳守衛","pro-03":"地圖室守衛","pro-04":"分揀室守衛","pro-05":"回信室守衛","ch1-stack":"疊石庭守衛","ch1-frames":"懸門畫廊守衛","ch1-giant":"石巨人之廳守衛"};
@@ -1653,16 +1654,16 @@ function renderEquip(){
  const tabs=[...GEAR_SLOTS,["relic","變身"],["level","等級"]].map(([slot,label])=>{
   const g=slot==="relic"||slot==="level"?null:gearById(wornId(slot)),n=GEAR.filter(x=>x.slot===slot&&(!x.job||x.job===S.job)&&gearNew.has(x.id)).length;
   const img=slot==="relic"?"assets/hd94/ui/ico-wolf.webp":g?gearIcon(g):"";
-  return `<button type="button" role="tab" data-gear-tab="${slot}" class="gear-tab${slot===gearTab?" on":""}" aria-selected="${slot===gearTab}" onclick="gearTabSet('${slot}')">${img?`<img src="${img}" alt="">`:slot==="level"?`<i class="gear-lvico">${heroLv()}</i>`:`<i class="gear-none"></i>`}<span>${label}${n?`<sup>${n}</sup>`:""}</span></button>`}).join("");
+  return `<button type="button" role="tab" data-gear-tab="${slot}" class="gear-tab${slot===gearTab?" on":""}${slot==="level"&&Talents.pending().length?" talent-dot":""}" aria-selected="${slot===gearTab}" onclick="gearTabSet('${slot}')">${img?`<img src="${img}" alt="">`:slot==="level"?`<i class="gear-lvico">${heroLv()}</i>`:`<i class="gear-none"></i>`}<span>${label}${n?`<sup>${n}</sup>`:""}</span></button>`}).join("");
  const card=g=>{const on=gearWorn(g.id);
-  return `<button type="button" class="gear-card r${g.rare}${on?" on":""}${g===pick?" pick":""}" data-gear="${g.id}" aria-pressed="${on}" onclick="pickGear('${g.id}')"><img src="${gearIcon(g)}" alt=""><b>${g.name}</b><em>${g.good}</em>${on?`<i class="gear-tag">穿著</i>`:gearNew.has(g.id)?`<i class="gear-tag new">新</i>`:""}</button>`};
+  return `<button type="button" class="gear-card r${g.rare}${on?" on":""}${g===pick?" pick":""}" data-gear="${g.id}" aria-pressed="${on}" onclick="pickGear('${g.id}')"><img src="${gearIcon(g)}" alt=""><b>${g.name}</b><em>${g.good}</em>${Temper.badge(g.id)}${on?`<i class="gear-tag">穿著</i>`:gearNew.has(g.id)?`<i class="gear-tag new">新</i>`:""}</button>`};
  const relics=()=>Object.entries(RELICS).map(([k,r])=>{const un=relicUnlocked(k),lv=relicLevel(k);
   return `<div class="gear-relic${un?"":" locked"}"><img src="assets/hd94/ui/ico-${k}.webp" alt=""><p><b>${r.form}・${r.name}</b><em>${un?r.tiers[lv-1].desc:"還沒拿到，"+ABILITY_SEARCH+`<i>${ABILITY_LURE[k]}</i>`}</em></p>
    <span class="gear-lv">${gearTrial()&&un?[1,2,3].map(n=>`<button type="button" class="${n===lv?"on":""}" aria-pressed="${n===lv}" aria-label="${r.form} 等級 ${n}" onclick="setTrialLevel('${k}',${n})">${n}</button>`).join(""):un?"Lv"+lv+(lv<3?`<button type="button" class="up" aria-label="${r.form} 升到 Lv ${lv+1}" onclick="upgradeRelic('${k}')" ${(S.moonShards||0)>=UPGRADE_COST?"":"disabled"}>升級・${UPGRADE_COST} 碎片</button>`:""):""}</span></div>`}).join("");
  const detail=g=>{if(!g)return `<div class="gear-detail"><p><span>還沒有打到這個部位的裝備。打倒怪物、守衛和 Boss 都有機會掉。</span></p></div>`;
   const on=gearWorn(g.id),set=gearSetOf(g.id),mate=set&&gearById(set.need.find(id=>id!==g.id));
   const act=on&&!["charm","aura"].includes(g.slot)?"":`<button type="button" class="${on?"":"primary"}" onclick="pickGear('${g.id}')">${on?"卸下":"換上"}</button>`;
-  return `<div class="gear-detail r${g.rare}"><p><b>${g.name}</b><small>${GEAR_RARE[g.rare].name}</small><span class="${g.base?"":"plus"}">${g.good}</span>${g.bad?`<span class="minus">${g.bad}</span>`:""}${set&&gearOwned(mate)?`<span class="set${sets.includes(set)?" on":""}">搭配「${mate.name}」：${set.desc}</span>`:""}<span class="from">${gearFrom(g)}</span></p>${act}</div>`};
+  return `<div class="gear-detail r${g.rare}"><p><b>${g.name}</b><small>${GEAR_RARE[g.rare].name}</small><span class="${g.base?"":"plus"}">${g.good}</span>${g.bad?`<span class="minus">${g.bad}</span>`:""}${Temper.note(g)}${set&&gearOwned(mate)?`<span class="set${sets.includes(set)?" on":""}">搭配「${mate.name}」：${set.desc}</span>`:""}<span class="from">${gearFrom(g)}</span></p>${act}${Temper.button(g)}</div>`};
  const pool=forgePool(S.loot,gearTab,S.job),cost=forgeCost(pool);
  el.innerHTML=`<section class="gear-hero" aria-label="角色與數值">
   <h3>${j.name}・Lv ${heroLv()}<small>${sets.map(t=>"套裝・"+t.name).join(" ")}</small></h3>
@@ -1685,7 +1686,7 @@ function levelPane(){
  const next=trial?"試用等級中，不累積經驗；按「實際」回到練到的 Lv "+h.lv:lv>=max?"已經滿級":lv>=cap?(h.xp<heroNeed(lv)-1?"還能再存 "+(heroNeed(lv)-1-h.xp)+" 經驗；":"經驗存滿了；")+"目前最高 Lv "+cap+(heroCap(validLit(S.lit).length+1,lv)>cap?"，再點亮一間房可到 Lv "+heroCap(validLit(S.lit).length+1):"，要再點亮更多房間才能提高"):"再 "+(heroNeed(lv)-h.xp)+" 經驗升級；目前最高可到 Lv "+cap;
  return `<div class="level-pane"><div class="level-top"><b class="level-now${lv>=max?" lv-max":""}">Lv ${lv}</b><div><div class="level-bar" role="progressbar" aria-label="戰鬥經驗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bar.pct}"><i style="width:${bar.pct}%"></i></div><p>${next}</p></div></div>
   <p class="level-gain">打倒怪物、點亮房間、擊破封印都有經驗。每升一級生命與攻擊各 +2%，並回滿生命與魔力。目前累計：生命 ${pct(lv)}、攻擊 ${pct(lv)}</p>
-  <ol class="level-perks">${LEVEL_PERKS.map(([at,text])=>`<li class="${lv>=at?"on":""}"><b>Lv ${at}</b>${text}</li>`).join("")}</ol>
+  ${Talents.pane()}
   ${TRIAL.on?`<div class="gear-lv level-trial" role="group" aria-label="試用等級"><span>測試期間試等級</span><button type="button" class="${trial?"":"on"}" aria-pressed="${!trial}" onclick="setTrialHeroLv(0)">實際</button>${HERO_LEVEL.trial.map(n=>`<button type="button" class="lv ${n===trial?"on":""}" aria-pressed="${n===trial}" onclick="setTrialHeroLv(${n})">${n}</button>`).join("")}</div>`:""}</div>`}
 /* 畫出穿好裝備的角色：和場上同一張待機圖、同一個握點、同一套換色 */
 const dollImages=new Map();const dollFails=new Map();let DOLL_WAIT_MS=18000;
@@ -1733,7 +1734,7 @@ async function drawDoll(){
  const charm=tone("charm");if(charm){glow(X-104,Y-232,40,40,charm,spirit?.5:1);glow(X-104,Y-232,13,13,"#ffffff",spirit?.25:.95)}
  if(spirit)ctx.drawImage(spirit,X-128,Y-256,48,48);
 }
-function gearTabSet(slot){gearTab=slot;gearPick=null;renderEquip();$("equip").querySelector(`[data-gear-tab="${slot}"]`)?.focus({preventScroll:true})}
+function gearTabSet(slot){gearTab=slot;gearPick=null;Talents.armed=0;renderEquip();$("equip").querySelector(`[data-gear-tab="${slot}"]`)?.focus({preventScroll:true})}
 function gearChanged(focus){save();battleScene?.applyGear?.();updateSkillUI();renderEquip();
  if(focus)$("equip").querySelector(focus)?.focus({preventScroll:true})}
 /* 點裝備卡：有的就換上；光靈與光環再點一次卸下；沒有的只看說明 */
@@ -1920,6 +1921,7 @@ function exportCSV(){syncClass();const c=currentLesson();
  csv+="裝備,"+(S.equipment||[]).map(it=>[it.slot,it.name,it.room].join(":")).join("|")+"\n";
  csv+="裝備庫,"+csvCell(JSON.stringify(S.loot))+"\n";
  csv+="戰鬥等級,"+S.hero.lv+","+S.hero.xp+"\n";
+ csv+="升級強化,"+csvCell(JSON.stringify({picks:S.hero.picks,spent:S.hero.spent}))+"\n";
  csv+="Boss結算,"+(S.bossSubmit?csvCell(JSON.stringify(S.bossSubmit)):"")+"\n";
  csv+="能力版本,"+c.abilityVersion+"\n";
  csv+="遺物,"+ABILITY_KEYS.map(k=>k+":"+Number(abilityOwned(k))).join("|")+"\n";
@@ -1973,7 +1975,7 @@ $("csvFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!
   rows.forEach((r,i)=>{if(r.every(cell=>!cell.trim()))return;
    if(r[0]==="日期"||/^#.*存檔（匯入可還原）$/.test(r[0]))return; /* 新舊遊戲名存檔標記都接受 */
    if(r[0]==="座號"&&r[1]==="總EXP"){section="exp";return}
-   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","Boss已見題","座號範圍","已點座號","線索","裝備","裝備庫","戰鬥等級","Boss結算","能力版本","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文","探索關卡","換職業機會","學習紀錄"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
+   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","Boss已見題","座號範圍","已點座號","線索","裝備","裝備庫","戰鬥等級","Boss結算","能力版本","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文","探索關卡","換職業機會","學習紀錄","升級強化"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
    if(section==="exp"&&/^\d+$/.test(r[0]))exp[r[0]]=+r[1]||0;
    else if(section==="log"){
     const date=csvDay(r[0],"第 "+(i+1)+" 列的日期");
@@ -2034,6 +2036,7 @@ $("csvFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!
   if(kv["裝備"])c.equipment=kv["裝備"].join(",").split("|").filter(Boolean).map(x=>{const[a,b,room]=x.split(":");return{slot:a,name:b,room}});
   if(kv["裝備庫"]){try{c.loot=validLoot(JSON.parse(kv["裝備庫"][0]))}catch{c.loot=freshLoot()}}
   if(kv["戰鬥等級"])c.hero=validHero({lv:kv["戰鬥等級"][0],xp:kv["戰鬥等級"][1]});
+  if(kv["升級強化"]){try{c.hero=validHero({...c.hero,...JSON.parse(kv["升級強化"][0])})}catch{}}
   if(kv["Boss結算"]?.[0])c.bossSubmit=submission;
   const parseKvList=(v)=>{const o={};(v||[]).join(",").split("|").filter(Boolean).forEach(x=>{const i=x.indexOf(":");if(i>0)o[x.slice(0,i)]=x.slice(i+1)});return o};
   if(kv["遺物"]){const o=parseKvList(kv["遺物"]);for(const k of ABILITY_KEYS)if(o[k]==="0"||o[k]==="1")c.relics[k]=o[k]==="1"}
@@ -4790,18 +4793,18 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     BattleInput.used=true;this.atkBufferUntil=0;this.comboQueued=false;
     return true;
   }
-  weapon(){return this.arm?.weapon||this.cfg.stats.weapon||WEAPONS.builder}
+  weapon(){return Talents.weapon(this.arm?.weapon||this.cfg.stats.weapon||WEAPONS.builder)}
   /* 目前拿的武器：g＝裝備資料、tune＝效果與數值、weapon＝調整後的三段普攻 */
   setArm(){
-    const g=gearById(wornId("weapon",this.cfg.jobKey))||gearById("w-"+this.cfg.jobKey+"-0"),tune=WEAPON_TUNE[g.id]||null;
+    const g=gearById(wornId("weapon",this.cfg.jobKey))||gearById("w-"+this.cfg.jobKey+"-0"),tune=Temper.tune(g.id);
     this.arm={g,tune,fx:tune?.fx||"",weapon:tuneWeapon(WEAPONS[this.cfg.jobKey],tune)};
   }
   /* v64 穿脫裝備立即生效：血量照原本的比例換算，不會因此倒下或回滿 */
   prepareWeapon(id){return this.loadSceneImage(weaponTexture(id,this.cfg.sheet),weaponFile(id,this.cfg.sheet))}
   applyGear(){
-    const rate=this.maxhp?this.hp/this.maxhp:1,old=this.arm.g.id;
+    const rate=this.maxhp?this.hp/this.maxhp:1,old=this.arm.g.id+(this.arm.tune?.temper||0);
     this.setArm();
-    if(this.arm.g.id!==old){ /* 換武器：手上的招式先收掉，動作節奏換成新武器的 */
+    if(this.arm.g.id+(this.arm.tune?.temper||0)!==old){ /* 換武器：手上的招式先收掉，動作節奏換成新武器的 */
       this.clearClassActions();this.clearAttacks();this.clearQuake();this.empower=null;
       this.atkPoseUntil=0;this.comboStage=-1;this.comboQueued=false;this.atkBufferUntil=0;
       this.buildMotion();this.heroVisualFrame=null;this.restoreHeroIdle();
@@ -4815,7 +4818,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     });
     this.drawHud();this.updateCooldownUI(); /* 魔法鍵上的耗魔跟著換 */
   }
-  spellCost(){return Math.round((this.arm.tune?.magicCost||MAGIC[this.cfg.jobKey].cost)*this.gear.cost)}
+  spellCost(){return Math.round((this.arm.tune?.magicCost||MAGIC[this.cfg.jobKey].cost)*this.gear.cost*Talents.cost())}
   spellCd(){return this.arm.tune?.magicCd||MAGIC[this.cfg.jobKey].cd}
   moveAxis(){
     const keys=(KeyInput.isDown("right")?1:0)-(KeyInput.isDown("left")?1:0);
@@ -5833,8 +5836,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   orbAimY(y,{top,bottom}){const h=bottom-top;return Phaser.Math.Clamp(y,top+h*.12,bottom-h*.2)}
   /* 法球撞上目標：停下、在接觸點爆開，光、震動、停格與聲音同一刻發生。 */
-  fxMagicHit(x,y,face,stage,from){
-    const size=[140,162,232][stage]||140,reduced=this.fxReduced;
+  fxMagicHit(x,y,face,stage,from,wide=1){
+    const size=([140,162,232][stage]||140)*wide,reduced=this.fxReduced;
     if(from&&!reduced){ /* 最後一小段路補成光痕，近身或掉幀時也看得到法球飛過去 */
       const g=this.add.graphics().setDepth(12),dx=x-from.x,dy=y-from.y,len=Math.hypot(dx,dy)||1,w=[9,11,16][stage];
       for(const [k,c,a] of [[1,this.tone(0,0x8a45f0),.6],[.45,this.tone(1,0xf0dcff),.95]])
@@ -6368,6 +6371,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     this.resetHeroLean();this.gait.lean=0; /* 跑步接攻擊：第一幀就不帶步態傾斜 */
     if(!motion?.isAir)this.heroAttackLean=this.tweens.add({targets:this,heroLean:Phaser.Math.DegToRad(this.face*(stage===1?-8:7+stage*2)),
       duration:Math.min(150,tm.dur*.35),yoyo:true,ease:"Quad.Out"});
+    Talents.swing(this);
     this.updateCooldownUI();
   }
   updateHeroAttackFrame(time){
@@ -7333,7 +7337,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const end=g.fwd+travel,front=x+face*end;
     const start=Math.min(root.fwd,end-8),headY=foot+root.dy;
     const edge=hit.stopX===undefined?front:face>0?Math.min(front,hit.stopX):Math.max(front,hit.stopX);
-    const floorY=foot-2,cy=floorY-13,depth=hit.stage===2?40:33;
+    const floorY=foot-2,cy=floorY-13,depth=(hit.stage===2?40:33)*(r.wide||1);
     const span=end-start,tick=Phaser.Math.Linear(10,depth,e);
     const point=(dx,y)=>({x:face>0?Math.min(x+dx,edge):Math.max(x-dx,edge),y:Math.min(y,foot+2)});
     const polys=[];
@@ -8050,7 +8054,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       const dx=Math.max(b.left-x,0,x-b.right),dy=Math.max(b.top-y,0,y-b.bottom),ahead=((b.left+b.right)/2-x)*face>-w/2;
       return radius>0&&ahead&&Math.hypot(dx,dy*1.25)<=radius;
     };
-    this.fxMagicHit(x,y,face,hit.stage,(x-from.x)*face>0?from:null);
+    this.fxMagicHit(x,y,face,hit.stage,(x-from.x)*face>0?from:null,this.weapon().stages[hit.stage].wide);
     if(hit.stage===2&&first.m!==this.boss&&!first.m.getData("fly"))this.fxDust(x,box.bottom+2,1.6,.6); /* 塵土揚在怪物腳下 */
     this.magicBlast=hit;hit.direct=first.m;
     try{this.hitAttackTargets(hit,t=>t===first.m||inBlast(t)||(t.isBossLetter||!t.body)&&reaches(t))}
@@ -8064,7 +8068,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const line=this.foes().filter(m=>bodies.has(m)&&!m.isBossLetter&&m.body.enable&&!hit.hitSet.has(m)&&reaches(m)).sort((a,b)=>(bodies.get(a)[edge]-bodies.get(b)[edge])*face);
     this.magicBlast=hit;
     try{for(const m of line){
-      const b=bodies.get(m);hit.dmgMul=base*(1+.1*(hit.pierced||0));hit.pierced=(hit.pierced||0)+1;
+      const b=bodies.get(m);hit.dmgMul=base*(1+.1*(this.arm.tune?.k||1)*(hit.pierced||0));hit.pierced=(hit.pierced||0)+1;
       this.fxMagicHit((b.left+b.right)/2,this.orbAimY(hit.fly.y,b),face,hit.stage===2?1:0,null);
       this.hitAttackTargets(hit,t=>t===m);
     }}finally{this.magicBlast=null}
@@ -8072,12 +8076,12 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     return false;
   }
   hitAttackTargets(hit,touches){
-    const st=this.cfg.stats,G=this.gear,arm=this.armStrike(hit),landed=[],critOf=t=>!!arm.boost||Math.random()<critRate(st.crit+G.crit+arm.crit+(arm.fx==="frost"&&this.chilled(t)?.15:0),hit.stage===2&&!hit.spell),
+    const st=this.cfg.stats,G=this.gear,arm=this.armStrike(hit),landed=[],critOf=t=>!!arm.boost||Math.random()<critRate(st.crit+G.crit+arm.crit+(arm.fx==="frost"&&this.chilled(t)?.15*(this.arm.tune?.k||1):0),hit.stage===2&&!hit.spell),
       critMul=(st.critMul||2)+G.critMul,low=this.hp<this.maxhp*.4,up=!this.hero.body.blocked.down&&!this.hero.body.touching.down,
-      power=G.atk*this.lvMul*(hit.spell?G.magic:1)*(hit.spell?1:1+(low?G.rage:0)+(up?G.air:0)); /* 低血與跳擊相加，不連乘；魔法不吃 */
+      power=(G.atk+Talents.atk(this,hit))*this.lvMul*(hit.spell?G.magic*Talents.ultMul(this):1)*(hit.spell?1:1+(low?G.rage:0)+(up?G.air:0)); /* 低血與跳擊相加，不連乘；魔法不吃 */
     this.breaking=!!hit.spell||hit.stage===2; /* 重擊與魔法打得斷菁英怪的招式 */
     this.blinkStrike=!!hit.blink; /* 瞬殺的斬弧自己演，不疊通用星爆與光環 */
-    this.gearShield=Math.max(G.shield,hit.spell?G.magic:1); /* 取較大的一個，不連乘：Boss 護盾不會兩下就破 */
+    this.gearShield=Math.max(G.shield,hit.spell?G.capMagic??G.magic:1); /* 取較大的一個，不連乘：Boss 護盾不會兩下就破 */
     for(const target of this.foes()){
       if(!target?.body?.enable||hit.hitSet.has(target)||!touches(target))continue;
       hit.hitSet.add(target);
@@ -8323,6 +8327,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         playSfx("hit",{light:true,guard:true});
         this.fxSpark(this.hero.x+this.face*30,this.hero.body.center.y-8,.85,0xffd76a,.5);
         if(this.arm.fx==="counter")this.empowerUp("counter");
+        Talents.blocked(this);
       }
       this.dash.guardAt=now;
       return;
@@ -8334,7 +8339,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(this.gear.dodge&&Math.random()<this.gear.dodge){
       this.invulnUntil=now+700;this.gearText("呱！","#ffe27a",160);this.fxDust(this.hero.x,this.hero.body.bottom+2,1.2,.7);playSfx("dash");return}
     if(this.gear.thorn){this.thornBack();if(this.ended||this.quest?.phase==="won"||this.bossFight?.locked)return} /* 反傷剛好打贏或破盾：算玩家贏，這一下不再扣血 */
-    dmg=Math.max(1,Math.round(dmg*this.gear.taken*(this.arm.fx==="meteor"&&this.dash?.hold==="charge"?.7:1)));
+    dmg=Math.max(1,Math.round(dmg*this.gear.taken*Talents.ward(this)*(this.arm.fx==="meteor"&&this.dash?.hold==="charge"?.7:1)));
     if(this.cast&&this.form==="人"&&this.hp>dmg){ /* v60 施放大絕中挨打照樣扣血，但招式不中斷、人不被打退 */
       this.invulnUntil=now+900;this.hp-=dmg;playSfx("hurt");
       this.fxSpark(this.hero.x,this.hero.body.center.y,.9);
@@ -8382,7 +8387,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   die() {
     if(this.quest?.phase==="won"){this.hp=Math.max(1,this.hp);return} /* 已經打贏就不會再倒下 */
-    if(this.phoenix())return;
+    if(Talents.endure(this)||this.phoenix())return;
     if(typeof Carry!=="undefined")Carry.cancel(); /* 倒下：手上的東西回到原位 */
     HeroDown.clear(this);
     resetBattleInput();resetSceneKeys();this.clearAttacks();this.clearElites();this.clearMoreFoes?.();
@@ -8411,7 +8416,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if(!this.bossFight&&!this.quest)this.tweens.add({targets:this.hero,y:GROUND_Y-26,duration:650});
     }
     const rise=()=>LoopGuard.must(() => {
-      this.riseNow=null;
+      this.riseNow=null;Talents.refill();
       if(spot)SaveLamp.respawn(this,spot);
       else if(this.mode==="battle")this.finish("倒下讀檔重打");
       else if(this.bossFight){this.dead=false;this.hp=this.maxhp;this.heroVisual.clearTint();this.resetHeroLean();this.restoreHeroIdle();
@@ -8772,6 +8777,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     const manaRate=af?wolfDrain:V23Logic.manaRate(this.form,fst,this.batRising)+(this.form==="人"?this.gear.regen:0)+charge;
     const manaBefore=this.mana;
     this.mana=Math.max(0,Math.min(100,this.mana+manaRate*Math.min(delta||16,250)/1000));
+    Talents.update(this);
     if(charge)this.updateChargeText(this.dash,time,this.mana-manaBefore);
     if(this.mana<=0&&this.flying)this.revertForm("mana");
     this.updateCooldownUI();

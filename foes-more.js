@@ -906,8 +906,8 @@ const MORE_SCENE={
     if(!M.pit&&!M.def.fly&&!M.perch&&M.def!==MORE_FOES.portrait)m.body.setAllowGravity(true);
     this.morePose(m,"fall");
     if(M.ambushed){ /* 識破寶箱怪：多一片鍛造碎片（S＝存檔） */
-      M.ambushed=false;S.loot.scraps+=1;save();
-      this.floatText(m.x,m.y-90,"鍛造碎片 +1","#ffe694",22);
+      M.ambushed=false;const n=Temper.scrapMul();S.loot.scraps+=n;save();
+      this.floatText(m.x,m.y-90,"鍛造碎片 +"+n,"#ffe694",22);
     }
     if(m.getData("kind")==="inkslime"&&!M.small)this.splitSlime(m);
   },

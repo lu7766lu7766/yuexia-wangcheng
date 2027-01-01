@@ -220,7 +220,7 @@ class RestRoom{
         s.fxBurst(hx+Phaser.Math.Between(-30,30),GROUND_Y-6,{n:1,dir:-Math.PI/2,spread:.4,speed:[90,220],grav:-90,colors:[0xffffff,0xd9f0ff,0xffe2a0],ttl:[620,1100],scale:1.1,shrink:.5})}
     },onComplete:()=>{
       s.hp=s.maxhp;s.mana=mpMax;s.drawHud();this.flow=0;
-      if(typeof Castle!=="undefined"){Castle.resetPhoenix();this.drunk()} /* 歇腳間補滿：恢復鳳凰羽，記下在哪一間喝的 */
+      Talents.refill();if(typeof Castle!=="undefined"){Castle.resetPhoenix();this.drunk()} /* 歇腳間補滿：恢復不倒與鳳凰羽，記下在哪一間喝的 */
       playCue("heart-heal");s.fxRing(s.hero.x,s.hero.body.center.y,0xbfe0ff,2);s.fxPillar(s.hero.x,1.3);
       s.tweens.add({targets:col,alpha:0,duration:420,onComplete:()=>col.destroy()});
       save();const kept=flushAuto();
@@ -229,9 +229,8 @@ class RestRoom{
   }
   drunk(){Castle.world().rest={zone:CASTLE.trunkZone,room:"rest",id:"rest-hall"};if(typeof SaveLamp!=="undefined")SaveLamp.spring()}
   menu(kept){
-    const note="想換職業隨時可以換，等級和裝備都帶得走。";
-    const list=[["存到紀錄格",()=>openSlots("save")],["換職業",()=>openJobPanel()]];
-    list.push(["繼續冒險",null]);
+    const note="想換職業隨時可以換，等級和裝備都帶得走；升級強化也可以免費重選。";
+    const list=[["換職業",()=>openJobPanel()],["重選強化",()=>Talents.openPicks()],["繼續冒險",null]];
     QuestUi.card("月光泉",`<p>血和魔力都補滿了${kept?"，進度也自動存好了":""}。</p><p class="q-hint">${note}</p>`,list,"is-rest");
   }
   update(time,dt){this.board(time,dt);this.shimmer(time,dt)}
