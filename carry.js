@@ -157,5 +157,5 @@ const Carry=(()=>{
   }
   const canPutFromAttack=s=>held?.scene===s&&s.time.now-held.pickedAt>=400;
   const busy=()=>!!holding()||falling.size>0;
-  return {load,pick,drop,settle,cancel,holding,pose,nag,canPutFromAttack,busy,HANDS,held:HELD};
+  return {load,poseOf,pick,drop,settle,cancel,holding,pose,nag,canPutFromAttack,busy,HANDS,held:HELD};
 })();
