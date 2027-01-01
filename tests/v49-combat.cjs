@@ -137,7 +137,7 @@ for (const [gender, suffix] of [['男版', 'm'], ['女版', 'f']]) {
 }
 
 test('v49 三職業新圖時序：各格 33–120ms，總時長在 v48 的 10% 內', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8');
+  const src = require('../tools/game-source.cjs').gameSource();
   const m = src.match(/\/\*NEW_JSON_BEGIN\*\/(.*?)\/\*NEW_JSON_END\*\//s);
   assert.ok(m);
   const data = JSON.parse(m[1]);
@@ -161,7 +161,7 @@ test('v49 三職業新圖時序：各格 33–120ms，總時長在 v48 的 10% �
 });
 
 test('v49 近戰命中窗不早於揮出：窗口開始時武器端已在身前，且比蓄力格更靠前', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'game.js'), 'utf8');
+  const src = require('../tools/game-source.cjs').gameSource();
   const data = JSON.parse(src.match(/\/\*NEW_JSON_BEGIN\*\/(.*?)\/\*NEW_JSON_END\*\//s)[1]);
   const stagesOf = job => [...src.match(new RegExp('\\n ' + job + ':\\{cd:.*?\\n(?= \\w+:\\{|\\};)', 's'))[0]
     .matchAll(/\{dur:(\d+),startup:(\d+),span:(\d+)/g)].map(m => m.slice(1).map(Number));

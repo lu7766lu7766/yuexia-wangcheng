@@ -61,8 +61,8 @@ def read(name):
 
 
 def game_tables():
-    """從 game.js 讀出各格的站高：遊戲用它決定縮放，頭的大小也照它換算。"""
-    src = read("game.js")
+    """從 game.js 與 game-*.js 讀出各格的站高：遊戲用它決定縮放，頭的大小也照它換算。"""
+    src = "".join(read(f) for f in re.findall(r'<script\b[^>]*?\ssrc="(game(?:-[a-z0-9]+)*\.js)', read("index.html")))
     new = json.loads(re.search(r"/\*NEW_JSON_BEGIN\*/(.*?)/\*NEW_JSON_END\*/", src, re.S).group(1))
     air = re.search(r"const HERO_AIR_ATTACK=\{(.*?)\n\};", src, re.S).group(1)
     air = re.sub(r"(?<![\d.])(-?)\.(\d)", r"\g<1>0.\2", air)  # JS 的 .55 在 JSON 要寫 0.55

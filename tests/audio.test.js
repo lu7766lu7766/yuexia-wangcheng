@@ -8,7 +8,6 @@ const vm = require("node:vm");
 const { spawn } = require("node:child_process");
 
 const ROOT = path.resolve(__dirname, "..");
-const GAME_JS_PATH = path.join(ROOT, "game.js");
 
 /* ============================================================================
    Helper: Minimal DOM + Configurable Mock WebAudio Sandbox for Node Unit Tests
@@ -314,7 +313,7 @@ function createMockAudioEnv(options = {}) {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
 
-  const src = fs.readFileSync(path.join(ROOT, "prologue.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "gear.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "temper.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "talents.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "hats.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "level.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "teacher.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "slots.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "gates.js"), "utf8") + "\n" + fs.readFileSync(GAME_JS_PATH, "utf8");
+  const src = fs.readFileSync(path.join(ROOT, "prologue.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "gear.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "temper.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "talents.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "hats.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "level.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "teacher.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "slots.js"), "utf8") + "\n" + fs.readFileSync(path.join(ROOT, "gates.js"), "utf8") + "\n" + require("../tools/game-source.cjs").gameSource();
   // Expose internal state helpers for unit inspection at end of script
   vm.runInContext(
     src + `\n;window.__test = { AudioSfx, getCtx: () => audioCtx, isMuted: () => muted, playSfx, toggleMute, refreshMuteUI, openRoom, showBoss, finishRoom, revealAnswer, S, ROOMS, Teacher };`,

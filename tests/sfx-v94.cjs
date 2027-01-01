@@ -9,7 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const SFX_FILES = JSON.parse(read('game.js').match(/\/\*SFX\*\/([\s\S]*?)\/\*SFX\*\//)[1]);
+const SFX_FILES = JSON.parse(require('../tools/game-source.cjs').gameSource().match(/\/\*SFX\*\/([\s\S]*?)\/\*SFX\*\//)[1]);
 const sfxRel = (name, i) => `assets/sfx${SFX_FILES[name].v}/${name}-${i}.${SFX_FILES[name].x || 'wav'}`;
 const sfxFile = (name, i) => path.join(root, sfxRel(name, i));
 /* 之後由別人加的 13 種怪 */

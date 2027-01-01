@@ -6,10 +6,11 @@ const fs = require('node:fs');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..'), dirOf = name => `assets/sfx${FILES[name].v || 58}`;
-const FILES = JSON.parse(fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
+const { gameSource, gameFiles } = require('../tools/game-source.cjs');
+const FILES = JSON.parse(gameSource().match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
 
 /* v77 依情境命名的聲音：程式裡 playCue("名稱") 用到的全部 */
-const CUES = [...new Set(['game.js', 'quest.js', 'quest-foes.js', 'boss.js', 'boss-nameless.js', 'level.js', 'gear.js', 'slots.js', 'music.js', 'carry.js', ...fs.readdirSync(ROOT).filter(f => /^zones?[-.].*js$|^puzzle-.*js$/.test(f))]
+const CUES = [...new Set([...gameFiles(), 'quest.js', 'quest-foes.js', 'boss.js', 'boss-nameless.js', 'level.js', 'gear.js', 'slots.js', 'music.js', 'carry.js', ...fs.readdirSync(ROOT).filter(f => /^zones?[-.].*js$|^puzzle-.*js$/.test(f))]
   .flatMap(f => [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/(?:playCue|zoneSfx(?:Hold)?)\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/"([a-z]+(?:-[a-z]+)+)"/g)].map(x => x[1]))))];
 
 async function open(t, job, { noFiles = false } = {}) {
