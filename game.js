@@ -431,7 +431,7 @@ function statBar(cls,label,val,max,show){return `<div class="stat ${cls}"><span>
 function heroSheetOf(job,gender){return "hero-"+job+"-"+(gender==="男版"?"m":"f")}
 function portrait(job){
  const art=job+"-"+(pickedGender==="男版"?"m":"f");
- return `<img class="portrait-art" data-art="${art}" src="assets/hd14/portrait-${art}.webp" decoding="sync" alt="">`;
+ return `<img class="portrait-art" data-art="${art}" src="${heroPortrait(art)}" decoding="sync" alt="">`;
 }
 function renderPreview(){const j=JOBS[pickedJob];
  $("heroPreview").innerHTML=portrait(pickedJob);
@@ -1192,9 +1192,11 @@ const KeyInput=(()=>{
 function isTyping(){return !!document.activeElement?.closest?.("input,textarea,select,[contenteditable]:not([contenteditable=false])")}
 /* 標題只等選角與每一間房都用得到的素材；戰鬥貼圖由所選角色和所在場景決定。
    舊長廊的石牆與亮門、Boss 門大地圖上看不到，等真的進到用得到的場景才抓（preload）。 */
+/* 立繪：這三張的舊圖右邊夾到別張圖的碎片，用清乾淨的版本。要立繪一律問這裡。 */
+function heroPortrait(art){return /^(mechanic-[fm]|appraiser-m)$/.test(art)?"assets/story/hero-"+art+".webp":"assets/hd14/portrait-"+art+".webp"}
 const CRITICAL_ASSETS=[
  "assets/hd94/ui/menu-castle.webp","assets/hd12/select-hall.webp","assets/hd13/floor-hd.webp","assets/hd94/props/door.webp",
- ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].map(g=>`assets/hd14/portrait-${j}-${g}.webp`)),
+ ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].map(g=>heroPortrait(j+"-"+g))),
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`)
 ];
 const HERO_DIR="assets/hd65/";
@@ -1217,7 +1219,7 @@ function loadOneAsset(src){return new Promise((resolve,reject)=>{
   const fail=()=>{clearTimeout(timer);if(++tries<3)setTimeout(attempt,400*tries);else reject(src)};
   im.onload=()=>{if(settled)return;settled=true;clearTimeout(timer);
     // 只解碼選角的六張小立繪，角色動畫長圖仍由 Phaser 按需載入。
-    if(src.includes("/portrait-")&&im.decode)im.decode().then(resolve,resolve);
+    if(/\/(portrait|hero)-/.test(src)&&im.decode)im.decode().then(resolve,resolve);
     else resolve()};
   im.onerror=()=>{if(!settled){settled=true;fail()}};
   im.src=src+(tries?"?retry="+tries:"")};attempt()})}

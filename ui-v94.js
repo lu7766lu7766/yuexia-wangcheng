@@ -29,7 +29,7 @@ const UI94=(()=>{
  }
 
  /* ---------- 角色頁 ---------- */
- const portraitSrc=(job,gender)=>"assets/hd14/portrait-"+(JOBS[job]?job:"builder")+"-"+(gender==="男版"?"m":"f")+".webp";
+ const portraitSrc=(job,gender)=>heroPortrait((JOBS[job]?job:"builder")+"-"+(gender==="男版"?"m":"f"));
  function whereText(){
   if(typeof bossArenaOn!=="undefined"&&bossArenaOn)return "迷途信使・封印戰";
   if(!castleHere())return "信使長廊";

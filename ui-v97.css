@@ -22,7 +22,7 @@
 
 /* ---------- 面板標題 ---------- */
 .help-panel .help-card>h2:has(.cap){border:0!important;border-image:none!important;padding:0 1.2em .1em 0!important;min-width:0!important;letter-spacing:0!important;text-indent:0!important;overflow:visible!important;line-height:1.1!important}
-.help-panel .help-card>h2 small{margin-left:3em;letter-spacing:.04em;vertical-align:baseline}
+.help-panel .help-card>h2 small{margin-left:44px;letter-spacing:.04em;vertical-align:baseline}
 #scr-select>h2:has(>.cap){letter-spacing:0!important;text-indent:0!important;align-self:center}
 #scr-select>h2>.dia{display:none!important}
 
@@ -42,7 +42,15 @@
 #scr-title .title-main button:not(.title-back):is(:hover,:focus-visible){transform:translateX(8px)!important;filter:none!important}
 #scr-title .title-main button:not(.title-back):is(:hover,:focus-visible) .cap{color:#ffe9a8!important}
 :is(#scr-title .title-main button,.ui-char-nav button):is(:hover,:focus-visible) .cap>i{box-shadow:0 0 0 1.5px #ffe3a0,0 0 14px #eab64fb0}
-#scr-title .title-main .title-back{margin-left:calc(var(--tile)*2.3)!important;font-family:var(--font-title)!important;font-weight:900;letter-spacing:.06em}
+/* 有進度時的第三項：同樣的花牌，小一號 */
+#scr-title .title-main .title-back{margin:0 0 0 calc(var(--tile)*2.3)!important;padding:0 1.4em 0 0!important;min-height:44px!important;border:0!important;border-image:none!important;background:none!important;box-shadow:none!important;font-size:clamp(16px,3.6dvh,26px)!important;text-align:left!important}
+#scr-title .title-main .title-back .cap{letter-spacing:.05em}
+#scr-title .title-main .title-back .cap>i{position:static;width:var(--t);height:var(--t)}
+#scr-title .title-main .title-back .cap>i>b{font-size:1.42em!important}
+#scr-title .title-main .title-back .cap::before{content:none}
+#scr-title .title-main .title-back .cap>span{white-space:normal;padding-bottom:.25em}
+#scr-title #resumeLocation{margin-left:calc(var(--tile)*2.3);margin-top:-.4em}
+@media(max-height:350px){#scr-title .title-moon,#scr-title .title-sub{display:none!important}#scr-title .title-main{margin-top:20px!important}}
 
 /* ---------- 暫停選單 ---------- */
 #pausePanel .ui-char-nav button{padding:2px 4px!important;background:none!important;overflow:visible}
@@ -69,15 +77,20 @@ button:where(:not(.skill,.hud-ico,.slot,.job-card,.key-slot,.gear-card,.gear-lac
 #scr-select .hero-preview::before{content:"";position:absolute;inset:20% 9% 11%;background:radial-gradient(90% 70% at 50% 30%,#3d4f9e,#172052 60%,#080b22)}
 #scr-select .hero-preview::after{content:"";position:absolute;inset:0;background:var(--portrait-frame) center/100% 100% no-repeat}
 #scr-select .hero-preview .portrait-art{position:absolute;max-width:none!important;max-height:none!important;height:auto!important}
-#scr-select .hero-preview .portrait-art{width:118%!important;left:calc(50% - 118%*var(--hx,.5));top:23%;clip-path:none}
+#scr-select .hero-preview .portrait-art{width:118%!important;left:calc(50% - 118%*var(--hx,.5));top:23%;
+ /* 只露在框的開口裡：左右照框的內緣切，下緣壓在框底後面 */
+ clip-path:inset(0 calc((.655 - var(--hx,.5))*100%) 42% calc((var(--hx,.5) - .345)*100%))!important}
 .portrait-art[data-art="appraiser-f"]{--hx:.45}.portrait-art[data-art="appraiser-m"]{--hx:.39}.portrait-art[data-art="builder-f"],.portrait-art[data-art="builder-m"]{--hx:.61}
 .portrait-art[data-art="mechanic-f"]{--hx:.46}.portrait-art[data-art="mechanic-m"]{--hx:.55}
 /* 職業卡：半身頭像，不再是看不清臉的小全身 */
 #scr-select #jobs .job .portrait{align-self:stretch!important;width:auto!important;overflow:hidden;padding:0!important}
 #scr-select #jobs .job .mini-hero{position:relative;aspect-ratio:auto!important;width:100%!important;overflow:hidden;animation:none!important;background:none!important;-webkit-mask-image:linear-gradient(180deg,#000 78%,transparent);mask-image:linear-gradient(180deg,#000 78%,transparent)}
-#scr-select #jobs .portrait-art{position:absolute;max-width:none!important;max-height:none!important;height:auto!important;width:var(--w,82%)!important;left:calc(50% - var(--w,82%)*var(--hx,.5));top:4%;clip-path:none}
+#scr-select #jobs .portrait-art{position:absolute;max-width:none!important;max-height:none!important;height:auto!important;width:var(--w,82%)!important;left:calc(50% - var(--w,82%)*var(--hx,.5));top:4%;clip-path:none!important}
 #scr-select #previewName,#scr-select .job h2{font-weight:900;letter-spacing:.06em;color:#fbf6e6!important;text-shadow:var(--ink-edge)!important}
 #scr-select .job.sel h2{color:#ffe9a8!important}
+
+/* 很矮的手機：職業卡塞不下頭像就不放，左邊已經有大張的 */
+@media(max-height:350px){#scr-select #jobs .job .portrait{display:none!important}#scr-select #jobs .job p{letter-spacing:0!important;font-size:12px!important}}
 
 /* ---------- 遊戲名稱：金屬字 ---------- */
 #scr-title .game-title{font-weight:900!important;letter-spacing:.12em!important;text-indent:.12em!important;-webkit-text-stroke:0;color:transparent!important;text-shadow:none!important;

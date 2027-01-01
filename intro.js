@@ -4,7 +4,6 @@
 const INTRO_SHOTS=STORY.cards;
 const INTRO_STEP=700,INTRO_SHOW=5600,INTRO_HOLD=5000; /* 每一截晚 0.7 秒浮出；一張 5.6 秒自己換；按一下出全文後再停 5 秒 */
 /* 這三張立繪邊上帶到別人的一角，圖卡用清乾淨的另一份（assets/story/） */
-const INTRO_CLEAN=["mechanic-f","mechanic-m","appraiser-m"];
 const introArt=()=>{const hero=S.job+"-"+(S.gender==="男版"?"m":"f");
   /* 新圖還沒到（或抓不到）就用 back；town：替代圖另外點起家鄉的燈 */
   const fresh=(name,back,town)=>storyArt(name)?{bg:storyArt(name),back,town}:{bg:back,town,standIn:true};
@@ -13,7 +12,7 @@ const introArt=()=>{const hero=S.job+"-"+(S.gender==="男版"?"m":"f");
     fresh("master-leaves","assets/hd82/intro-3.webp"),
     fresh("blank-letter","assets/hd82/intro-2.webp"),
     {bg:"assets/hd84/bg-ferry.webp",letter:true,extra:[["assets/hd85/npc-boatman.webp","intro-boatman"],
-      [INTRO_CLEAN.includes(hero)?"assets/story/hero-"+hero+".webp":"assets/hd14/portrait-"+hero+".webp","intro-hero"]]}]};
+      [heroPortrait(hero),"intro-hero"]]}]};
 /* 照標點分截（引號跟著前一截走），接起來和原句一字不差 */
 const introRows=text=>text.match(/[^，。！？」]+[，。！？]?」?/g)||[text];
 const Intro={
