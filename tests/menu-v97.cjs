@@ -49,6 +49,8 @@ test('每種螢幕、每一層：一排一個斜排，看得完、按得到，�
         if (names.join() !== want.join()) out.push('項目不對 ' + names);
         list.forEach((b, i) => {
           const r = box(b), c = box(b.querySelector('.cap')), n = names[i], prev = i && box(list[i - 1]);
+          if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1) out.push(n + ' 字被切');
+          if (Math.abs(c.left - r.left) > 1) out.push(n + ' 花牌沒有靠左對齊斜線');
           if (r.height < 43.5) out.push(n + ' 太矮 ' + r.height.toFixed(1));
           if (prev && r.top < prev.bottom - 1) out.push(n + ' 和上一項並排'); if (prev && r.left <= prev.left + 8) out.push(n + ' 沒有斜排');
           if (c.top < -1 || c.bottom > innerHeight - safe[2] + 1 || c.left < safe[3] || Math.max(r.right, c.right) > innerWidth - safe[1]) out.push(n + ' 出界');

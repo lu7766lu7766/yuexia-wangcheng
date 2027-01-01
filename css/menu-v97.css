@@ -33,13 +33,14 @@
 /* ---------- 花牌斜排 ---------- */
 #pausePanel .ui-char-nav{--step:min(calc(var(--u)*56),calc((var(--room) - var(--u)*158)/max(1,var(--n,6) - 1)));
  height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
-#pausePanel .ui-char-nav button{position:relative;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;flex:0 1 var(--row);min-height:0!important;
- width:auto!important;min-width:calc(var(--tile)*2.8)!important;max-width:none!important;margin:0 0 0 calc(var(--i,0)*var(--step))!important;padding:0 calc(var(--u)*25) 0 0!important;
+#pausePanel .ui-char-nav button{position:relative;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start!important;flex:0 1 var(--row);min-height:0!important;
+ width:auto!important;min-width:calc(var(--tile)*3)!important;max-width:none!important;margin:0 0 0 calc(var(--i,0)*var(--step))!important;padding:0 calc(var(--u)*27) 0 0!important;
  border:0!important;border-radius:0!important;border-image:none!important;outline:0!important;background:none!important;box-shadow:none!important;filter:none!important;
  text-align:left;font-size:calc(var(--u)*24)!important;letter-spacing:0;transition:translate .13s ease-out!important}
 #pausePanel .ui-char-nav button::before{content:none!important}
 #pausePanel .ui-char-nav .cap{--t:min(var(--tile),42px + (var(--u) - .9px)*99)}
 #pausePanel .ui-char-nav .cap>i>b{font-size:1.5em!important}
+#pausePanel .ui-char-nav .talent-mark{margin:0 0 0 calc(var(--u)*60)!important} /* 還沒選強化的亮點：放在藤蔓後面 */
 /* 目前這一項：往右一步、花牌發光、左邊一支遊標 */
 #pausePanel .ui-char-nav button::after{content:"";position:absolute;right:calc(100% + var(--u)*4);top:50%;width:calc(var(--u)*42);height:calc(var(--u)*20);margin-top:calc(var(--u)*-10);
  background:var(--cursor) center/contain no-repeat;opacity:0;pointer-events:none}
