@@ -145,13 +145,15 @@ async function boot(pw,url,opts){
       r.touchJump=y0-minY;await wait();
       /* 觸控攻擊鍵 */
       const a0=sc.atkSeq,ta=document.getElementById("tAtk");
+      let frames=0;const tick=()=>frames++;sc.events.on("postupdate",tick); /* 用遊戲算過幾格當尺：電腦滿載時 0.3 秒可能一格都沒算到 */
       ta.dispatchEvent(new PointerEvent("pointerdown",{pointerId:8,bubbles:true,cancelable:true,pointerType:"touch"}));
       ta.dispatchEvent(new PointerEvent("pointerup",{pointerId:8,bubbles:true,cancelable:true,pointerType:"touch"}));
-      await sleep(300);r.touchAtk=sc.atkSeq-a0;
+      for(let i=0;i<300&&frames<5&&sc.atkSeq===a0;i++)await sleep(10);
+      sc.events.off("postupdate",tick);r.touchAtk=sc.atkSeq-a0;r.atkFrames=frames;
       return r});
     check("4a 鍵盤極短按空白仍會跳",tap.kbJump>25,`跳高=${tap.kbJump.toFixed(0)}px`);
     check("4b 觸控極短按跳躍鍵仍會跳",tap.touchJump>25,`跳高=${tap.touchJump.toFixed(0)}px`);
-    check("4c 觸控極短按攻擊鍵仍會出招",tap.touchAtk>=1,`atkSeq增加=${tap.touchAtk}`);
+    check("4c 觸控極短按攻擊鍵仍會出招",tap.touchAtk>=1,`atkSeq增加=${tap.touchAtk}（第 ${tap.atkFrames} 格）`);
     await page.waitForTimeout(600);
 
     /* ---------- 5 焦點在按鈕時按空白不誤觸 ---------- */
