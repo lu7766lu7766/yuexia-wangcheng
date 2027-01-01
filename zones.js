@@ -865,6 +865,7 @@ class ZoneRoom{
     if(!opts.edge)s.cameras.main.fadeIn(180,5,6,20);
     this.tip();
     this.saveLamp=typeof SaveLamp!=="undefined"?SaveLamp.attach(this):null; /* v94 放在提示之後：回存檔點的那句話不被蓋掉 */
+    if(typeof StoryBeats!=="undefined")StoryBeats.attach(this); /* v97 劇情推進點 */
     const gate=this.thing("gate"),kList=typeof Castle!=="undefined"?Castle.keyList(this.zoneId):ZONE_KEYS;
     if(gate&&!gate.opened()&&kList.length&&zoneWorld(this.zoneId).keys.length===kList.length){this.phase="scene";this.later(500,()=>gate.open())} /* 一進門就鎖住，免得演出前跑掉 */
   }
@@ -884,6 +885,7 @@ class ZoneRoom{
     const s=this.s;
     Passage.detach(this);
     if(typeof Lantern!=="undefined"&&Lantern.room===this)Lantern.clear(); /* 換房就收掉 */
+    if(typeof StoryBeats!=="undefined")StoryBeats.detach(this);
     if(typeof ResetKey!=="undefined")ResetKey.hide();
     if(typeof HudFade!=="undefined")HudFade.sync(null);
     if(typeof Carry!=="undefined")Carry.cancel(); /* 換房：手上的東西先放回原位，再拆房間 */
@@ -1813,6 +1815,7 @@ class ZoneRoom{
     this.routeStep();this.routeShow(time);
     for(const t of this.things)t.update?.(time,dt);
     if(typeof Lantern!=="undefined")Lantern.step(this,dt); /* v94 提燈少女 */
+    if(typeof StoryBeats!=="undefined")StoryBeats.step(this,dt);
     if(this.ambushOn&&!this.waveTimer&&s.mobs.getChildren().every(m=>m.getData("dead")||!m.body?.enable)){
       const a=this.ambushNow||this.data.ambush;
       if(this.waveNext)this.nextWave(); /* v94 兩波 */
@@ -1838,7 +1841,7 @@ class ZoneRoom{
       /* 只讓原本就在主角腳上方的名字往上讓：平台下面的名牌不能被拉到畫面外 */
       const want=up.find(q=>q.p===p)?.y??p.y0;p.t.y+=(want-p.t.y)*ease;
       /* 半截在畫面外、壓到右上小地圖、或中層的名字被推到目標文字那裡時淡掉（跟長廊門牌一樣） */
-      const x=p.t.x-cam.scrollX,half=p.t.width/2,hide=x-half<6||x+half>1164||p.t.y-cam.scrollY<100&&p.t.y<p.y0-1||x+half>area.x&&p.t.y-cam.scrollY>area.top&&p.t.y-cam.scrollY<area.bottom;
+      const x=p.t.x-cam.scrollX,half=p.t.width/2,hide=x-half<6||x+half>1164||p.t.y-cam.scrollY<100&&p.t.y<p.y0-1||(p.gone||0)>s.time.now||x+half>area.x&&p.t.y-cam.scrollY>area.top&&p.t.y-cam.scrollY<area.bottom;
       p.t.alpha+=((hide?0:1)-p.t.alpha)*ease;
     }
     if(this.puzzleOpen&&!QuestUi.open&&!s.dead&&this.phase!=="scene"){

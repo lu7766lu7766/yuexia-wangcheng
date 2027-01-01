@@ -607,7 +607,10 @@ const QuestUi={
     this.root().firstChild.addEventListener("click",()=>this.next());
     this.line();
   },
-  line(){const s=this.state;$("questLine").textContent=s.lines[s.i];playCue("npc-talk")},
+  line(){
+    const s=this.state;$("questLine").textContent=s.lines[s.i];playCue("npc-talk");
+    if(s.names)this.root().querySelector(".q-line b").textContent=s.names[s.i]; /* 字條裡的旁白那一行不掛名字 */
+  },
   /* 眼前這段對話可以整段跳過（提燈少女自己開口時）：多一顆「略過」，Esc 也行；該接著做的照常做 */
   skippable(){
     if(this.mode!=="say")return;
@@ -1317,6 +1320,7 @@ class QuestRoom{
   }
   /* v94 守衛倒下後的一句（主線，第一次打贏才講）：單獨一個對話框，按攻擊或跳就往下，之後才是結算 */
   confess(first,next){
+    if(first&&typeof StoryBeats!=="undefined")StoryBeats.lampLit(); /* v97 之後走回底層大廳有一句 */
     const line=first&&typeof STORY!=="undefined"&&STORY.guards[this.data.id];
     if(!line){next();return}
     if(typeof Story!=="undefined")Story.mark("guard:"+this.data.id);
