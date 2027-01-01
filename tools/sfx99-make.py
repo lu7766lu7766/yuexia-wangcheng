@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """v97 打擊音效再調（T-33）：以 assets/sfx97 為底，只用 numpy。
 量到的問題：鎚子、法術、擊破的能量都擠在 180Hz 以下，跟配樂的低音疊在一起就糊；法術跟鎚子的頻譜幾乎一樣，閉著眼睛分不出來。
-改法：鎚子＝低頻削薄、收得更快，加一點「鐵頭砸石頭」的短促硬響；法術＝低頻讓出來，換成電弧劈啪、往下掃的炸裂；
+改法：鎚子＝低頻削薄、收得更快，加一點「鐵頭砸石頭」的短促硬響；法術＝低頻讓出來，換成散開的亮音加一點電弧，開頭磨軟（不像槍響）；
 擊破聲跟著讓出低頻。匕首本來就好認，不動。
 
     python3 tools/sfx99-make.py        寫到 assets/sfx99/，響度對齊原檔"""
@@ -60,10 +60,14 @@ def whoosh(n, sr, R, f0, f1, peak, dec):                                    # �
 def hit_hammer(x, sr, R):
     x = tight(biquad(biquad(x, 'high', 62, sr), 'peak', 150, sr, -4.5, .8), sr, 240, .022, .03); return unit(x) + .42 * clank(len(x), sr, R)
 def swing_hammer(x, sr, R): return biquad(biquad(x, 'high', 120, sr), 'peak', 1300, sr, 2, .8)
+def burst(n, sr, R, root, dec):                                             # 法術炸開：幾根不成調的亮音一起散掉，聽得出是魔法，不是槍響
+    t = np.arange(n) / sr; y = sum(g * np.sin(2 * np.pi * root * r * R.uniform(.985, 1.015) * t * (1 - .06 * np.minimum(1, t / .15)) + R.uniform(0, 6)) * np.exp(-t / (dec * k)) for r, g, k in ((1, 1, 1), (1.47, .8, .85), (2.09, .6, .7), (2.76, .45, .55), (3.9, .25, .4)))
+    return unit(y * np.minimum(1, t / .003))
+def soften(y, sr, ms=3.5): return y * np.minimum(1, np.arange(len(y)) / sr / (ms / 1000)) ** 1.5      # 磨掉最前面那一下「啪」
 def hit_magic(x, sr, R):
-    x = biquad(biquad(x, 'high', 90, sr), 'shelf', 260, sr, -8); return unit(x) + .8 * arc(len(x), sr, R, 2600, 420, .03, .055)
+    x = biquad(biquad(x, 'high', 90, sr), 'shelf', 260, sr, -7); return soften(unit(x) + .42 * biquad(arc(len(x), sr, R, 2600, 420, .03, .055), 'low', 4200, sr), sr) + .62 * burst(len(x), sr, R, 740, .06)
 def hit_heavy(x, sr, R):
-    x = biquad(biquad(x, 'high', 55, sr), 'shelf', 220, sr, -4.5); return unit(x) + .75 * arc(len(x), sr, R, 2100, 260, .06, .11)
+    x = biquad(biquad(x, 'high', 55, sr), 'shelf', 220, sr, -4); return soften(unit(x) + .42 * biquad(arc(len(x), sr, R, 2100, 260, .06, .11), 'low', 3600, sr), sr) + .62 * burst(len(x), sr, R, 494, .12)
 def cast(x, sr, R):                                                         # 原檔開頭那一下「咔」磨掉（10 毫秒淡入＋削亮），只當底；主角是風聲
     n = len(x); short = n / sr < .3; x = biquad(biquad(x, 'high', 110, sr), 'low', 2600, sr) * np.minimum(1, np.arange(n) / sr / .01) ** 2
     return .5 * unit(x) + whoosh(n, sr, R, 900, 3000, .035 if short else .06, .05 if short else .1)
