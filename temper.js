@@ -4,6 +4,12 @@
    不淬鍊的兩樣：掉寶機率（不可以改掉寶率）、對 Boss 護盾的上限（shield／critShield／cap／capAdd）。
    存在 S.loot.temper={裝備代號:1|2}（gear.js validLoot 檢查）。載入順序：gear.js 之後。 */
 const TEMPER={step:.15,cost:[8,20],max:2};
+const TEMPER_SAY={
+  atk:(v,p)=>"攻擊 +"+p(v-1),magic:(v,p)=>"魔法 +"+p(v-1),speed:(v,p)=>"移動 +"+p(v-1),hp:(v,p)=>"生命 +"+p(v-1),
+  taken:(v,p)=>"受到傷害 −"+p(1-v),cost:(v,p)=>"耗魔 −"+p(1-v),rest:(v,p)=>"重擊喘息 −"+p(1-v),form:(v,p)=>"變身耗魔 −"+p(1-v),
+  killHp:v=>"擊倒回 "+v+" 生命",killMp:v=>"擊倒回 "+v+" 魔力",crit:(v,p)=>"暴擊率 +"+p(v),critMul:(v,p)=>"暴擊傷害 +"+p(v),
+  regen:v=>"每秒回魔 +"+v,rage:(v,p)=>"生命低於四成時攻擊 +"+p(v),air:(v,p)=>"跳起來攻擊 +"+p(v),dodge:(v,p)=>"閃開機率 "+p(v),
+  thorn:(v,p)=>"反彈傷害 "+p(v),heart:(v,p)=>"愛心回復 +"+p(v),xp:(v,p)=>"戰鬥經驗 +"+p(v)};
 const Temper={
   level(id){return typeof S!=="undefined"&&S?.loot?.temper?.[id]||0},
   /* 序章最多 +1；打贏第 1 章任一守衛後 +2 */
@@ -68,13 +74,24 @@ const Temper={
   },
   /* ---------- 裝備畫面 ---------- */
   badge(id){const lv=this.level(id);return lv?`<i class="temper-plus">+${lv}</i>`:""},
-  note(g){const lv=this.level(g.id);return lv?`<span class="temper-note">淬鍊 +${lv}：好處加強 ${Math.round(TEMPER.step*lv*100)}%</span>`:""},
+  /* 好處寫成實際數字：「攻擊 +20.7%、擊倒回 7 生命」。武器的特效不是單一數字，只說加強多少 */
+  says(g,lv){
+    const a=g.mod||{},b=this.mod(g,lv),pct=v=>Math.round(v*1000)/10+"%",out=[];
+    for(const k of Object.keys(a))if(a[k]!==b[k]&&TEMPER_SAY[k])out.push(TEMPER_SAY[k](b[k],pct));
+    if(WEAPON_TUNE[g.id])out.push("武器特效加強 "+Math.round(TEMPER.step*lv*100)+"%");
+    if(a.revive)out.push("復活時的血多 "+Math.round(TEMPER.step*lv*100)+"%");
+    return out.join("、");
+  },
+  note(g){
+    const lv=this.level(g.id),next=gearOwned(g)&&this.can(g)&&lv<this.cap()?this.says(g,lv+1):"";
+    return (lv?`<span class="temper-note">淬鍊 +${lv}：${this.says(g,lv)}</span>`:"")+(next?`<span class="temper-note next">再淬鍊：${next}</span>`:"");
+  },
   button(g){
     if(!g||!gearOwned(g)||!this.can(g))return "";
     const lv=this.level(g.id);
     const off=text=>`<button type="button" class="temper-btn" disabled>${text}</button>`;
     if(lv>=TEMPER.max)return off("已淬鍊到頂");
-    if(lv>=this.cap())return off("打贏第 1 章的守衛後可以再淬鍊");
+    if(lv>=this.cap())return off("第 1 章守衛打贏後可再淬鍊");
     return `<button type="button" class="temper-btn" data-temper="${g.id}" onclick="Temper.upgrade('${g.id}')" ${S.loot.scraps>=TEMPER.cost[lv]?"":"disabled"}>淬鍊 +${lv+1}<small>${TEMPER.cost[lv]} 碎片</small></button>`;
   },
   upgrade(id){

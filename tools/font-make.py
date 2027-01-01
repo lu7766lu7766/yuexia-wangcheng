@@ -6,6 +6,7 @@
 import os, re, sys
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
+from fontTools.ttLib.scaleUpem import scale_upem
 from fontTools import subset
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 OUT = os.path.join(ROOT, 'assets/hd97/font/wangcheng-serif-900')
@@ -20,6 +21,7 @@ if missing: print('來源字型就沒有的字：', missing)
 chars = ''.join(sorted(c for c in chars if ord(c) in have))
 opt = subset.Options(); opt.hinting = False; opt.layout_features = []; opt.name_IDs = [0, 1, 2, 13, 14]
 s = subset.Subsetter(opt); s.populate(text=chars); s.subset(font)
-font = instantiateVariableFont(font, {'wght': 900}); font.flavor = 'woff2'; font.save(OUT + '.woff2')
+font = instantiateVariableFont(font, {'wght': 900}); scale_upem(font, 500)  # 座標取到 1/500 字寬，肉眼看不出差別，檔案少一成
+font.flavor = 'woff2'; font.save(OUT + '.woff2')
 open(OUT + '.txt', 'w', encoding='utf-8').write(chars)
 print(len(chars), '字', os.path.getsize(OUT + '.woff2') // 1024, 'KB')

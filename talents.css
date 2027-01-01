@@ -17,7 +17,7 @@
 #equip .talent-opt{display:flex;flex-direction:column;justify-content:center;gap:1px;margin:0;width:100%;min-width:0;min-height:46px;padding:5px 10px;text-align:left;white-space:normal;letter-spacing:0;line-height:1.3;
  background:linear-gradient(180deg,#2b374a,#131a28)!important;color:var(--ui-ink);text-shadow:0 2px 2px #000}
 .talent-opt b{font-size:1.08em;color:#ffe9a8}
-.talent-opt b i{margin-left:8px;padding:0 7px;border-radius:8px;font-style:normal;font-size:11.5px;line-height:17px;display:inline-block;vertical-align:1px;background:#ffd45e;color:#241600;text-shadow:none}
+.talent-opt b i{margin-left:8px;padding:0 7px;border-radius:8px;font-style:normal;font-size:12px;line-height:17px;display:inline-block;vertical-align:1px;background:#ffd45e;color:#241600;text-shadow:none}
 .talent-opt span{font-size:.93em;font-weight:500}
 #equip .talent-opt::before{content:none}
 #equip .talent-opt:not(:disabled):hover{filter:brightness(1.2)}
@@ -36,17 +36,20 @@
 
 @media (max-height:520px){
  #equip .level-perks.talent-rows{gap:4px}
- #equip .talent-rows li{grid-template-columns:minmax(118px,27%) 1fr 1fr;gap:5px;padding:3px 4px 3px 8px;font-size:11.5px;line-height:1.3}
- #equip .talent-opt{min-height:44px;padding:3px 8px;font-size:11.5px;line-height:1.25}
- .talent-opt b i{font-size:10.5px;line-height:15px;margin-left:5px}
- .level-pane .level-gain{font-size:11.5px}
+ #equip .talent-rows li{grid-template-columns:minmax(118px,27%) 1fr 1fr;gap:5px;padding:4px 4px 4px 8px;font-size:12.5px;line-height:1.3}
+ #equip .talent-rows p :is(small,em){font-size:12px}
+ #equip .talent-opt{min-height:54px;font-size:12.5px;line-height:1.3}
+ .talent-opt b{font-size:13.5px;white-space:nowrap}
+ .talent-opt span{font-size:12.5px}
+ .talent-opt b i{font-size:12px;line-height:15px;margin-left:5px;padding:0 5px}
  #equip .gear-detail .temper-btn{font-size:13px;padding:1px 8px;max-width:10.5em}
  .temper-plus{font-size:11px;line-height:14px;padding:0 5px}
 }
 /* 很矮的手機：省掉說明文字（數字看左邊的能力表、淬鍊階數看卡片角標），把空間留給按鈕和卡片 */
 @media (max-height:420px){
- #equip .level-pane .level-gain,.gear-detail .temper-note{display:none}
+ #equip .level-pane .level-gain{display:none}
  #equip .gear-detail .temper-btn{min-height:34px}
+ .gear-detail .temper-note.next{display:none} /* 淬鍊後會變多少：矮手機放不下，淬鍊完就看得到實際數字 */
 }
 /* 直拿的窄螢幕：標題自己一行，兩個選項並排 */
 @media (max-width:600px){
@@ -55,10 +58,24 @@
 }
 /* 石板的框有厚度：字離框遠一點 */
 #equip .talent-opt{padding:5px 12px!important}
-@media (max-height:520px){#equip .talent-opt{padding:3px 11px!important}}
-/* 筆電高度：每級加多少看左邊能力表，省下兩行讓頁籤不被捲走 */
-@media (max-height:780px){#equip .level-pane .level-gain,#equip .level-pane .talent-note{display:none}}
+@media (max-height:520px){#equip .talent-opt{padding:7px 11px!important}}
+/* 筆電高度：每級加多少看左邊能力表，省下一行讓頁籤不被捲走。「大絕也會跟著加重」是規則，一律看得到 */
+@media (max-height:780px){#equip .level-pane .level-gain{display:none}#equip .level-pane .talent-note{font-size:12px}}
 /* 手機的裝備頁底部只留件數與鍛造，那句說明會折行 */
 @media (max-height:520px){.gear-foot span{display:none}}
+/* 很矮的手機（667×320）：裝備格改成圖在左、字在右的矮格，看得到兩排；說明不佔空白 */
+@media (max-height:360px) and (orientation:landscape){
+ #equip .gear-main{gap:4px}
+ #equip .gear-cards{--gear-list:calc(100dvh - 222px);gap:5px}
+ #equip :is(.gear-card,.gear-lack){min-height:46px;height:46px;overflow:hidden}
+ #equip .gear-card{grid-template-columns:auto 1fr;grid-template-rows:1fr;justify-items:start;text-align:left}
+ #equip .gear-card img{width:32px;height:32px}
+ #equip .gear-card b{align-self:center}
+ #equip .gear-card em{display:none} /* 效果看下面的說明列 */
+ #equip .gear-foot{margin-top:2px}
+ #equip .gear-detail{min-height:42px;padding-block:1px}
+ #equip .gear-detail .ui-big{width:36px;height:36px}
+ #equip .gear-detail p{font-size:13px;line-height:1.35}
+}
 /* 矮螢幕的裝備格：名字不要貼到框的上緣 */
 @media (max-height:520px){#equip :is(.gear-card,.gear-lack){align-content:center!important;padding-block:7px 5px!important}#equip .gear-card .gear-tag{top:5px;left:5px}}

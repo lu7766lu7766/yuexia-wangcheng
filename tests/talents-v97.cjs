@@ -129,15 +129,16 @@ test('v97 不倒：先用它、下一次才輪到鳳凰羽；泉水和存檔燈�
     out.invuln = s.invulnUntil > s.time.now + 1000;
     run(90); out.second = lethal();
     Talents.refill(); out.refilled = !('spent' in S.hero); run(200); out.third = lethal();
-    const lamp = { s, x: s.hero.x, base: s.hero.body.bottom, lastX: s.hero.x, inside: false, lit: false, shine() {}, touch() {} };
+    const lamp = { s, x: s.hero.x, base: s.hero.body.bottom, lastX: s.hero.x, inside: false, lit: false, shine() {}, touch() { out.saved = !S.hero.spent; } };
     SaveLampPost.prototype.update.call(lamp, s.time.now); out.lamp = !S.hero.spent;
+    S.trialHeroLv = 20; S.trialPicks = { 15: 'a' }; run(200); ready(); s.hp = 5; s.invulnUntil = 0; s.hurtHero(9999, s.hero.x + 60); out.trial = [s.dead, s.hp, !!S.hero.spent];
     return out;
   });
   assert.deepEqual(r.first, [false, 1, true, false]);
   assert.ok(r.invuln);
   assert.equal(r.second[0], false); assert.equal(r.second[3], true);
   assert.ok(r.refilled); assert.deepEqual(r.third.slice(0, 3), [false, 1, true]);
-  assert.ok(r.lamp);
+  assert.ok(r.lamp); assert.ok(r.saved, '存下來的要是恢復後的'); assert.deepEqual(r.trial, [false, 1, false], '試用等級不弄髒真正的存檔');
 });
 
 for (const job of JOBS)
@@ -146,8 +147,8 @@ for (const job of JOBS)
     const r = await page.evaluate(() => {
       const { s, step, m, put, ready, run } = tv, job = S.job, dist = job === 'appraiser' ? 210 : 80;
       S.loot.own = GEAR.map(g => g.id);
-      const measure = () => {
-        const target = () => { ready(); put(s.hero.x + dist); };
+      const measure = low => {
+        const target = () => { ready(); s.hp = low ? s.maxhp * .3 : s.maxhp; put(s.hero.x + dist); };
         target(); s.startMagic(1); const from = s.time.now; let spent = 0; step();
         while (s.time.now - from < 3000) { if (!spent && !s.cast && s.time.now >= s.atkPoseUntil && s.time.now >= (s.lockUntil || 0)) spent = s.time.now - from; step(); }
         const ult = 1e6 - m.getData('hp');
@@ -162,6 +163,7 @@ for (const job of JOBS)
           S.loot.wear.weapon[job] = 'w-' + job + '-' + w; Object.assign(S.loot.wear, { outfit: o, boots: b, charm: c || null, aura: a || null });
           S.loot.temper = Object.fromEntries([S.loot.wear.weapon[job], o, b, c, a].filter(id => id && Temper.can(gearById(id))).map(id => [id, 2]));
           S.hero.picks = picks; s.applyGear(); rows.push([w, o, picks[20], measure()]);
+          if (c === 'c-rage') rows.push([w, o + '血少', picks[20], measure(true)]);
         }
       return rows;
     });
@@ -175,7 +177,12 @@ test('v97 裝備畫面的等級分頁：亮點、按兩下選定、小螢幕放�
     await page.evaluate(() => { phaserGame.loop.wake(); openTools('equip'); gearTabSet('level'); });
     await page.waitForFunction(() => document.querySelectorAll('.talent-opt').length === 8);
     assert.ok(await page.locator('[data-gear-tab="level"].talent-dot').count(), '還沒選要有亮點');
+    /* 只看有沒有 class 不夠：樣式分層曾經把亮點蓋掉 */
+    assert.deepEqual(await page.evaluate(() => ['[data-gear-tab="level"]', '[data-main-tab="equip"]'].map(q => getComputedStyle(document.querySelector(q), '::after').content)), ['""', '""'], '亮點要真的畫得出來');
     const opt = page.locator('[data-talent="5a"]');
+    await opt.scrollIntoViewIfNeeded(); await opt.click();
+    await page.evaluate(() => { closeTools(); openTools('equip'); gearTabSet('level'); });
+    assert.equal(await page.locator('.talent-opt.armed').count(), 0, '沒確定就離開，下次要重新按兩下');
     await opt.scrollIntoViewIfNeeded(); await opt.click();
     assert.equal(await page.evaluate(() => S.hero.picks?.[5]), undefined, '第一下只是標起來');
     await page.locator('[data-talent="5a"]').click();
@@ -184,11 +191,12 @@ test('v97 裝備畫面的等級分頁：亮點、按兩下選定、小螢幕放�
     const box = await page.evaluate(() => {
       const pane = document.querySelector('.level-pane'), p = pane.getBoundingClientRect();
       return { over: pane.scrollWidth - pane.clientWidth, w: innerWidth, right: p.right,
-        opts: [...document.querySelectorAll('.talent-opt')].map(b => { const r = b.getBoundingClientRect(); return [r.left >= p.left - 1, r.right <= p.right + 1, r.height >= 40, b.scrollWidth <= b.clientWidth + 1]; }) };
+        opts: [...document.querySelectorAll('.talent-opt')].map(b => { const r = b.getBoundingClientRect(); return [r.left >= p.left - 1, r.right <= p.right + 1, r.height >= 40, b.scrollWidth <= b.clientWidth + 1, b.scrollHeight <= b.clientHeight + 1]; }),
+        small: Math.min(...[...document.querySelectorAll('.talent-rows :is(b,small,em,span,i),.talent-note')].map(e => parseFloat(getComputedStyle(e).fontSize))) };
     });
     const m = JSON.stringify(viewport) + JSON.stringify(box);
     assert.ok(box.over <= 1 && box.right <= box.w + 1, m);
-    assert.ok(box.opts.every(o => o.every(Boolean)), m);
+    assert.ok(box.opts.every(o => o.every(Boolean)), m); assert.ok(box.small >= 12, '字至少 12px：' + m);
     await page.close();
   }
 });

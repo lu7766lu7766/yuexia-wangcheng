@@ -86,7 +86,7 @@ class SaveLampPost{
     const bottom=h.body.bottom,R=SAVE_LAMP.reach;
     /* 狼衝一步跨很遠：看這一步掃過的範圍 */
     const near=Math.min(from,x)<=this.x+R&&Math.max(from,x)>=this.x-R&&bottom>this.base-SAVE_LAMP.above&&bottom<this.base+SAVE_LAMP.below;
-    if(near&&!this.inside){this.touch();Talents.refill()}
+    if(near&&!this.inside){Talents.refill();this.touch()} /* 先恢復「不倒」再存檔，存下來的才是恢復後的 */
     this.inside=near;
   }
   touch(){
@@ -109,7 +109,7 @@ const saveLampQuiet=room=>!!room.data?.solve&&!room.data.noReset;
 class SaveLampDoor{
   constructor(room,x){
     const cw=Castle.world(),sp=cw.savepoint,first=!cw.lamps?.includes(room.key);
-    this.x=x;this.lit=true;this.quiet=true;
+    this.x=x;this.lit=true;this.quiet=true;Talents.refill();
     if(!first&&sp?.kind==="lamp"&&sp.room===room.key)return;
     cw.savepoint={kind:"lamp",zone:room.zoneId,room:room.key};
     if(first)(cw.lamps||=[]).push(room.key);

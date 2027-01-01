@@ -1497,7 +1497,8 @@ function roomTab(name){document.querySelectorAll("[data-room-tab]").forEach(b=>b
  document.querySelectorAll("[data-room-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.roomPane!==name))}
 function studentTab(name){document.querySelectorAll("[data-student-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.studentTab===name));
  document.querySelectorAll("[data-student-pane]").forEach(pn=>pn.classList.toggle("hidden",pn.dataset.studentPane!==name))}
-function openTools(view){if(view==="tools"&&!Teacher.is())toolsTab("clues");if(view==="equip"){ /* 新拿到的標「新」，並直接翻到那一頁 */
+function openTools(view){Talents.armed=0; /* 上次按了一下沒確定的，不留到這次 */
+ if(view==="tools"&&!Teacher.is())toolsTab("clues");if(view==="equip"){ /* 新拿到的標「新」，並直接翻到那一頁 */
   gearNew=new Set(S.loot.fresh);const g=S.loot.fresh.map(gearById).find(g=>!g.job||g.job===S.job);if(g){gearTab=g.slot;gearPick=null}
   if(S.gearSeen!==66||S.loot.fresh.length){S.gearSeen=66;S.loot.fresh.length=0;save()}}
  $("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab(view);
@@ -3462,7 +3463,7 @@ const STARFALL={bolt:{n:4,at:150,gap:85,fall:150,dmg:1.55,rx:62,ry:80,lift:58,kn
   main:{at:620,fall:270,dmg:10.6,rx:165,ry:130,lift:92,knock:420},reach:[130,330],near:235,sky:330,fade:900};
 const STAR_CRYSTALS={m:[[139,233],[395,185]],f:[[379,243],[362,299]]};
 const STAR_ART=[["sigil",512,512],["comet",256,512],["burst",512,384]];
-const STAR_DIR=k=>k==="comet"?"assets/hd76/":"assets/hd94/fx/"; /* v94 星陣、爆光重壓一次，第一次下載少 140 KB */
+const STAR_DIR=k=>k==="comet"?"assets/hd76/":"assets/hd97/fx/"; /* v97 星陣、爆光的透明度再壓一次，第一次下載少 87 KB，樣子一樣 */
 const STAR_VIOLET=0xa56bff, STAR_GOLD=0xffd58b, STAR_CORE=0xfff1db;
 /* 每格的位移為順滑曲線相鄰兩點的差，總和等於可用距離。 */
 function dashSpeed(distance,step,start,end){
@@ -8085,7 +8086,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   hitAttackTargets(hit,touches){
     const st=this.cfg.stats,G=this.gear,arm=this.armStrike(hit),landed=[],critOf=t=>!!arm.boost||Math.random()<critRate(st.crit+G.crit+arm.crit+(arm.fx==="frost"&&this.chilled(t)?.15*(this.arm.tune?.k||1):0),hit.stage===2&&!hit.spell),
       critMul=(st.critMul||2)+G.critMul,low=this.hp<this.maxhp*.4,up=!this.hero.body.blocked.down&&!this.hero.body.touching.down,
-      power=(G.atk+Talents.atk(this,hit))*this.lvMul*(hit.spell?G.magic*Talents.ultMul(this):1)*(hit.spell?1:1+(low?G.rage:0)+(up?G.air:0)); /* 低血與跳擊相加，不連乘；魔法不吃 */
+      power=(G.atk+Talents.atk(this,hit))*this.lvMul*(hit.spell?G.magic*Talents.ultMul(this):1)*(hit.spell?1:1+(low?G.rage:0)+(up?G.air:0)); /* 低血與跳擊相加，不連乘；魔法不吃（攻城師、架構師的大絕在 Talents.ultMul 另外補低血那份） */
     this.breaking=!!hit.spell||hit.stage===2; /* 重擊與魔法打得斷菁英怪的招式 */
     this.blinkStrike=!!hit.blink; /* 瞬殺的斬弧自己演，不疊通用星爆與光環 */
     this.gearShield=Math.max(G.shield,hit.spell?G.capMagic??G.magic:1); /* 取較大的一個，不連乘：Boss 護盾不會兩下就破 */

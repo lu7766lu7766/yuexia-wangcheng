@@ -160,7 +160,7 @@ test('v78 新裝備的效果都會發生：低血加攻、跳擊、滑開、反�
     wear('c-phoenix'); s.hp = 5; s.invulnUntil = 0; s.hurtHero(50, 0); out.phoenix = [s.dead, s.hp === Math.round(s.maxhp * .4), s.phoenixUsed]; for (let i = 0; i < 150; i++) step(); s.hp = 5; s.invulnUntil = 0; s.hurtHero(50, 0); out.down = s.dead; Math.random = rnd; return out;
   });
   const m = JSON.stringify(r), near = (a, b, e = .06) => assert.ok(Math.abs(a - b) <= e, a + ' ' + b + ' ' + m);
-  near(r.full / r.base, 1); near(r.rage / r.base, 1.45); near(r.rage2 / r.base, 1.3); near(r.ground / r.base, 1); near(r.air / r.base, 1.3); near(r.airSpell / r.base, 1); near(r.both / r.base, 1.75); near(r.rageSpell / r.base, 1); assert.deepEqual(r.text, [null, '+4 MP', '+9 HP', '+4 HP　+4 MP'], m);
+  near(r.full / r.base, 1); near(r.rage / r.base, 1.45); near(r.rage2 / r.base, 1.3); near(r.ground / r.base, 1); near(r.air / r.base, 1.3); near(r.airSpell / r.base, 1); near(r.both / r.base, 1.75); near(r.rageSpell / r.base, 1.45); /* v97 攻城師血少時大絕跟普攻一起加，才不會輸給普攻（Talents.ultMul） */ assert.deepEqual(r.text, [null, '+4 MP', '+9 HP', '+4 HP　+4 MP'], m);
   assert.deepEqual([r.dodge, r.thorn, r.kill, r.phoenix, r.down], [[0, 20], [true, 0], [[0, 0], [0, 4], [9, 0], [6, 0]], [false, true, true], true], m);
   near(r.xp[1] / r.xp[0], 1.2, .1); assert.equal(r.heart[1], r.heart[0] * 2, m); assert.deepEqual(r.form, [.7, .7, .7, true], m);
 });

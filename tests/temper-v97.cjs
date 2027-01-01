@@ -50,7 +50,7 @@ test('v97 花碎片淬鍊：序章最多 +1，打贏第 1 章守衛後 +2；第 
     S.loot.own = ['o1']; S.loot.wear.outfit = 'o1'; S.loot.scraps = 7; s.applyGear();
     out.poor = Temper.upgrade('o1');
     S.loot.scraps = 40; out.first = [Temper.upgrade('o1'), S.loot.scraps, S.loot.temper.o1, +s.gear.atk.toFixed(3)];
-    out.capped = [Temper.cap(), Temper.upgrade('o1'), Temper.button(gearById('o1')).includes('打贏第 1 章的守衛後可以再淬鍊')];
+    out.capped = [Temper.cap(), Temper.upgrade('o1'), Temper.button(gearById('o1')).includes('第 1 章守衛打贏後可再淬鍊')];
     S.castle = S.castle || { v: 1, zones: {} };
     (S.castle.zones['ch1-stack'] || (S.castle.zones['ch1-stack'] = { solved: [], keys: [], chests: [], short: [], seen: [] })).solved.push('stack-guard');
     out.second = [Temper.cap(), Temper.upgrade('o1'), S.loot.scraps, S.loot.temper.o1, Temper.upgrade('o1'), Temper.badge('o1')];
@@ -118,7 +118,9 @@ test('v97 裝備畫面：淬鍊鈕與角標，小螢幕放得下', { timeout: 12
     await page.locator('.temper-btn').click();
     await page.waitForFunction(() => S.loot.temper?.o1 === 1);
     assert.equal(await page.locator('[data-gear="o1"] .temper-plus').textContent(), '+1');
-    assert.match(await page.locator('.temper-btn').textContent(), /打贏第 1 章的守衛後可以再淬鍊/);
+    assert.match(await page.locator('.temper-btn').textContent(), /第 1 章守衛打贏後可再淬鍊/);
+    assert.match(await page.locator('.temper-note').first().textContent(), /淬鍊 \+1：攻擊 \+20\.7%/, '說明要寫實際數字');
+    assert.ok(await page.locator('.temper-note').first().isVisible());
     const box = await page.evaluate(() => {
       const d = document.querySelector('.gear-detail').getBoundingClientRect(), b = document.querySelector('.temper-btn').getBoundingClientRect();
       return { w: innerWidth, inside: b.left >= d.left - 1 && b.right <= d.right + 1 && b.bottom <= d.bottom + 1, right: d.right };

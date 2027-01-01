@@ -70,7 +70,7 @@ button.primary:where(:not(.slot,.ui-char-nav *,.g-demo *)):disabled{border-image
 :is([role=tab][aria-selected=true],.sel-tab,.ls-mode-pill.is-active){color:#ffe3a0!important;font-weight:800;
  background:linear-gradient(90deg,transparent,#ffdf9a 35%,#fff3cf 50%,#ffdf9a 65%,transparent) center bottom/100% 2px no-repeat,
   radial-gradient(60% 90% at 50% 100%,rgba(236,186,98,.42),transparent 72%)!important}
-:is([role=tab],[data-main-tab],[data-tools-tab],[data-student-tab])::after{content:none!important}
+:is([role=tab],[data-main-tab],[data-tools-tab],[data-student-tab]):not(.talent-dot)::after{content:none!important}
 :is([data-main-tab],[data-tools-tab],[data-student-tab]):disabled{color:#6f6d7c!important}
 
 /* ---------- 石板：選項、按鍵格、裝備格、存檔格、知識卡 ---------- */

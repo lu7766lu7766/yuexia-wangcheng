@@ -42,13 +42,14 @@ const Talents={
   /* 大絕保底（最高守則：大絕要勝過同時間的普攻）。普攻因為武器、淬鍊、沉重、接招變快變重，大絕跟著補上：
      ①手上的武器普攻比基本款重多少、整套裝備讓一輪三連擊快多少（出手和喘息），取大的那個，大絕就加重多少；
      ②選了「第三下」或「職技」的強化（哪一邊都一樣）再加重一份。
+     ③血少時攻擊加成的裝備（怒氣類）只加普攻，大絕也補同一份。
      只乘在大絕的傷害上，Boss 護盾上限不看它。 */
   ultMul(s){
     const edge=TALENT_NUM.ultEdge[s.cfg.jobKey];
     if(!edge)return 1;
     const dmg=s.arm?.tune?.dmg,p=this.picks(),lv=heroLv();
     const cycle=([a,b,c],rest)=>(a.cancel||a.dur)+(b.cancel||b.dur)+c.dur+(c.rest||0)*rest;
-    return Math.max(1,dmg?(dmg[0]+dmg[1]+dmg[2])/3:1,cycle(WEAPONS[s.cfg.jobKey].stages,1)/cycle(s.weapon().stages,s.gear.rest))*(lv>=5&&p[5]||lv>=10&&p[10]?edge:1);
+    return Math.max(1,dmg?(dmg[0]+dmg[1]+dmg[2])/3:1,cycle(WEAPONS[s.cfg.jobKey].stages,1)/cycle(s.weapon().stages,s.gear.rest))*(lv>=5&&p[5]||lv>=10&&p[10]?edge:1)*(s.hp<s.maxhp*.4?1+(s.gear.rage||0):1);
   },
   cost(){return this.has("echo")?TALENT_NUM.echo:1},
   /* 開闊：第三下的範圍放大，特效跟著同一份資料畫，判定和畫面一致。人與武器的大小不動 */
@@ -101,13 +102,14 @@ const Talents={
   /* ---------- 保命：不倒、斬獲 ---------- */
   /* 致命的那一下：先用「不倒」，下一次才輪到鳳凰羽，兩個不會一次吃掉 */
   endure(s){
-    if(S.hero.spent||!this.has("endure"))return false;
-    S.hero.spent=true;s.hp=1;s.invulnUntil=Math.max(s.invulnUntil,s.time.now+TALENT_NUM.endureMs);
+    const own=trialHeroLv()?S:S.hero,key=own===S?"trialSpent":"spent"; /* 試用等級的另外記，不弄髒真正的存檔 */
+    if(own[key]||!this.has("endure"))return false;
+    own[key]=true;s.hp=1;s.invulnUntil=Math.max(s.invulnUntil,s.time.now+TALENT_NUM.endureMs);
     s.gearText("不倒！","#ffd08a",170);s.fxRing(s.hero.x,s.hero.body.center.y,0xffd98a,1.8);playCue("hero-revive");s.drawHud();save();
     return true;
   },
   /* 存檔燈、月光泉、倒下後重新開始 */
-  refill(){if(S.hero.spent)delete S.hero.spent},
+  refill(){delete S.hero.spent;delete S.trialSpent},
   kill(job){return this.has("reap")?TALENT_NUM.reap[job]:[0,0]},
   /* ---------- 提醒與畫面 ---------- */
   /* 升級當下不跳視窗：接在升級那一行後面 */

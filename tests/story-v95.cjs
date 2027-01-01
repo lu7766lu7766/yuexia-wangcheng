@@ -47,7 +47,7 @@ test('句子與定稿一字不差；畫面上不放網頁名詞', { timeout: 900
 for (const [name, size] of Object.entries(SIZES)) test(`開場五張圖卡 ${name}：每張用對的圖；字在圖下方、跳過一直看得到`, { timeout: 150000 }, async t => {
   const asked = [], page = await open(t, size); page.on('request', r => { if (NEW_ART.some(n => r.url().includes(n))) asked.push(r.url()); }); await fresh(page);
   await wait(page, () => !!document.getElementById('introLayer'));
-  const want = [['hd82/intro-1'], ['story/city-falling'], ['story/master-leaves'], ['story/blank-letter'], ['hd84/bg-ferry', 'npc-boatman', 'hero-mechanic-f']];
+  const want = [['hd82/intro-1'], ['story/city-falling'], ['story/master-leaves'], ['story/blank-letter'], ['hd84/bg-ferry', 'npc-boatman', 'portrait-mechanic-f']];
   for (let i = 0; i < 5; i++) {
     await wait(page, i => Intro.shot === i && [...document.querySelectorAll('.intro-stage img')].every(x => x.complete && x.naturalWidth), i);
     await page.evaluate(() => { clearTimeout(Intro.timer); Intro.full = true; document.querySelector('.intro-line').classList.add('is-full'); });
