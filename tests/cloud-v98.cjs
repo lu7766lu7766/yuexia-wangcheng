@@ -296,8 +296,8 @@ test('打開遊戲時剛好連不上：有網路後自己接上，不用重開',
 
 test('戰鬥中自己打開面板按登出：馬上問，不會按了沒反應', { timeout: 200000 }, async t => {
   const { world, device, clean } = await setup(t), a = await started(world, device);
-  await a.page.evaluate(() => { battleScene.quest.ambushOn = true; CloudEntry.open(); });
+  await a.page.evaluate(() => { const q = battleScene.quest; q.ambushOn = true; q.waveTimer = true; CloudEntry.open(); }); /* 假裝伏擊的下一波還沒到：沒有怪也不會當成打完 */
   await view(a.page, 'home'); await press(a.page, 'logout'); await view(a.page, 'logout'); await press(a.page, 'later'); await closed(a.page);
-  await a.page.evaluate(() => { battleScene.quest.ambushOn = false; });
+  await a.page.evaluate(() => { const q = battleScene.quest; q.ambushOn = false; q.waveTimer = null; });
   await clean();
 });
