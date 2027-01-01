@@ -3,7 +3,6 @@
    新圖放 assets/hd94/story/（登記在 story.js 的 STORY_ART）；還沒放的那一張用現有的圖。每次開新冒險都播，隨時可以跳過；「信紙 → 重看劇情」可再看。 */
 const INTRO_SHOTS=STORY.cards;
 const INTRO_STEP=700,INTRO_SHOW=5600,INTRO_HOLD=5000; /* 每一截晚 0.7 秒浮出；一張 5.6 秒自己換；按一下出全文後再停 5 秒 */
-/* 這三張立繪邊上帶到別人的一角，圖卡用清乾淨的另一份（assets/story/） */
 const introArt=()=>{const hero=S.job+"-"+(S.gender==="男版"?"m":"f");
   /* 新圖還沒到（或抓不到）就用 back；town：替代圖另外點起家鄉的燈 */
   const fresh=(name,back,town)=>storyArt(name)?{bg:storyArt(name),back,town}:{bg:back,town,standIn:true};
