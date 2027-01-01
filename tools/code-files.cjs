@@ -12,4 +12,12 @@ function codeFiles(name = CODE, root = ROOT) {
   return [...walk('js'), ...walk('css'), ...fs.readdirSync(root)]
     .filter(f => CODE.test(f) && f !== 'sw.js' && name.test(path.basename(f))).sort();
 }
-module.exports = { codeFiles };
+/* 主檔加上從它拆出去的分檔（index.html 裡標 data-part、檔名是「主檔名-…」），照載入順序接起來：
+     readWithParts('js/foes/quest.js') */
+function withParts(file, root = ROOT) {
+  const stem = path.basename(file, '.js') + '-';
+  return [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<script src="([^"?]+)[^>]*?"( data-part)?>/g)]
+    .filter(([, src, part]) => src === file || part && path.basename(src).startsWith(stem)).map(m => m[1]);
+}
+const readWithParts = (file, root = ROOT) => withParts(file, root).map(f => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
+module.exports = { codeFiles, withParts, readWithParts };

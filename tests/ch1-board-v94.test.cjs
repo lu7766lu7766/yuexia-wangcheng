@@ -207,7 +207,7 @@ test("stack-3 全框擠同段錯誤態與 giant-2 錯序照寫順序渲染", () 
 
 test("Ch1Board 可於瀏覽器全域載入", () => {
   const ctx = vm.createContext({});
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../js/puzzles/ch1-board.js"), "utf8"), ctx);
+  vm.runInContext(require('../tools/code-files.cjs').readWithParts("js/puzzles/ch1-board.js"), ctx);
   assert.ok(ctx.Ch1Board.itemTag("stack", "2", "big") === "<h1>");
   assert.equal(ctx.Ch1Board.itemTag("giant", "7", "bag"), "");
 });
@@ -842,9 +842,9 @@ test("Astra R9 回歸：畫廊 7/8 與全區錯放／移除語意準確與 clip 
 
   // 用 vm 監聽 clip() 截字前原文，確認全 18 房真實通關路徑＋合法槽位／抱放零超長截斷
   const clipped = [];
-  const src = fs.readFileSync(path.join(__dirname, "../js/puzzles/ch1-board.js"), "utf8");
+  const src = require('../tools/code-files.cjs').readWithParts("js/puzzles/ch1-board.js");
   const patched = src.replace("const clip = (s, max = 12) => {", "const clip = (s, max = 12) => { if (Array.from(String(s || \"\")).length > max) __onClip(String(s));");
-  const ctx = vm.createContext({ __onClip: s => clipped.push(s), module: { exports: {} } });
+  const ctx = vm.createContext({ __onClip: s => clipped.push(s) });
   vm.runInContext(patched, ctx);
   const Board = ctx.Ch1Board;
   for (const [zone, logic, rooms] of ZONES) {

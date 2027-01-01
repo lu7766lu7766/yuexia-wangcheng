@@ -2,36 +2,11 @@
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const LIMIT = 800;
-/* 守則定下來之前就超過 800 行的檔：只准變小。拆小了就把數字改小，低於 800 就刪掉那一行；不可以加新的、也不可以調大 */
-const OLD_BIG = {
-  'js/foes/boss.js': 1220,
-  'js/rooms/castle-map.js': 1160,
-  'js/rooms/castle.js': 1020,
-  'js/puzzles/ch1-board.js': 1420,
-  'js/foes/foes-more.js': 1000,
-  'js/hero/game-scene-combat.js': 920,
-  'js/core/game-scene.js': 1440,
-  'js/story/lesson.js': 1960,
-  'js/rooms/passage.js': 960,
-  'js/puzzles/puzzle-frames.js': 860,
-  'js/puzzles/puzzle-gates.js': 1220,
-  'js/puzzles/puzzle-giant.js': 1400,
-  'js/puzzles/puzzle-rails.js': 1180,
-  'js/foes/quest-foes.js': 840,
-  'js/foes/quest.js': 1420,
-  'css/style.css': 3740,
-  'js/zones/zone-frames.js': 1040,
-  'js/zones/zone-map.js': 1580,
-  'js/zones/zone-reply.js': 1160,
-  'js/zones/zones-rooms.js': 1120,
-  'js/rooms/zones.js': 2060
-};
 const files = require('../tools/code-files.cjs').codeFiles();
 
-test('程式檔不超過 800 行；以前就太大的只准變小', () => {
+test('程式檔不超過 800 行', () => {
   const lines = f => read(f).split('\n').length - 1;
-  assert.deepEqual(files.map(f => [f, lines(f)]).filter(([f, n]) => n > (OLD_BIG[f] || LIMIT)), [], '太長了：照用途拆成新檔');
-  assert.deepEqual(Object.keys(OLD_BIG).filter(f => !files.includes(f) || lines(f) <= LIMIT), [], '已經拆小或搬走：從 OLD_BIG 刪掉');
+  assert.deepEqual(files.map(f => [f, lines(f)]).filter(([f, n]) => n > LIMIT), [], '太長了：照用途拆成新檔');
 });
 
 test('每個程式檔開頭都寫明管什麼', () => {

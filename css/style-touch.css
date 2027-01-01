@@ -1,0 +1,316 @@
+/* 手機一屏排版、搖桿與技能鍵、石板面板（接在 style.css 後面，順序不可調換） */
+/* ===== v12 手機體感大修（目標9.5）：無scrollbar一屏 + 傳說對決式搖桿/技能鍵 =====
+   原則：任何畫面不捲動（內容分頁籤精簡）；左下動態浮動搖桿跟隨拇指；
+   右下大攻擊鍵為錨、跳躍/進門/變身扇形環繞；HUD精簡不遮畫面；safe-area全覆蓋。 */
+*{scrollbar-width:none!important}
+*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+html,body,main,main>section,#scr-title,#scr-select,#scr-game,#scr-main,#scr-student,
+.install-panel,.install-card{overflow:hidden!important}
+main>section{height:100%;max-height:100dvh;min-height:0}
+
+/* ---- 主選單：一屏塞完，學生選單改浮層不推擠 ---- */
+.title-screen{justify-content:center;gap:0;
+ padding:calc(6px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right))
+         calc(6px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+.title-moon{width:min(84px,15dvh);height:min(84px,15dvh);flex:0 0 auto}
+.title-sub{margin:2px 0 0;font-size:clamp(11px,2.4dvh,15px)}
+.game-title{font-size:clamp(40px,12.5dvh,92px);line-height:1.08;margin:0}
+.title-rule{height:clamp(14px,3dvh,26px);margin:0}
+.title-chapter{margin:0 0 clamp(6px,1.8dvh,16px);font-size:clamp(13px,3dvh,19px)}
+.title-foot{display:none}
+.student-menu{position:absolute;z-index:20;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));
+ transform:translateX(-50%);margin:0;padding:8px 12px;width:max-content;max-width:94vw;
+ display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center}
+.student-menu p{margin:0 6px 0 0}
+.student-menu a{min-height:40px;padding:2px 12px;margin:0;font-size:15px}
+.install-card{max-height:100%;overflow:hidden!important;padding:12px 20px}
+.install-card h2{margin:0 0 4px;font-size:19px}
+.install-card p{margin:4px 0}.install-card ol{margin:4px 0;line-height:1.5}
+.install-card button{min-height:42px;margin:2px}
+
+/* ---- 選角：一屏，預覽左、職業三欄、底部操作列 ---- */
+#scr-select{display:flex;flex-direction:column;
+ padding:calc(5px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+         calc(6px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+#scr-select>h2{flex:0 0 auto;font-size:clamp(15px,3.4dvh,21px);margin:0;text-align:center}
+#scr-select>.h2-rule{display:none}
+.select-layout{flex:1 1 auto;min-height:0;display:grid;
+ grid-template-columns:minmax(190px,27%) 1fr;gap:10px}
+.select-layout>div:last-child{display:flex;flex-direction:column;min-height:0;gap:8px}
+.preview-card{margin:0;padding:6px;display:flex;flex-direction:column;align-items:center;
+ justify-content:center;overflow:hidden;min-height:0}
+.arch-wrap{padding:6px 20px 0;flex:0 1 auto;min-height:0}
+.hero-preview{width:min(190px,30dvh);height:min(250px,42dvh)}
+.preview-card h2{font-size:clamp(15px,3.2dvh,20px);margin:2px 0 0}
+.preview-card .weapon-line{font-size:13px;margin:1px 0}
+.preview-card .weapon-ico{width:22px;height:22px}
+.preview-card .small:last-child{display:none}
+.gender-row{display:flex;gap:6px;margin-top:4px}
+.gender-row button{min-height:42px;min-width:92px;font-size:16px;margin:0;padding:2px 12px}
+#jobs{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#jobs .job{margin:0;padding:6px 8px;overflow:hidden;display:flex;flex-direction:column;
+ justify-content:center;min-height:0;cursor:pointer}
+.job .portrait{margin:-6px -8px 3px;padding:5px 4px 0}
+.job .mini-hero{width:min(96px,19dvh);height:min(128px,25dvh)}
+.job h2{font-size:clamp(15px,3.2dvh,19px);margin:1px 0}
+.job p{font-size:13px;margin:1px 0;line-height:1.3}
+.job .small{display:none}
+.job .weapon-line{font-size:12.5px;margin:2px 0}
+.job .weapon-ico{width:20px;height:20px}
+.job .stat{font-size:12px;margin:2px 0;grid-template-columns:36px 1fr 32px;gap:5px}
+.job .stat .track{height:12px}
+.select-layout .select-actions{flex:0 0 auto;margin:0;padding:6px 12px;
+ display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.select-layout .select-actions p{margin:0;font-size:14px}
+.select-layout .select-actions button{min-height:44px;margin:0;padding:2px 14px;font-size:15px}
+.select-layout .select-actions .big{font-size:18px}
+.select-layout input{min-height:40px;padding:2px 6px;font-size:15px}
+
+/* ---- 課程面板：頂部角色列 + 頁籤 + 內容區一屏 ---- */
+#scr-main{display:flex;flex-direction:column;gap:8px;max-width:none;margin:0;
+ padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+         calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+#charCard{flex:0 0 auto;margin:0;padding:7px 14px;display:flex;align-items:center;
+ gap:10px;flex-wrap:wrap}
+#charTitle{font-size:clamp(15px,3.2dvh,20px);margin:0;white-space:nowrap}
+.main-tabs{display:flex;gap:5px;flex:1 1 auto;justify-content:center;flex-wrap:wrap}
+.main-tabs button,.sub-tabs button{min-height:40px;margin:0;padding:2px 14px;font-size:14.5px}
+.main-tabs button.sel-tab,.sub-tabs button.sel-tab{filter:brightness(1.45);
+ box-shadow:0 0 0 2px var(--gold2),0 0 16px #c9a22788,inset 0 -6px 12px #000a}
+.char-actions{display:flex;gap:5px;margin:0;flex-wrap:wrap}
+.char-actions button{min-height:40px;margin:0;padding:2px 12px;font-size:14px}
+#equip{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);
+ gap:10px;align-content:center;width:100%}
+#equip.hidden{display:none!important}
+.eq div{padding:14px 8px 10px}
+#view-map,#view-room,#view-boss,#view-tools{flex:1 1 auto;min-height:0;
+ display:flex;flex-direction:column}
+#view-map.hidden,#view-room.hidden,#view-boss.hidden,#view-tools.hidden{display:none!important}
+#view-map>h2{flex:0 0 auto;font-size:clamp(15px,3.4dvh,21px);margin:0 0 6px;text-align:center}
+#view-map .map{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);
+ grid-template-rows:1fr 1fr;gap:8px}
+#view-map .room{min-height:0;padding:6px;gap:1px;font-size:16px}
+#view-map .room svg{width:min(52px,13dvh);height:min(52px,13dvh)}
+#view-map>p.small{flex:0 0 auto;margin:5px 0 0;text-align:center;font-size:13px}
+.sub-tabs{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;flex:0 0 auto;margin-bottom:8px}
+.room-card,.student-card{flex:1 1 auto;min-height:0;margin:0;padding:10px 16px;
+ display:flex;flex-direction:column}
+.room-card>h2,.student-card>h2{flex:0 0 auto;font-size:clamp(16px,3.6dvh,22px);
+ margin:0 0 6px;text-align:center}
+.room-pane,.student-pane,.tools-pane{flex:1 1 auto;min-height:0;display:flex;
+ flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
+.room-pane.hidden,.student-pane.hidden,.tools-pane.hidden{display:none!important}
+.room-pane p,.student-pane p{margin:2px 0;max-width:760px}
+.room-q{font-size:clamp(18px,4.6dvh,26px);color:var(--gold2);font-weight:900;
+ text-shadow:0 2px 4px #000;line-height:1.35}
+.story{padding:8px 14px}
+.reveal{background:rgba(5,6,20,.66);border:1px solid #c9a22788;padding:8px 14px}
+.hint-out{min-height:44px;display:flex;align-items:center}
+.motto{font-size:clamp(16px,3.8dvh,21px);margin:2px 0;padding-bottom:22px}
+.drop-line{font-size:clamp(17px,4dvh,23px);color:var(--gold2);font-weight:900}
+.room-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.room-actions button,.room-pane>button,.student-pane>button{min-height:44px;margin:0}
+#view-tools .card{margin:0;width:min(640px,94vw);padding:12px 16px}
+.dice-out{height:min(150px,34dvh);width:min(190px,44vw);margin:2px auto 8px;
+ font-size:clamp(22px,5dvh,32px)}
+#clues{min-height:56px;max-height:32dvh;overflow:hidden;width:100%;text-align:left}
+.tools-exp{height:26px;margin:8px 14px 4px}
+#expLog{max-height:20dvh;overflow:hidden}
+/* Boss：一屏左右分欄 */
+#bossWrap{flex:1 1 auto;min-height:0;margin:0;padding:10px 16px;
+ display:grid;grid-template-columns:minmax(200px,34%) 1fr;column-gap:18px;
+ align-content:center;text-align:center}
+#bossWrap>h2{grid-column:1/-1;font-size:clamp(16px,3.6dvh,22px);margin:0 0 4px}
+#bossFace{width:min(170px,34dvh);margin:auto}
+.boss-bar{height:34px;margin:8px 14px}
+.boss-bar span{line-height:28px;font-size:16px}
+#bossWrap p{margin:4px 0;font-size:15px;line-height:1.45}
+#bossWrap button{min-height:42px;margin:2px;padding:2px 12px;font-size:14.5px}
+#bossMsg{min-height:24px;color:var(--gold2);font-weight:700}
+/* 學生模式 */
+#scr-student{display:flex;flex-direction:column;max-width:none;margin:0;
+ padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+         calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+.sandbox-grid{flex:1 1 auto;min-height:0;width:100%;display:grid;
+ grid-template-columns:1fr 1fr;gap:10px}
+.sandbox-grid textarea,.sandbox-grid iframe{width:100%;height:100%;min-height:0;margin:0}
+.student-pane .primary{flex:0 0 auto;min-height:44px}
+
+/* ---- 探索 HUD：左上狀態、右上功能、中央目標，精簡不遮 ---- */
+.game-top{padding:calc(5px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right))
+ 4px calc(10px + env(safe-area-inset-left));align-items:flex-start}
+#gameHud{display:none}
+.game-top>span:last-child{margin-left:auto;display:flex;gap:4px}
+.game-top button{min-height:38px;padding:2px 11px;font-size:13.5px;margin:0;
+ background:rgba(13,18,51,.78);backdrop-filter:blur(3px)}
+.tutorial-msg{top:calc(50px + env(safe-area-inset-top));max-width:min(480px,46vw);
+ font-size:clamp(13px,3dvh,17px);padding:4px 16px}
+#battleMsg{bottom:calc(6px + env(safe-area-inset-bottom));font-size:12px;
+ max-width:min(430px,44vw);opacity:.92}
+#battleResult{bottom:calc(30px + env(safe-area-inset-bottom));font-size:13px;
+ max-width:min(430px,44vw)}
+.kb-help{display:none!important}
+
+/* ---- 傳說對決式控制：左搖桿 + 右技能鍵群 ---- */
+.touch{position:absolute;inset:0;z-index:7;margin:0;pointer-events:none;display:block}
+#joyZone{position:absolute;pointer-events:auto;touch-action:none;
+ left:0;bottom:0;width:44%;height:72%;
+ -webkit-tap-highlight-color:transparent}
+#joyBase{position:absolute;width:clamp(104px,27dvh,132px);height:clamp(104px,27dvh,132px);
+ left:calc(76px + env(safe-area-inset-left));top:calc(100% - 84px - env(safe-area-inset-bottom));
+ transform:translate(-50%,-50%);border-radius:50%;opacity:.55;
+ background:radial-gradient(circle,rgba(10,13,40,.18) 0 52%,rgba(20,27,72,.42) 68%,rgba(201,162,39,.28) 100%);
+ border:2px solid rgba(243,210,122,.55);
+ box-shadow:inset 0 0 26px rgba(0,0,0,.65),0 4px 18px rgba(0,0,0,.5);
+ transition:opacity .15s}
+#joyBase::before,#joyBase::after{content:"";position:absolute;background:rgba(243,210,122,.35)}
+#joyBase::before{left:50%;top:9%;width:2px;height:82%;transform:translateX(-50%)}
+#joyBase::after{top:50%;left:9%;height:2px;width:82%;transform:translateY(-50%)}
+#joyBase.active{opacity:.96;border-color:rgba(243,210,122,.95);
+ box-shadow:inset 0 0 26px rgba(0,0,0,.65),0 0 24px rgba(201,162,39,.55)}
+#joyKnob{position:absolute;left:50%;top:50%;width:46%;height:46%;border-radius:50%;
+ transform:translate(-50%,-50%);pointer-events:none;
+ background:radial-gradient(circle at 36% 30%,rgba(255,244,214,.95),rgba(201,162,39,.92) 48%,rgba(90,61,4,.95) 100%);
+ border:2px solid rgba(255,244,214,.9);
+ box-shadow:0 6px 18px rgba(0,0,0,.65),inset 0 -8px 14px rgba(0,0,0,.45),inset 0 3px 6px rgba(255,255,255,.7)}
+
+/* 桌機（精確指標）：隱藏觸控層，鍵盤操作 */
+@media(hover:hover) and (pointer:fine){.touch{display:none}}
+/* 矮橫向再壓：320-430px 可視高 */
+@media(orientation:landscape) and (max-height:430px){
+ #joyBase{width:clamp(96px,28dvh,118px);height:clamp(96px,28dvh,118px)}
+ .tutorial-msg{top:calc(46px + env(safe-area-inset-top))}
+ #battleMsg{display:none}
+ .job .mini-hero{height:min(108px,24dvh)}
+ .hero-preview{height:min(210px,40dvh)}
+ #bossFace{width:min(140px,32dvh)}
+}
+@media(prefers-reduced-motion:reduce){#joyBase{transition:none}}
+.boss-left,.boss-right{display:flex;flex-direction:column;justify-content:center;min-height:0}
+#submitRate{min-height:40px;padding:2px 6px}
+
+/* ===== v13 Gemini 7.1 退件衝 9.5：哥德石板套回手機版 + 半透明金屬環技能鍵 =====
+   盤點：v9 已有 frame-panel/frame-button 雕花金框、stone-tile 石板、parchment 羊皮紙、
+   gem-* 寶石血條、arch-frame 拱窗、corridor-mid 挖空窗透 corridor-far 滿月；
+   病灶是手機小尺寸下邊框太薄、覆蓋層太不透明、技能鍵全不透明大圓遮畫面。
+   本層在手機版明確重申並放大紋理對比，不用扁平色塊。 */
+
+/* ---- 背景：降低暗覆蓋，讓挖空透月/彩繪玻璃/城堡滿月真的看得見 ---- */
+body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.55) 82%),url("../assets/hd94/ui/menu-castle.webp")}
+body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.22),rgba(7,8,24,.58) 82%),url("../assets/hd97/ui/select-hall.webp")}
+body[data-bg="map"],body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.34),rgba(7,8,24,.68) 82%),url("../assets/hd12/room-clean.webp")}
+body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.22),rgba(7,8,24,.58) 82%),url("../assets/hd12/boss-clean.webp")}
+body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 82%),url("../assets/hd12/corridor-mid.webp")}
+
+/* ---- 石板面板/按鈕：雕花金框 border-image + 石紋放大、覆蓋減半 ---- */
+button,.main-tabs button,.sub-tabs button,.game-top button,.head-in button{
+ border:9px solid transparent;border-image:url("../assets/ui/frame-button.png") 24 stretch;
+ background-color:rgba(16,20,52,.72);
+ background-image:linear-gradient(180deg,rgba(66,82,160,.34),rgba(8,10,34,.48)),url("../assets/ui/stone-tile.png");
+ background-size:auto,96px 96px;
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.28),inset 0 -8px 14px rgba(0,0,0,.62),0 4px 10px rgba(0,0,0,.55)}
+button.primary{
+ background-color:rgba(168,124,24,.9);
+ background-image:linear-gradient(180deg,rgba(255,244,200,.34),rgba(122,86,8,.22)),url("../assets/ui/stone-gold-tile.png");
+ background-size:auto,96px 96px}
+.card,.student-menu,.job,.room,.install-card,.tutorial-msg{
+ border:13px solid transparent;border-image:url("../assets/ui/frame-panel.png") 30 stretch;
+ background-color:rgba(13,17,46,.78);
+ background-image:linear-gradient(180deg,rgba(40,50,112,.42),rgba(7,9,32,.58)),url("../assets/ui/stone-tile.png");
+ background-size:auto,112px 112px;
+ box-shadow:0 14px 34px rgba(0,0,0,.62),inset 0 3px 0 rgba(255,255,255,.18),
+  inset 0 -14px 24px rgba(0,0,0,.62),inset 12px 0 24px rgba(0,0,0,.42),inset -12px 0 24px rgba(0,0,0,.42)}
+.install-card{border-width:13px}
+#charCard{padding:5px 12px}
+.room-card,.student-card{padding:8px 14px}
+.preview-card{padding:4px 8px}
+.job .portrait,.arch-wrap{
+ background-image:linear-gradient(180deg,rgba(7,8,24,.24),rgba(7,8,24,.52)),url("../assets/ui/stained-glass.png");
+ background-size:auto,112px 112px}
+/* 羊皮紙：紋理放大 + 內陰影邊，不用扁平米色 */
+.story,#clues,#hintOut:not(:empty){
+ background-image:url("../assets/ui/parchment.png");background-size:220px 220px;
+ border:9px solid transparent;border-image:url("../assets/ui/frame-button.png") 24 stretch;
+ box-shadow:inset 0 0 30px rgba(122,86,8,.45),inset 0 2px 0 rgba(255,255,255,.5),0 6px 16px rgba(0,0,0,.5);
+ color:#3a2c18;font-weight:600;text-shadow:none}
+/* 寶石血條 */
+.bar{border-width:3px}
+
+/* ---- 答題字：去粗描邊/粗黑影，改細緻金字 ---- */
+.room-q{font-weight:700;letter-spacing:.02em;color:#f3d27a;
+ text-shadow:0 1px 2px rgba(0,0,0,.75)}
+#view-room .big,#scr-student .big,.drop-line{font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.75)}
+.motto{font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+
+/* ---- 提示移中上方 + 3 秒淡出（game.js MutationObserver 加 .hint-dim） ---- */
+.tutorial-msg{top:calc(52px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+ transition:opacity .8s ease}
+#battleMsg,#battleResult{left:50%;transform:translateX(-50%);bottom:auto;
+ background-image:linear-gradient(180deg,rgba(40,50,112,.42),rgba(7,9,32,.58)),url("../assets/ui/stone-tile.png");
+ background-size:auto,96px 96px;border:7px solid transparent;
+ border-image:url("../assets/ui/frame-button.png") 24 stretch;
+ padding:2px 14px;transition:opacity .8s ease}
+#battleMsg{top:calc(96px + env(safe-area-inset-top))}
+#battleResult{top:calc(140px + env(safe-area-inset-top))}
+#battleMsg:empty,#battleResult:empty{display:none}
+.hint-dim{opacity:.12!important}
+@media(orientation:landscape) and (max-height:430px){
+ .tutorial-msg{top:calc(46px + env(safe-area-inset-top))}
+ #battleMsg{top:calc(86px + env(safe-area-inset-top))}
+ #battleResult{top:calc(124px + env(safe-area-inset-top))}
+}
+
+/* ---- 搖桿：半透明 + 金屬環 ---- */
+#joyBase{opacity:.58;
+ background:radial-gradient(circle,rgba(10,13,40,.22) 0 50%,rgba(20,27,72,.42) 68%,rgba(201,162,39,.30) 100%);
+ border:3px solid rgba(243,210,122,.72);
+ box-shadow:inset 0 0 0 3px rgba(0,0,0,.55),inset 0 0 0 6px rgba(201,162,39,.42),
+  inset 0 0 26px rgba(0,0,0,.55),0 4px 18px rgba(0,0,0,.45);
+ backdrop-filter:blur(2px)}
+#joyBase.active{opacity:.88}
+#joyKnob{background:radial-gradient(circle at 36% 30%,rgba(255,244,214,.72),rgba(201,162,39,.62) 48%,rgba(90,61,4,.68) 100%);
+ border:2px solid rgba(255,244,214,.78);
+ box-shadow:0 6px 18px rgba(0,0,0,.5),inset 0 0 0 3px rgba(90,61,4,.45),
+  inset 0 -8px 14px rgba(0,0,0,.38),inset 0 3px 6px rgba(255,255,255,.55)}
+
+@media(orientation:landscape) and (max-height:430px){
+ #joyBase{width:clamp(92px,26dvh,112px);height:clamp(92px,26dvh,112px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .tutorial-msg,#battleMsg,#battleResult{transition:none}
+}
+
+/* ===== v14 Gemini 9.2 退件微調衝 9.5 =====
+   1) 選角選中卡高亮發光、未選降暗 2) 攻擊數值/武器名已由 renderJobs 輸出，
+   本層確保數值醒目不被裁 3) 技能鍵副標膠囊底條、圖示上移
+   4) 搖桿與攻擊鍵上移 8px 避 Home Indicator 5) 搖桿球頭像素質感 */
+
+/* --- 1) 選角：選中發光、未選降暗 --- */
+#jobs .job{transition:filter .25s ease,transform .25s ease,box-shadow .25s ease}
+#jobs .job:not(.sel){filter:brightness(.6) saturate(.72);transform:scale(.968)}
+#jobs .job:not(.sel):hover{filter:brightness(.82) saturate(.9)}
+#jobs .job.sel{position:relative;z-index:2;transform:scale(1);
+ filter:brightness(1.2) saturate(1.12);
+ box-shadow:0 0 0 2px var(--gold2),0 0 18px rgba(243,210,122,.85),
+  0 0 44px rgba(201,162,39,.55),inset 0 0 26px rgba(243,210,122,.22),
+  inset 0 -14px 24px #000b}
+#jobs .job.sel .portrait{box-shadow:inset 0 0 34px rgba(243,210,122,.4),inset 0 -14px 18px #000a}
+#jobs .job.sel h2{color:#fff4d6;text-shadow:0 0 12px rgba(243,210,122,.9),0 2px 3px #000}
+/* --- 2) 攻擊數值 12/10/14 + 武器名稱醒目 --- */
+.job .weapon-line b{color:#fff4d6;text-shadow:0 0 8px rgba(243,210,122,.65)}
+.job .stat b{color:#fff4d6;font-size:1.08em;text-shadow:0 1px 3px #000;white-space:nowrap}
+.job .stat.atk b{color:#bfe0ff;text-shadow:0 0 8px rgba(122,184,255,.8)}
+
+/* --- 4) 搖桿上移避 Home Indicator --- */
+
+#joyBase{top:calc(100% - 92px - env(safe-area-inset-bottom))}
+
+/* --- 5) 搖桿球頭像素質感：金石像素紋理 + 硬邊高光 --- */
+#joyKnob{image-rendering:auto;
+ background-image:radial-gradient(circle at 36% 30%,rgba(255,244,214,.55),rgba(201,162,39,.28) 52%,rgba(90,61,4,.5) 100%),
+  url("../assets/ui/stone-gold-tile.png");
+ background-size:auto,30px 30px;
+ box-shadow:0 6px 18px rgba(0,0,0,.55),inset 0 0 0 3px rgba(90,61,4,.55),
+  inset 0 -10px 0 rgba(90,61,4,.35),inset 0 6px 0 rgba(255,244,214,.35),
+  inset 6px 0 0 rgba(255,244,214,.14),inset -6px 0 0 rgba(90,61,4,.22)}
+@media(prefers-reduced-motion:reduce){#jobs .job{transition:none}}

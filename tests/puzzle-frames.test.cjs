@@ -143,7 +143,7 @@ function randomRate(id, allow) {
 }
 
 test("描述 ≤12 字、彼此不同；沒有網頁名詞", () => {
-  const source = fs.readFileSync(require.resolve("../js/puzzles/puzzle-frames.js"), "utf8")
+  const source = require('../tools/code-files.cjs').readWithParts("js/puzzles/puzzle-frames.js")
     .replace(/http:\/\/www\.w3\.org\/2000\/svg/g, "");
   assert.doesNotMatch(source, /瀏覽器|伺服器|請求|回應|網址|網域|連結|超連結|替代文字|狀態碼|HTTP|\bURL\b/);
   for (const id of IDS) {
@@ -484,7 +484,7 @@ test("缺角牌：走進去原地彈回（本六房沒放，用假房驗機制�
 
 test("同一份腳本可直接在瀏覽器載入", () => {
   const context = vm.createContext({});
-  vm.runInContext(fs.readFileSync(require.resolve("../js/puzzles/puzzle-frames.js"), "utf8"), context);
+  vm.runInContext(require('../tools/code-files.cjs').readWithParts("js/puzzles/puzzle-frames.js"), context);
   assert.equal(vm.runInContext("PuzzleFrames.start(2).room", context), "2");
 });
 

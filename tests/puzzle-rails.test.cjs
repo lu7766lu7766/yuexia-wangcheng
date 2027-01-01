@@ -125,7 +125,7 @@ function randomRealTime60s(room, setIndex, seed, trials) {
 }
 
 test("基本規則：無網頁名詞、單畫面盤面上限、轉盤 ≤4 向、三組號碼不重複", () => {
-  const src = fs.readFileSync(path.join(__dirname, "..", "js/puzzles/puzzle-rails.js"), "utf8");
+  const src = require('../tools/code-files.cjs').readWithParts("js/puzzles/puzzle-rails.js");
   assert.doesNotMatch(src.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, ""), FORBID_WEB_TERMS, "puzzle-rails.js 不可含網頁名詞");
   const stringLiterals = src.match(/(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)/g) || [];
   for (const lit of stringLiterals) {

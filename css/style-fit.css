@@ -1,0 +1,560 @@
+/* 畫面不重疊不裁切、HUD、電腦版版面（接在 style-touch.css 後面） */
+/* ===== v15 真實截圖修復：手機橫向零重疊零裁切 ===== */
+@media (max-height:520px){
+ #topbar{display:none!important}
+ html,body{height:100dvh;overflow:hidden!important}
+ main{height:100dvh;max-width:none;padding:6px 10px;margin:0}
+ main>section{height:calc(100dvh - 12px);max-height:calc(100dvh - 12px);overflow:hidden!important}
+ button{min-height:36px;margin:2px;padding:4px 10px;font-size:14px;white-space:nowrap}
+ input{min-height:34px;padding:3px 6px;font-size:14px}
+ .card{margin:0;padding:8px 12px}
+ /* 主選單 */
+ .title-screen{min-height:0;height:100%;padding:4px;justify-content:center;gap:2px}
+ .title-moon{width:44px;height:44px;margin:0}
+ .game-title{font-size:44px;letter-spacing:8px;text-indent:8px;margin:0;line-height:1.1}
+ .title-sub{margin:0;font-size:12px}.title-chapter{margin:0;font-size:13px}.title-rule{display:none}
+ .title-foot{display:none}
+ /* 選角重做 */
+ #scr-select{display:flex;flex-direction:column}
+ #scr-select>h2{font-size:17px;margin:0;text-align:center;line-height:1.2}
+ #scr-select .h2-rule{display:none}
+ .select-layout{flex:1;min-height:0;display:grid;grid-template-columns:190px 1fr;gap:8px}
+ .preview-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px;overflow:hidden}
+ .arch-wrap{height:52%;max-height:190px;display:flex;justify-content:center}
+ .hero-preview{height:100%;aspect-ratio:3/4;background-size:contain;background-repeat:no-repeat;background-position:center}
+ .preview-card h2{font-size:16px;margin:0}
+ .preview-card .small{display:none}
+ .gender-row{display:flex;gap:6px}.gender-row button{min-width:76px}
+ .select-layout>div:last-child{display:grid;grid-template-rows:1fr auto;gap:6px;min-height:0}
+ #jobs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;min-height:0}
+ #jobs .job{margin:0;padding:5px 7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;overflow:hidden;text-align:center}
+ #jobs .job .portrait{margin:0;padding:0;background:none;border:0;height:38%;display:flex;justify-content:center}
+ #jobs .mini-hero{height:100%;aspect-ratio:3/4;background-size:contain;background-repeat:no-repeat;background-position:center}
+ #jobs .job h2{font-size:17px;margin:0}
+ #jobs .job p{margin:0;font-size:12px;line-height:1.3}
+ #jobs .job .desc,#jobs .job .role{display:none}
+ #jobs .job .pick{display:block;font-size:12px;line-height:1.3;color:#ffe9a8;white-space:nowrap}
+ #jobs .stat{width:100%;grid-template-columns:34px 1fr 30px;font-size:12px;margin:2px 0;gap:4px}
+ .select-layout .select-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;padding:6px 10px}
+ .select-layout .select-actions p{margin:0;font-size:13px;white-space:nowrap}
+ .select-layout .select-actions input{width:52px!important}
+ .select-layout .select-actions .big{font-size:16px}
+ /* 課程面板 */
+ #scr-main{display:flex;flex-direction:column;gap:6px}
+ #charCard{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:5px 10px;flex-wrap:nowrap}
+ #charTitle{font-size:15px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+ .main-tabs{display:flex;gap:4px;flex:0 0 auto}
+ .char-actions{display:flex;gap:4px;margin:0;flex:0 0 auto}
+ .char-actions button:nth-child(n+2){display:none}
+ #view-map,#view-room,#view-boss,#view-tools,#equip{flex:1;min-height:0;display:flex;flex-direction:column}
+ #view-map>h2,#view-boss h2{font-size:16px;margin:0 0 4px;text-align:center}
+ #view-map .map{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:6px}
+ #view-map .room{min-height:0;padding:4px;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+ #view-map .room svg{width:34px;height:34px}
+ #view-map>p.small{margin:4px 0 0;font-size:12px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ /* Boss 左右分欄重做 */
+ #bossWrap{flex:1;min-height:0;display:grid;grid-template-rows:auto 1fr;grid-template-columns:230px 1fr;column-gap:14px;padding:8px 14px;align-items:stretch}
+ #bossWrap>h2{grid-column:1/-1}
+ .boss-left{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:0}
+ #bossFace{width:min(120px,30dvh);margin:0}
+ #bossFace svg{width:100%;height:auto;display:block}
+ .boss-bar{width:100%;height:26px;margin:0}
+ .boss-bar span{line-height:22px;font-size:14px}
+ #bossMsg{margin:0;min-height:18px;font-size:13px}
+ .boss-right{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:0}
+ .boss-right p{margin:0;font-size:14px;line-height:1.35;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+ .boss-right p:last-child{display:none}
+ /* 工具/裝備/房間 */
+ .sub-tabs{display:flex;gap:4px;justify-content:center;flex:0 0 auto}
+ .tools-pane{flex:1;min-height:0;display:flex;align-items:stretch;justify-content:center}
+ .tools-pane .card{width:min(620px,96%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center}
+ .tools-pane h3{margin:0;font-size:16px}
+ .dice-out{font-size:40px;margin:0;line-height:1}
+ #equip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;align-content:center}
+ #equip>div{padding:6px;font-size:13px}
+ #view-room{overflow:hidden}
+ /* 探索 */
+ #scr-game{position:relative;padding:0}
+ .game-top{top:4px;left:8px;right:8px}
+ #gameHud{display:none}
+ .game-top>span:last-child{margin-left:auto}
+ .kb-help{display:none}
+}
+@media (max-height:520px){
+ .select-layout{grid-template-columns:170px minmax(0,1fr)}
+ #jobs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #jobs .job{min-width:0}
+ #jobs .weapon-line{font-size:11px;white-space:normal;text-align:center}
+ .select-layout>div:last-child{min-width:0}
+ .select-layout .select-actions{overflow:hidden}
+ .select-layout .select-actions button:last-of-type{display:none}
+ #bossWrap>h2{position:static!important;transform:none!important;text-align:center}
+ .boss-right p{justify-content:flex-start}
+ #charTitle{padding-left:14px}
+ .gender-row button{min-width:64px;padding:4px 6px}
+}
+@media (max-height:520px){
+ #bossWrap>h2{display:none}
+ #bossWrap{grid-template-rows:1fr}
+ .boss-right p{flex-wrap:nowrap}
+ .boss-right p button{flex:0 0 auto}
+ #submitRate{width:64px!important}
+ .stat .fill::after{display:none}
+
+ #joyBase{aspect-ratio:1/1}
+}
+@media (max-height:520px){
+ #view-tools{position:relative}
+ .tools-pane .card{height:100%;max-height:100%}
+ .dice-card .big{font-size:34px}
+ .tools-pane .card p{margin:2px 0}
+ #jobs .job .portrait{height:30%}
+ #jobs .job p:nth-of-type(1){display:none}
+ .select-layout .select-actions{gap:4px;padding:5px 8px}
+ .select-layout .select-actions button{padding:4px 8px;font-size:13px}
+ .select-layout .select-actions input{width:44px!important}
+}
+@media (max-height:520px){
+ .dice-card h3,.dice-card .small{display:none}
+ .tools-pane .card{gap:4px;justify-content:center}
+}
+
+/* ===== v16 Gemini 真實截圖退件修復 ===== */
+/* Boss 像素 sprite（boss-messenger 16幀 idle0-3），取代向量佔位 */
+#bossFace{aspect-ratio:1/1;background-image:url("../assets/sprites2/boss-messenger.png");
+ background-repeat:no-repeat;background-size:1600% 100%;background-position:0% 50%;
+ image-rendering:auto;animation:bossFloat 3.2s ease-in-out infinite,bossIdle .8s steps(4) infinite}
+@keyframes bossIdle{from{background-position-x:0%}to{background-position-x:26.666%}}
+#bossFace.fallen{filter:grayscale(.8) brightness(.6);transform:rotate(-8deg)}
+@media (max-height:520px){
+ /* 菱形裝飾不再壓字 */
+ .card::before,.card::after{display:none!important}
+ #charTitle{padding-left:2px;font-size:14px}
+ /* 探索畫布滿版（1170x540 手機比例） */
+ #scr-game{height:100%}
+ #phaser-wrap{position:absolute;inset:0;width:100%;height:100%;max-width:none;aspect-ratio:auto;border:0;border-radius:0;margin:0}
+ #phaser-wrap canvas{width:100%!important;height:100%!important}
+ .game-top{z-index:8}
+ /* 教學提示對比：淡出只到 .55，底色加深 */
+ .hint-dim{opacity:.55!important}
+ .tutorial-msg{background-color:rgba(5,6,20,.88);color:#fff4d6;font-weight:700;
+  text-shadow:0 1px 3px #000;z-index:9}
+
+
+
+ /* 選角：立繪去方框/倒三角、未選提亮、性別鈕不裁切 */
+ #jobs .job .portrait{background:none!important;box-shadow:none!important;border:0!important}
+ #jobs .job .portrait::after,.job.sel .portrait::before{display:none!important}
+ #jobs .job:not(.sel){filter:brightness(.9) saturate(.92);transform:none}
+ #jobs .job.sel{transform:none}
+ .preview-card{overflow:hidden}
+ .gender-row{width:100%;display:flex;gap:6px}
+ .gender-row button{flex:1 1 0;min-width:0;padding:4px 2px;font-size:14px}
+ .arch-wrap{background:none!important}
+ .arch-wrap::after{display:none!important}
+}
+@media (max-height:520px){
+ #scr-game{margin:-6px -10px;height:100dvh}
+ .gender-row button{font-size:13px}
+ .gender-row button svg{display:none}
+ #charCard{gap:4px;padding:4px 6px}
+ #charTitle{font-size:13px;flex:0 1 auto}
+ .main-tabs button,.char-actions button{font-size:12.5px;padding:4px 6px}
+}
+@media (max-height:520px){.tutorial-msg.hint-dim{opacity:.82!important}}
+
+/* ===== v17 v10退件(9.2/9.1/9.0) + HUD/技能鍵群重新設計 ===== */
+/* 探索細黃框移除：canvas/wrap/section 全無框 */
+#scr-game,#phaser-wrap,#phaser-wrap canvas{border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important}
+/* 選角左預覽殘留底框清除：去彩繪玻璃底/內陰影/拱框，只留立繪投影 */
+.arch-wrap{background:none!important;box-shadow:none!important;padding:0!important}
+.arch-wrap::after{display:none!important}
+.preview-card::before,.preview-card::after{display:none!important}
+.hero-preview{filter:drop-shadow(0 14px 14px rgba(0,0,0,.8)) drop-shadow(0 0 18px rgba(243,210,122,.18))}
+/* 搖桿標籤襯底膠囊 */
+
+@media (max-height:520px){
+ /* --- Boss：名稱標題回歸、sprite放大1.2、階段三換行 --- */
+ #bossWrap{grid-template-rows:auto minmax(0,1fr);grid-template-columns:238px minmax(0,1fr)}
+ #bossWrap>h2{display:block!important;font-size:17px;margin:0;text-align:center;line-height:1.25;
+  color:#fff4d6;text-shadow:0 0 12px rgba(201,162,39,.55),0 2px 3px #000}
+ #bossFace{width:min(144px,36dvh)}
+ .boss-right{gap:7px}
+ .boss-right p{flex-wrap:wrap;font-size:13.5px}
+ .boss-phase3{flex-direction:column;align-items:flex-start!important;gap:4px!important}
+ .boss-rate{display:flex;align-items:center;gap:7px}
+ .boss-left{gap:4px}
+ .boss-bar{height:24px}
+}
+/* v17b icon專屬檔 + 立繪黑底融合去矩形 */
+
+.hero-preview,#jobs .mini-hero{mix-blend-mode:screen;background-color:transparent!important}
+/* v17c 740矮屏Boss壓縮 + icon放大 + 小圖不洗淡 */
+#jobs .mini-hero{mix-blend-mode:normal}
+
+@media (max-height:380px){
+ #bossWrap{padding:5px 12px;column-gap:10px}
+ #bossWrap>h2{font-size:15px;line-height:1.15}
+ #bossFace{width:min(108px,30dvh)}
+ .boss-bar{height:20px}.boss-bar span{line-height:16px;font-size:12px}
+ .boss-right{gap:4px}.boss-right p{font-size:12.5px;line-height:1.25;gap:5px}
+ .boss-right button{min-height:31px;font-size:12.5px;padding:2px 8px}
+ #submitRate{min-height:31px}
+ .boss-phase3{gap:2px!important}
+}
+/* v17d Boss矮屏不溢出 */
+
+@media (max-height:380px){
+ #bossWrap{align-content:stretch}
+ .boss-right{justify-content:space-evenly;overflow:hidden}
+ .boss-left{justify-content:center;overflow:hidden}
+ #bossWrap button{min-height:31px;font-size:12.5px;padding:2px 9px}
+ #bossWrap p{font-size:12.5px;line-height:1.25;margin:0}
+ #bossMsg{min-height:0}
+}
+
+/* --- 搖桿同步：暗金像素雙層邊框 + 同款膠囊標籤 --- */
+#joyBase{border:2px solid #8a6410;outline:1px solid rgba(0,0,0,.88);
+ box-shadow:inset 0 0 0 2px rgba(10,8,2,.68),inset 0 0 0 3px rgba(201,162,39,.45),
+  inset 0 0 26px rgba(0,0,0,.65),0 4px 18px rgba(0,0,0,.5)}
+#joyBase.active{border-color:#c9a227;
+ box-shadow:inset 0 0 0 2px rgba(10,8,2,.68),inset 0 0 0 3px rgba(243,210,122,.6),
+  inset 0 0 26px rgba(0,0,0,.65),0 0 24px rgba(201,162,39,.55)}
+#joyKnob{border:2px solid #8a6410;outline:1px solid rgba(0,0,0,.88)}
+
+/* --- Boss sprite放大1.15 + 下移(浮動動畫同步下移基準) --- */
+@keyframes bossFloat{0%,100%{transform:translateY(6px)}50%{transform:translateY(-3px)}}
+#bossFace{margin-top:8px}
+@media (max-height:520px){
+ #bossFace{width:min(166px,41.4dvh)}
+}
+@media (max-height:380px){
+ #bossFace{width:min(124px,34.5dvh);margin-top:6px}
+}
+/* v11b QA修正：Boss血字置中 */
+.boss-bar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;line-height:1}
+
+/* ===== v11c 現代精緻高解析：平滑抗鋸齒，撤像素階梯邊框，精緻金屬哥德細節 ===== */
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+#phaser-wrap canvas{image-rendering:auto;filter:contrast(1.04) saturate(1.07) brightness(1.02)}
+.hero-preview,.job .mini-hero,#bossFace,img{image-rendering:auto}
+#bossFace{filter:contrast(1.05) saturate(1.06) drop-shadow(0 12px 16px rgba(0,0,0,.75))}
+
+#joyBase{border:1.5px solid rgba(232,198,90,.7);outline:none;
+ box-shadow:inset 0 0 0 1px rgba(255,244,214,.16),inset 0 0 0 5px rgba(90,61,4,.24),
+  inset 0 0 26px rgba(0,0,0,.6),0 5px 18px rgba(0,0,0,.45)}
+#joyKnob{border:1.5px solid rgba(255,244,214,.85);outline:none}
+/* v11d 低解析素材平滑化：輕微柔焦去方塊感，DOM UI維持銳利 */
+#phaser-wrap canvas{filter:contrast(1.03) saturate(1.05)}
+#bossFace{filter:contrast(1.06) saturate(1.07) drop-shadow(0 12px 16px rgba(0,0,0,.75))}
+/* ===== v12 高解析現代精緻哥德繪畫風（撤馬賽克/柔焦） ===== */
+body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.16),rgba(7,8,24,.52) 82%),url("../assets/hd94/ui/menu-castle.webp")}
+body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.2),rgba(7,8,24,.55) 82%),url("../assets/hd97/ui/select-hall.webp")}
+body[data-bg="map"],body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.32),rgba(7,8,24,.66) 82%),url("../assets/hd12/room-clean.webp")}
+body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.2),rgba(7,8,24,.55) 82%),url("../assets/hd12/boss-clean.webp")}
+body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.4),rgba(7,8,24,.7) 82%),url("../assets/hd97/ui/select-hall.webp")}
+
+#bossFace{aspect-ratio:426/900;background-image:url("../assets/hd12/boss-messenger.webp");background-size:contain;background-repeat:no-repeat;background-position:center bottom;filter:drop-shadow(0 12px 16px rgba(0,0,0,.75))}
+.hero-preview,.job .mini-hero{background-size:contain;background-repeat:no-repeat;background-position:center bottom;filter:drop-shadow(0 8px 12px rgba(0,0,0,.65))}
+img{image-rendering:auto}
+#bossFace{width:min(104px,26dvh)}
+
+/* ===== v13 Gemini nano banana + v12退件修復 ===== */
+/* UI材質高解析化：撤像素border-image/stone-tile，HD石紋+精緻金邊 */
+button,.main-tabs button,.sub-tabs button,.game-top button,.head-in button,
+.card,.student-menu,.job,.room,.install-card,.tutorial-msg,#battleMsg,#battleResult{
+ border-image:none!important;border:1.5px solid rgba(201,162,39,.75)!important;border-radius:6px;
+ background-color:rgba(13,17,46,.82);
+ background-image:linear-gradient(180deg,rgba(28,36,88,.55),rgba(7,9,32,.72)),url("../assets/hd13/ui-stone.webp")!important;
+ background-size:auto,340px 340px!important;
+ box-shadow:inset 0 1px 0 rgba(255,244,214,.28),inset 0 0 0 1px rgba(0,0,0,.55),inset 0 -10px 18px rgba(0,0,0,.5),0 6px 16px rgba(0,0,0,.5)}
+button.primary{
+ background-image:linear-gradient(180deg,rgba(255,244,200,.32),rgba(122,86,8,.28)),url("../assets/hd13/ui-stone.webp")!important;
+ background-size:auto,340px 340px!important;border-color:rgba(255,244,214,.9)!important}
+input,select,textarea,header,.kbd{background-image:url("../assets/hd13/ui-stone.webp")!important;background-size:340px 340px!important}
+.job .portrait,.arch-wrap{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.5)),url("../assets/hd97/ui/select-hall.webp")!important;background-size:auto,cover!important}
+.bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff4d6,#e5484d 45%,#7a0f24 100%)!important;border-radius:50%}
+.mp-bar .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff,#a87ef0 45%,#3b1d7a 100%)!important}
+.exp-bar .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff4d6,#f3d27a 45%,#7a5608 100%)!important}
+
+/* Boss血條加高、文字完整容納 */
+.boss-bar{height:32px!important}.boss-bar span{line-height:1;font-size:15px}
+@media (max-height:520px){.boss-bar{height:30px!important}}
+@media (max-height:380px){.boss-bar{height:26px!important}.boss-bar span{font-size:13px}}
+/* 選角左預覽底框清除（強制） */
+.arch-wrap,.preview-card .arch-wrap{background:none!important;box-shadow:none!important;border:0!important}
+.arch-wrap::after,.preview-card::before,.preview-card::after{display:none!important}
+.hero-preview{background-color:transparent!important}
+/* v13c Boss血條寶石縮小、跳躍鑽石提亮、蝠icon滿框 */
+.boss-bar .bar-gem{width:18px!important;height:18px!important;top:50%;transform:translateY(-50%)}
+.boss-bar .gem-l{left:-9px}.boss-bar .gem-r{right:-9px}
+.boss-bar{overflow:visible}
+
+.boss-left .boss-bar{flex:none!important;height:30px!important;width:100%}
+@media (max-height:380px){.boss-left .boss-bar{height:26px!important}}
+
+/* ===== v14 修 v13 退件（8.8/8.9/9.0、攻擊6.2） ===== */
+/* 右側黑邊鋪滿：探索畫布貼齊視口 */
+#scr-game{margin:0!important;width:100dvw;height:100dvh;overflow:hidden}
+#phaser-wrap{position:absolute;inset:0;width:100%!important;height:100%!important}
+#phaser-wrap canvas{display:block;width:100%!important;height:100%!important}
+/* 主 CTA 亮鎏金（覆蓋 v13 石紋暗版） */
+button.primary,.big.primary{
+ background-image:linear-gradient(180deg,#fff3c4 0%,#f6d365 34%,#e0aa2e 62%,#b97f14 100%)!important;
+ background-color:#e8c65a!important;color:#2a1c02!important;
+ border:1.5px solid #fff0b8!important;
+ box-shadow:inset 0 1px 0 #fffbe8,inset 0 -8px 14px rgba(122,86,8,.45),0 0 14px rgba(243,210,122,.55),0 6px 16px rgba(0,0,0,.5)!important;
+ text-shadow:0 1px 0 rgba(255,244,200,.9);font-weight:900}
+
+/* Boss 階段二按鈕並排不換行 */
+.boss-right p.boss-phase2{display:flex;align-items:center;gap:8px;flex-wrap:nowrap!important}
+.boss-right .boss-btns{display:flex;gap:6px;flex:0 0 auto;margin-left:auto}
+.boss-right .boss-btns button{flex:0 0 auto;white-space:nowrap}
+@media (max-width:780px){
+ .boss-right p.boss-phase2{font-size:12px;gap:5px}
+ .boss-right .boss-btns button{padding:2px 7px;font-size:12px}
+}
+/* v14b 親看修正：畫布 fixed 鋪滿視口（原824寬右側20px黑邊）、跳躍雙箭頭重畫 */
+#scr-game{position:fixed!important;inset:0!important;width:100dvw!important;height:100dvh!important}
+
+/* v14c：100dvh 在部分裝置少12px，fixed inset 拉伸鋪滿 */
+#scr-game{height:auto!important;max-height:none!important}
+
+/* ===== v15 修退件：CTA平滑/Boss輸入置中/血條暖金閃 ===== */
+
+.px-ico{width:1em;height:1em;vertical-align:-.12em;image-rendering:auto;filter:drop-shadow(0 1px 1px rgba(90,61,4,.55))}
+#submitRate{text-align:center;font-weight:800;color:#fff4d6}
+.boss-rate{justify-content:flex-start}
+@keyframes barWhiteFlash{0%{filter:brightness(1.65) sepia(.45) saturate(1.5)}100%{filter:brightness(1)}}
+@keyframes bossIn{0%{transform:translateY(-46px) scale(1.25);opacity:0;filter:brightness(1.8) sepia(.4)}60%{transform:translateY(6px) scale(.98);opacity:1}100%{transform:none}}
+
+/* ===== v17 真機回報：載入閘門 ===== */
+#loadingOverlay{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;
+ background:radial-gradient(ellipse at 50% 32%,#18204e,#050714 70%);padding:20px}
+#loadingOverlay.hidden{display:none!important}
+.load-card{text-align:center;color:#fff4d6;max-width:420px;width:100%}
+.load-moon{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;
+ background:radial-gradient(circle at 38% 34%,#fff8dc,#f3d27a 55%,#b97f14);
+ box-shadow:0 0 34px rgba(243,210,122,.75);animation:loadPulse 1.2s ease-in-out infinite}
+@keyframes loadPulse{50%{transform:scale(1.08);box-shadow:0 0 52px rgba(243,210,122,.95)}}
+.load-bar{height:16px;border:2px solid rgba(243,210,122,.85);border-radius:999px;overflow:hidden;background:rgba(7,8,24,.8);margin:12px 0}
+.load-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b97f14,#f3d27a,#fff3c4);transition:width .25s ease}
+#loadText{font-size:18px;font-weight:800}
+
+/* ===== v18 載入畫面簡化：移除標題與說明，只留月亮/進度/百分比/失敗重試 ===== */
+.load-card .load-moon{margin-bottom:18px}
+#loadText{margin:0 0 4px}
+
+/* ===== v20 多幀動畫/武器冷卻/移除進門鍵 ===== */
+
+#dashHint:not(:empty){position:absolute;z-index:8;left:50%;bottom:calc(68px + env(safe-area-inset-bottom));
+ transform:translateX(-50%);pointer-events:none;padding:5px 12px;border:1px solid #ffba79;border-radius:8px;
+ background:#311324ed;color:#ffdbac;font-size:16px;font-weight:800;white-space:nowrap}
+body[data-input="touch"] #dashHint{bottom:calc(16px + env(safe-area-inset-bottom));font-size:14px}
+#dashHint[data-action="dash"]:not(:empty) ~ .touch #tDash,
+#dashHint[data-action="magic"]:not(:empty) ~ .touch #tMagic{outline:3px solid #ffae70;outline-offset:2px}
+
+/* ===== v21 A-D 修復 ===== */
+/* 21 鑑定師卡壞版：舊 .select-layout .select-actions 誤套職業卡，改專屬 class 覆蓋 */
+.select-layout .select-actions{flex:0 0 auto;margin:0;padding:8px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.select-layout .select-actions p{margin:0}
+.select-layout .select-actions button{min-height:44px}
+/* 3 電腦變身提示/倒數獨立顯示 */
+.kb-help{display:none}
+@media(hover:hover) and (pointer:fine){
+ .kb-help{display:block!important;position:absolute;top:calc(92px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;margin:0;background:rgba(5,6,20,.72);border:1px solid #c9a22777;padding:5px 14px;font-size:15px;white-space:nowrap}
+}
+.battle-countdown{color:#ffb84d;font-weight:900;min-width:86px;text-align:center}
+.battle-countdown:empty{display:none}
+/* 19 常駐 HUD */
+.persistent-hud{display:inline-flex;gap:10px;align-items:center;background:rgba(5,6,20,.72);border:1px solid #c9a22766;padding:4px 10px;font-size:15px;white-space:nowrap}
+/* 14 單一提示框 */
+#battleMsg{display:none!important}
+.tutorial-msg{opacity:1!important}
+.tutorial-msg.hint-dim{opacity:1!important}
+/* 20 投影字級（電腦/投影） */
+@media(min-width:900px){
+ #scr-main .card p,#scr-student .card p,#view-room p,#view-tools p,#view-boss p{font-size:28px;line-height:1.45}
+ #view-room .room-q,#scr-student .room-q{font-size:40px;line-height:1.35}
+ #scr-main .small,#scr-student .small{font-size:20px}
+ .persistent-hud{font-size:18px}
+ #scr-main,#scr-student{overflow-y:auto}
+ .room-pane,.student-pane,.tools-pane{overflow-y:auto;min-height:0}
+}
+/* 22 手機橫向 EXP 分頁：可捲動、不重疊 */
+@media(orientation:landscape) and (max-height:520px){
+ #scr-main{overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+ .tools-pane{overflow-y:auto!important;min-height:0;padding-bottom:18px}
+ .tools-pane .card{position:relative}
+ #expLog{white-space:normal;word-break:break-word;line-height:1.6;margin-top:8px}
+ .sub-tabs{position:sticky;top:0;z-index:5;background:rgba(7,11,30,.94)}
+ .exp-bar.tools-exp{margin:10px 0}
+}
+/* v21 QA修正：EXP分頁內容不裁切、按鈕橫排 */
+@media(orientation:landscape) and (max-height:520px){
+ .tools-pane .card{text-align:center;padding:8px 14px}
+ .tools-pane .card h3{margin:2px 0 6px;font-size:20px}
+ .tools-pane .card button{display:inline-flex;margin:3px;min-height:42px}
+ #expSeat{min-height:42px}
+}
+@media(min-width:900px){#jobs .job{display:block}}
+/* v21 QA修正2 */
+#gameHud{display:none!important}
+.game-top{gap:8px;align-items:flex-start}
+@media(orientation:landscape) and (max-height:520px){
+ .persistent-hud{font-size:13px;gap:6px;padding:3px 7px;max-width:46vw;overflow:hidden}
+ .persistent-hud #hudGoal{display:none}
+ .game-top button{min-height:36px;padding:2px 7px;font-size:12.5px}
+ .tools-pane[data-tools-pane="exp"] .card{display:block!important;height:auto!important;max-height:none!important;overflow:visible;text-align:center}
+ .tools-pane[data-tools-pane="exp"]{align-items:flex-start;overflow-y:auto!important}
+}
+@media(min-width:900px){#view-room .room-q,#scr-student .room-q{font-size:40px!important}}
+
+/* ===== v23 變身遺物/技能四態/操作彈窗/右鍵鎖 ===== */
+#scr-game,#scr-title,#scr-select{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#scr-game img,#scr-title img,#scr-select img{-webkit-user-drag:none;user-drag:none}
+input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+
+.help-panel{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;
+ background:rgba(3,4,14,.72);padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.help-panel.hidden{display:none!important}
+.help-card{width:min(860px,96vw);max-height:92dvh;overflow-y:auto;background:linear-gradient(180deg,#141a44,#0a0f2e);
+ border:2px solid var(--gold);border-radius:10px;padding:18px 22px;box-shadow:0 18px 60px #000c;text-align:center}
+.help-card h2{margin:2px 0 12px}
+.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;text-align:left}
+.help-grid p{background:rgba(7,11,30,.55);border:1px solid rgba(201,162,39,.4);border-radius:8px;padding:12px;margin:0;line-height:1.75}
+.relic-pane-card{width:min(980px,98%)!important}
+.relic-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}
+.relic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;width:100%}
+.relic-card{background:rgba(7,11,30,.55);border:1.5px solid rgba(201,162,39,.65);border-radius:8px;padding:12px;text-align:left}
+.relic-card.locked{filter:saturate(.55) brightness(.82)}
+.relic-card h3{margin:2px 0 6px}
+.relic-card .small{font-size:15px!important;line-height:1.55}
+.tier-pips{float:right}
+.tier-pip{display:inline-flex;width:24px;height:24px;border-radius:50%;align-items:center;justify-content:center;
+ border:1.5px solid #8a93b8;color:#8a93b8;font-size:13px;margin-left:4px}
+.tier-pip.on{background:radial-gradient(circle at 38% 30%,#fff4d6,#c9a227);color:#201503;border-color:#f3d27a}
+.relic-actions{display:flex;flex-wrap:wrap;gap:4px}
+.relic-actions button{min-height:40px;font-size:15px;padding:4px 10px;margin:0}
+@media(orientation:landscape) and (max-height:520px){
+ .relic-card .small{font-size:13.5px!important}
+ .help-card{padding:12px 16px}.help-grid p{line-height:1.55}
+}
+
+/* ===== v23 電腦版全面修版（1366x768/1920x1080/1280x720/1024x768 不重疊不裁切） ===== */
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+ /* 主畫面：選單兩欄齊寬、頁腳不裁 */
+ .title-screen{justify-content:center;padding:14px 16px;gap:2px}
+ .title-moon{width:54px;height:54px}
+ .game-title{font-size:clamp(54px,9dvh,92px);margin:0;line-height:1.12}
+ .title-chapter{margin:2px 0 12px}
+ .title-foot{display:block;margin:10px 0 0;font-size:14.5px}
+ /* 選角：標題不裁、卡片內容填滿、說明顯示、能力條不溢 */
+ #scr-select{padding:12px 18px 14px}
+ #scr-select>h2{font-size:27px;margin:0 0 2px;text-align:center;line-height:1.25}
+ #scr-select>.h2-rule{margin:0 auto 8px}
+ .select-layout{grid-template-columns:minmax(270px,25%) 1fr;gap:14px;min-height:0}
+ .preview-card{justify-content:center;padding:12px}
+ .hero-preview{width:min(230px,32dvh);height:min(320px,46dvh)}
+ .preview-card h2{font-size:24px}
+ .preview-card .small:last-child{display:block;font-size:14px}
+ #jobs{gap:12px;min-height:0}
+ #jobs .job{justify-content:flex-start;padding:10px 14px;overflow:hidden}
+ .job .portrait{margin:-10px -14px 6px;padding:10px 8px 2px}
+ .job .mini-hero{width:min(120px,20dvh);height:min(165px,27dvh)}
+ .job h2{font-size:24px;margin:3px 0}
+ .job p{font-size:15.5px;line-height:1.4;margin:2px 0}
+ .job .small{display:block;font-size:14.5px;line-height:1.5;min-height:44px}
+ .job .weapon-line{font-size:15px;margin:4px 0}
+ .job .stat{font-size:14px;margin:5px 0;grid-template-columns:52px 1fr 44px;gap:8px}
+ .job .stat .track{height:15px;overflow:hidden}
+ .select-actions{justify-content:center;padding:10px 14px;gap:8px}
+ .select-actions button{min-height:48px;font-size:16.5px;padding:4px 16px}
+ .select-actions .big{font-size:20px}
+ /* 遊戲 HUD：放大可讀、不與頂欄重疊 */
+ .game-top{padding:10px 14px;gap:10px}
+ .game-top button{min-height:42px;font-size:15.5px;padding:4px 13px;margin:0}
+ .persistent-hud{font-size:16.5px;padding:7px 14px;gap:12px}
+ .tutorial-msg{top:112px;font-size:19px;max-width:min(820px,92vw)}
+ /* 課程面板：頂欄壓扁、工具/遺物字級回正常、可捲不裁 */
+ .head-in{padding:8px 18px;align-items:center}
+ .head-in h1{font-size:25px;margin:0}
+ .head-in button{min-height:40px;font-size:15px;margin:2px;padding:4px 13px}
+ #scr-main{padding:10px 16px 14px;gap:9px;overflow:hidden}
+ #charCard{padding:9px 16px}
+ #charTitle{font-size:21px}
+ .main-tabs button,.sub-tabs button{min-height:44px;font-size:16px;padding:4px 17px}
+ .char-actions button{min-height:44px;font-size:15.5px}
+ #view-tools p,#view-tools .card p{font-size:18px;line-height:1.55}
+ #view-map,#view-tools,#view-room,#view-boss{overflow-y:auto;min-height:0}
+ .tools-pane{overflow-y:auto;align-items:flex-start}
+ .tools-pane .card{max-height:none}
+ .relic-pane-card{overflow-y:auto;max-height:100%}
+ .relic-card .small{font-size:15px!important}
+ #relicPanel>p.small{font-size:15.5px!important;line-height:1.6}
+ .map{gap:12px}
+ .map .room{min-height:150px;justify-content:center}
+ #equip{gap:12px;align-content:center;overflow-y:auto}
+ .help-card{width:min(920px,94vw)}
+ .help-grid p{font-size:17px}
+}
+@media(min-width:900px) and (max-width:1180px) and (hover:hover) and (pointer:fine){
+ /* 1024x768：頂欄不擠爆，次要資訊收起 */
+ .game-top button{font-size:13.5px;padding:3px 8px}
+ .persistent-hud{font-size:14.5px;gap:8px;padding:6px 10px}
+ .persistent-hud #hudGoal,.persistent-hud #hudClues{display:none}
+ .select-layout{grid-template-columns:minmax(235px,24%) 1fr}
+ .job .small{min-height:66px}
+ .main-tabs button,.sub-tabs button{font-size:14.5px;padding:3px 11px}
+ #charTitle{font-size:18px}
+}
+@media(min-width:900px) and (max-height:760px) and (hover:hover) and (pointer:fine){
+ /* 1280x720/1366x768 矮桌面：立繪與標題再收一階，一屏看完 */
+ .game-title{font-size:clamp(48px,8dvh,72px)}
+ .hero-preview{height:min(270px,40dvh)}
+ .job .mini-hero{height:min(140px,23dvh)}
+ .job .small{min-height:40px}
+}
+@media(min-width:900px) and (hover:hover) and (pointer:fine){
+ #scr-select{padding-top:16px}
+ #jobs .job{justify-content:space-evenly}
+ .job .mini-hero{height:min(190px,30dvh)}
+ .relic-pane-card{padding:12px 16px!important;width:min(1180px,98%)!important}
+ .relic-card{padding:10px 12px}
+ .relic-actions button{min-height:38px}
+ #relicPanel>p{margin:7px 0}
+ #relicPanel .relic-head button{min-height:40px;margin:0}
+}
+
+/* ===== v24 Gemini複驗退件修復 ===== */
+/* 電腦熱鍵列與觸控顯示統一：body[data-input] 單一邏輯 */
+.hotkey-row{display:none}
+body[data-input="keyboard"] .touch{display:none!important}
+body[data-input="keyboard"] .hotkey-row{display:flex;position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));
+ transform:translateX(-50%);z-index:7;gap:8px;align-items:center;pointer-events:none;
+ background:rgba(5,6,20,.72);border:1px solid rgba(201,162,39,.65);border-radius:999px;padding:7px 14px;
+ color:#fff4d6;font-size:14.5px;font-weight:700;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+body[data-input="keyboard"] .hotkey-row i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;
+ min-width:24px;height:24px;padding:0 6px;margin-right:4px;border-radius:5px;color:#201503;
+ background:linear-gradient(180deg,#fff3c4,#e8c65a);border:1px solid #fff0b8;font-weight:900}
+body[data-input="touch"] .hotkey-row{display:none!important}
+body[data-input="touch"] .touch{display:block}
+@media(hover:none),(pointer:coarse){.hotkey-row{display:none!important}}
+
+/* ===== v25 Gemini v24退件修復 ===== */
+/* 手機橫幅右移，不壓HUD房數字（844x390實測起點>330px） */
+@media(orientation:landscape) and (max-height:520px){
+ .tutorial-msg{left:calc(50% + 54px);max-width:min(430px,52vw)}
+
+}
+
+/* 熱鍵鍵帽色統一：hotkey-row與help .kbd同金底深字 */
+.hotkey-row i,.help-card .kbd,.kbd{background:linear-gradient(180deg,#fff3c4,#e8c65a)!important;
+ color:#201503!important;border:1px solid #fff0b8!important;border-bottom:3px solid #b97f14!important;
+ border-radius:5px;font-weight:900;text-shadow:none}
+
+/* ===== v30 手機回報：開始遊戲兩個箭頭 =====
+   主選單「選擇職業」與選角「進入城堡」已有 SVG 播放箭頭，
+   hover/focus 的 ::before 三角在 iOS 點按後 focus 黏住不消失，
+   變成兩個箭頭並排。移除該裝飾箭頭，只留 SVG 一個。 */
+.big.primary::before{display:none!important;content:none!important}

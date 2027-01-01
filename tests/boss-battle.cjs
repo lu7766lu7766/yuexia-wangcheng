@@ -1427,6 +1427,17 @@ test('信件銷毀後不留循環 Tween：撞到主角、倒下復活、答題�
   assert.deepEqual(errors, []);
 });
 
+test('拆出去的分檔少載一支：打開就跳「重新整理」提示；都載到就不跳', { timeout: 120000 }, async t => {
+  const all = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/src="([^"?]+)[^>]*data-part>/g)].map(m => m[1]);
+  assert.ok(all.length > 30 && all.includes('js/foes/boss-answer.js'));
+  for (const file of ['js/foes/boss-answer.js', 'js/rooms/castle-save.js', null]) {
+    const { page } = await open(t, { block: file ? [file] : [] });
+    await page.waitForFunction(() => document.readyState === 'complete');
+    assert.equal(await page.evaluate(() => !!document.getElementById('updateNotice').open), !!file, String(file));
+    await page.close();
+  }
+});
+
 test('boss.js 或 lesson.js 單檔載入失敗：長廊正常、學生端不退回黑板、教師版黑板照常可用', { timeout: 240000 }, async t => {
   for (const file of ['js/foes/boss.js', 'js/story/lesson.js']) {
     const { page, errors } = await open(t, { block: [file] });

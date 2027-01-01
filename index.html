@@ -13,6 +13,12 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/hd94/ui/app-180.png">
 <link rel="preload" href="assets/hd97/font/wangcheng-serif-900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css?v=97">
+<link rel="stylesheet" href="css/style-touch.css?v=97">
+<link rel="stylesheet" href="css/style-fit.css?v=97">
+<link rel="stylesheet" href="css/style-stage.css?v=97">
+<link rel="stylesheet" href="css/style-menus.css?v=97">
+<link rel="stylesheet" href="css/style-guard.css?v=97">
+<link rel="stylesheet" href="css/style-quest.css?v=97">
 <link rel="stylesheet" href="assets/hd94/ui/art.css?v=97">
 <link rel="stylesheet" href="css/ui-v94.css?v=97">
 <link rel="stylesheet" href="css/story.css?v=97">
@@ -543,9 +549,13 @@ if ("serviceWorker" in navigator) {
  <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後按「重新整理」，進度不會不見。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
  <form method="dialog"><button type="button" id="updateReload" onclick="location.reload()">重新整理</button> <button type="submit">我知道了</button></form>
 </dialog>
+<script>addEventListener("error",function(e){if(e.target&&e.target.dataset&&"part" in e.target.dataset)window.lostPart=e.target.src},true)</script>
 <script src="assets/phaser.min.js?v=97"></script>
 <script src="js/story/prologue.js?v=97"></script>
 <script src="js/story/story.js?v=97"></script>
+<script src="js/story/lesson-boss-bank.js?v=97" data-part></script>
+<script src="js/story/lesson-rooms-a.js?v=97" data-part></script>
+<script src="js/story/lesson-rooms-b.js?v=97" data-part></script>
 <script src="js/story/lesson.js?v=97"></script>
 <script src="js/hero/gear.js?v=97"></script>
 <script src="js/hero/hats.js?v=97"></script>
@@ -560,6 +570,8 @@ if ("serviceWorker" in navigator) {
 <script src="js/foes/quest-rooms.js?v=97"></script>
 <script src="js/foes/danger.js?v=97"></script>
 <script src="js/foes/quest-foes.js?v=97"></script>
+<script src="js/foes/quest-foes-ink.js?v=97" data-part></script>
+<script src="js/foes/quest-foes-ch1.js?v=97" data-part></script>
 <script src="js/foes/quest-giant.js?v=97"></script>
 <script src="js/core/power.js?v=97"></script>
 <script src="js/core/sharp.js?v=97"></script>
@@ -576,6 +588,10 @@ if ("serviceWorker" in navigator) {
 <script src="js/core/game-controls.js?v=97"></script>
 <script src="js/ui/game-art.js?v=97"></script>
 <script src="js/core/game-scene.js?v=97"></script>
+<script src="js/core/game-scene-preload.js?v=97" data-part></script>
+<script src="js/core/game-scene-spawn.js?v=97" data-part></script>
+<script src="js/core/game-scene-use.js?v=97" data-part></script>
+<script src="js/hero/game-scene-move.js?v=97" data-part></script>
 <script src="js/core/game-scene-assets.js?v=97"></script>
 <script src="js/hero/game-scene-hero.js?v=97"></script>
 <script src="js/hero/game-scene-fx.js?v=97"></script>
@@ -583,19 +599,31 @@ if ("serviceWorker" in navigator) {
 <script src="js/hero/game-scene-ultimate.js?v=97"></script>
 <script src="js/hero/game-scene-melee.js?v=97"></script>
 <script src="js/hero/game-scene-combat.js?v=97"></script>
+<script src="js/hero/game-scene-shots.js?v=97" data-part></script>
 <script src="js/core/game-events.js?v=97"></script>
 <script src="js/hero/hurtbox.js?v=97"></script>
 <script src="js/core/savelamp.js?v=97"></script>
 <script src="js/hero/herodown.js?v=97"></script>
 <script src="js/hero/thief-slash.js?v=97"></script>
 <script src="js/foes/boss.js?v=97"></script>
+<script src="js/foes/boss-answer.js?v=97" data-part></script>
+<script src="js/foes/quest-quiz.js?v=97" data-part></script>
+<script src="js/foes/quest-ui.js?v=97" data-part></script>
 <script src="js/foes/quest.js?v=97"></script>
 <script src="js/rooms/castle.js?v=97"></script>
+<script src="js/rooms/castle-save.js?v=97" data-part></script>
+<script src="js/rooms/castle-textures.js?v=97" data-part></script>
 <script src="js/puzzles/carry.js?v=97"></script>
 <script src="js/rooms/spring.js?v=97"></script>
 <script src="js/core/safearea.js?v=97"></script>
 <script src="js/rooms/zones.js?v=97"></script>
+<script src="js/rooms/zone-parts.js?v=97" data-part></script>
+<script src="js/rooms/zone-room.js?v=97" data-part></script>
+<script src="js/rooms/zone-room-route.js?v=97" data-part></script>
+<script src="js/rooms/zone-room-view.js?v=97" data-part></script>
+<script src="js/zones/zones-city.js?v=97" data-part></script>
 <script src="js/rooms/passage.js?v=97"></script>
+<script src="js/rooms/passage-build.js?v=97" data-part></script>
 <script src="js/rooms/barrier.js?v=97"></script>
 <script src="js/rooms/edge-wall.js?v=97"></script>
 <script src="js/rooms/edge-brake.js?v=97"></script>
@@ -605,6 +633,8 @@ if ("serviceWorker" in navigator) {
 <script src="js/rooms/zone-guard.js?v=97"></script>
 <script src="js/foes/boss-nameless.js?v=97"></script>
 <script src="js/zones/zones-rooms.js?v=97"></script>
+<script src="js/zones/zones-rooms-water.js?v=97" data-part></script>
+<script src="js/zones/zones-rooms-clock.js?v=97" data-part></script>
 <script src="js/zones/zones-square.js?v=97"></script>
 <script src="js/rooms/trunk.js?v=97"></script>
 <script src="js/rooms/pier.js?v=97"></script>
@@ -619,8 +649,12 @@ if ("serviceWorker" in navigator) {
 <script src="js/fields/zone-city-run.js?v=97"></script>
 <script src="js/fields/zone-field.js?v=97"></script>
 <script src="js/fields/zone-field-hall.js?v=97"></script>
+<script src="js/puzzles/puzzle-rails-rooms.js?v=97" data-part></script>
+<script src="js/puzzles/puzzle-rails-draw.js?v=97" data-part></script>
 <script src="js/puzzles/puzzle-rails.js?v=97"></script>
 <script src="js/zones/zone-map.js?v=97"></script>
+<script src="js/zones/zone-map-rails.js?v=97" data-part></script>
+<script src="js/zones/zone-map-rooms.js?v=97" data-part></script>
 <script src="js/fields/zone-map-run.js?v=97"></script>
 <script src="js/fields/zone-field-map.js?v=97"></script>
 <script src="js/puzzles/puzzle-belts.js?v=97"></script>
@@ -629,17 +663,26 @@ if ("serviceWorker" in navigator) {
 <script src="js/zones/zone-b-parts.js?v=97"></script>
 <script src="js/fields/zone-sort-run.js?v=97"></script>
 <script src="js/fields/zone-field-sort.js?v=97"></script>
+<script src="js/puzzles/puzzle-gates-rooms.js?v=97" data-part></script>
 <script src="js/puzzles/puzzle-gates.js?v=97"></script>
 <script src="js/zones/zone-reply.js?v=97"></script>
+<script src="js/zones/zone-reply-view.js?v=97" data-part></script>
+<script src="js/zones/zone-reply-rooms.js?v=97" data-part></script>
 <script src="js/fields/zone-reply-run.js?v=97"></script>
 <script src="js/fields/zone-field-reply.js?v=97"></script>
 <script src="js/puzzles/puzzle-stack.js?v=97"></script>
 <script src="js/zones/zone-stack.js?v=97"></script>
+<script src="js/puzzles/puzzle-giant-rooms.js?v=97" data-part></script>
+<script src="js/puzzles/puzzle-giant-draw.js?v=97" data-part></script>
 <script src="js/puzzles/puzzle-giant.js?v=97"></script>
+<script src="js/puzzles/puzzle-frames-draw.js?v=97" data-part></script>
 <script src="js/puzzles/puzzle-frames.js?v=97"></script>
+<script src="js/puzzles/ch1-board-stack.js?v=97" data-part></script>
+<script src="js/puzzles/ch1-board-giant.js?v=97" data-part></script>
 <script src="js/puzzles/ch1-board.js?v=97"></script>
 <script src="js/puzzles/ch1-board-view.js?v=97"></script>
 <script src="js/zones/zone-frames-view.js?v=97"></script>
+<script src="js/zones/zone-frames-board.js?v=97" data-part></script>
 <script src="js/zones/zone-frames.js?v=97"></script>
 <script src="js/zones/zone-giant-view.js?v=97"></script>
 <script src="js/zones/zone-giant.js?v=97"></script>
@@ -650,6 +693,8 @@ if ("serviceWorker" in navigator) {
 <script src="js/fields/zone-ch1-teach.js?v=97"></script>
 <script src="js/fields/zone-field-ch1.js?v=97"></script>
 <script src="js/rooms/castle-grid.js?v=97"></script>
+<script src="js/rooms/castle-map-route.js?v=97" data-part></script>
+<script src="js/rooms/castle-map-mini.js?v=97" data-part></script>
 <script src="js/rooms/castle-map.js?v=97"></script>
 <script src="js/ui/proof.js?v=97"></script>
 <script src="js/hero/jobs.js?v=97"></script>
@@ -659,6 +704,7 @@ if ("serviceWorker" in navigator) {
 <script src="js/foes/foes.js?v=97"></script>
 <script src="js/foes/foes-more-art.js?v=97"></script>
 <script src="js/foes/foes-more.js?v=97"></script>
+<script src="js/foes/foes-more-scene.js?v=97" data-part></script>
 <script src="js/foes/encounters.js?v=97"></script>
 <script src="js/foes/run-packs.js?v=97"></script>
 <script src="map-edits.js?v=97"></script>
@@ -678,7 +724,7 @@ if ("serviceWorker" in navigator) {
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
  const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
- if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&typeof AudioSfx!=="undefined"&&typeof enterExplore!=="undefined"&&typeof renderEquip!=="undefined"&&typeof rollDice!=="undefined"&&typeof WEAPONS!=="undefined"&&typeof startExplore!=="undefined"&&typeof TouchLayout!=="undefined"&&typeof FX_DEFS!=="undefined"&&typeof BattleScene!=="undefined"&&typeof showRoomBanner!=="undefined"&&(!BattleScene||["loadSceneImage","airJump","fxInit","transform","startMagic","updateMelee","damageMob"].every(function(m){return BattleScene.prototype[m]}))&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined"&&typeof Lore!=="undefined"&&typeof UI94!=="undefined"&&typeof Treasure!=="undefined"&&typeof Difficulty!=="undefined"&&typeof weakCategory!=="undefined")return;
+ if(!window.lostPart&&typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&typeof AudioSfx!=="undefined"&&typeof enterExplore!=="undefined"&&typeof renderEquip!=="undefined"&&typeof rollDice!=="undefined"&&typeof WEAPONS!=="undefined"&&typeof startExplore!=="undefined"&&typeof TouchLayout!=="undefined"&&typeof FX_DEFS!=="undefined"&&typeof BattleScene!=="undefined"&&typeof showRoomBanner!=="undefined"&&(!BattleScene||["loadSceneImage","airJump","fxInit","transform","startMagic","updateMelee","damageMob"].every(function(m){return BattleScene.prototype[m]}))&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined"&&typeof Lore!=="undefined"&&typeof UI94!=="undefined"&&typeof Treasure!=="undefined"&&typeof Difficulty!=="undefined"&&typeof weakCategory!=="undefined")return;
  const notice=document.getElementById("updateNotice");
  document.getElementById("mobileTimer").classList.add("hidden");
  if(notice.showModal){notice.hidden=false;notice.showModal()}

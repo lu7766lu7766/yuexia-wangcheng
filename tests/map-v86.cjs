@@ -152,7 +152,7 @@ test('v86 地圖室：全 10 房註冊、分區檢查、離線清單、無網頁
     assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
     assert.ok(fs.existsSync(path.join(ROOT, f)), '沒有檔案 ' + f);
   }
-  const src = fs.readFileSync(path.join(ROOT, 'js/zones/zone-map.js'), 'utf8');
+  const src = require('../tools/code-files.cjs').readWithParts('js/zones/zone-map.js');
   const lits = src.match(/(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)/g) || [];
   for (const lit of lits) {
     assert.doesNotMatch(lit.replace(/\$\{[^}]*\}/g, ''), /瀏覽器|伺服器|請求|回應|網址|網域|DNS|狀態碼|HTML|HTTP|\b404\b|\b500\b|\b301\b/i, 'zone-map.js 字串不可含網頁名詞: ' + lit);

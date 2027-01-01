@@ -108,7 +108,7 @@ function play(state, ...seq) {
 }
 
 test("基本規範：瀏覽器載入、無網頁名詞、盤面上限、把手對齊與間距、單跳 ≤115px、交叉 ≤1", () => {
-  const src = fs.readFileSync(path.join(__dirname, "..", "js/puzzles/puzzle-gates.js"), "utf8");
+  const src = require('../tools/code-files.cjs').readWithParts("js/puzzles/puzzle-gates.js");
   assert.doesNotMatch(src.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, "").replace(/url\(#/g, ""), FORBID_WEB_TERMS);
   const ctx = vm.createContext({});
   vm.runInContext(src, ctx);
