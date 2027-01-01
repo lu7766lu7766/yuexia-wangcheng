@@ -1,6 +1,6 @@
 /* sw.js 的程式檔清單照首頁產生（tools/sw-list.cjs）：漏登記就失敗並說出檔名（不開瀏覽器） */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { codeFiles, build, problems } = require('../tools/sw-list.cjs');
+const { codeFiles, lazyFiles, build, problems } = require('../tools/sw-list.cjs');
 const ROOT = path.join(__dirname, '..'), sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 
 test('sw.js 的兩份程式檔清單跟首頁一致（不一致就跑 node tools/sw-list.cjs）', () => {
@@ -16,4 +16,15 @@ test('首頁多掛一支沒登記的檔：兩份清單都說出檔名；重新�
   assert.ok(!files.some(f => f.startsWith('assets/')), 'assets/ 底下的手動列');
   assert.deepEqual(problems(sw, files.filter(f => codeFiles().includes(f) || f === 'brand-new.js')), ['PRECACHE 缺 brand-new.js', '網路優先缺 brand-new.js']);
   assert.deepEqual(problems(build(sw, files), files), []);
+});
+
+test('data-lazy 的檔（用到才載）：走網路優先、不放必載清單', () => {
+  const lazy = lazyFiles(), pre = sw.slice(sw.indexOf('const PRECACHE'), sw.indexOf('sw-list:PRECACHE 結束'));
+  assert.ok(lazy.length > 0);
+  for (const f of lazy) {
+    assert.ok(fs.existsSync(path.join(ROOT, f)) && codeFiles().includes(f), f);
+    assert.ok(!pre.includes(f), f + ' 不該必載');
+    assert.ok(sw.includes(f.replace(/[./]/g, '\\$&')), f + ' 要在網路優先清單');
+  }
+  assert.deepEqual(problems(sw, codeFiles(), []).sort(), lazy.map(f => 'PRECACHE 缺 ' + f).sort(), '少掉的只有這幾支');
 });

@@ -177,7 +177,7 @@ const UI94=(()=>{
  addEventListener("keydown",()=>{skipResult?.()},true);
 
  /* ---------- 面板開關：開的時候選項依序滑入，關的時候框淡出 ---------- */
- const PANELS=["pausePanel","settingsPanel","slotPanel","helpPanel","teacherPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel"];
+ const PANELS=["cloudPanel","pausePanel","settingsPanel","slotPanel","helpPanel","teacherPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel"];
  const rects=new Map(),timers=new Map();
  function ghost(rect){
   if(!rect||still())return;

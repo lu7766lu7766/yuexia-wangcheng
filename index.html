@@ -6,6 +6,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="雲城協奏曲">
 <meta name="theme-color" content="#070b1e">
+<!-- 線上存檔：Google 登入完跳回來時，網址上的憑證要在任何程式讀網址之前拿走，這支一定要排第一 -->
+<script src="js/core/cloud-return.js?v=97"></script>
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
 <link rel="manifest" href="manifest.webmanifest?v=97">
@@ -26,6 +28,7 @@
 <link rel="stylesheet" href="css/ui-v97.css?v=97">
 <link rel="stylesheet" href="css/ui-v95.css?v=97">
 <link rel="stylesheet" href="css/talents.css?v=97">
+<link rel="stylesheet" href="css/cloud.css?v=97">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -253,6 +256,7 @@ if ("serviceWorker" in navigator) {
   </div>
   <div class="menu-sys">
    <button type="button" data-ico="load" id="menuLoad" onclick="menuGo(()=>openSlots('load'))">讀取紀錄</button>
+   <button type="button" data-ico="save" id="menuCloud" onclick="menuGo(()=>CloudEntry.open())">線上存檔</button>
    <button type="button" data-ico="settings" id="menuSettings" class="in-boss" onclick="menuGo(openSettings)" title="按鍵・觸控鍵位置">設定</button>
    <button type="button" data-ico="help" class="in-boss" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
    <button type="button" data-ico="sound-on" id="btnMute" class="in-boss" onclick="toggleMute()" aria-pressed="false">聲音開</button>
@@ -354,11 +358,20 @@ if ("serviceWorker" in navigator) {
  </div>
 </div>
 
+<!-- 線上存檔：內容由 js/ui/cloud-ui.js 畫 -->
+<div id="cloudPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="cloudTitle">
+ <div class="help-card menu-card cloud-card">
+  <h2 id="cloudTitle">線上存檔</h2>
+  <div id="cloudBody" class="cloud-body"></div>
+ </div>
+</div>
+
 <!-- v70 存檔與讀取：10 個紀錄格 -->
 <div id="slotPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="slotTitle">
  <div class="help-card menu-card slot-card">
   <h2><span class="dia" aria-hidden="true"></span> <span id="slotTitle">存檔</span></h2>
   <p id="slotStatus" role="status" aria-live="polite"></p>
+  <button type="button" id="slotCloud" onclick="CloudEntry.fromSlots()" hidden><span>線上存檔</span><small id="slotCloudNote"></small></button>
   <div class="ui-slot-scroll">
   <section class="pass-panel" aria-labelledby="passHeading">
    <h3 id="passHeading">旅誌密語</h3>
@@ -727,6 +740,8 @@ if ("serviceWorker" in navigator) {
 <script src="js/ui/ui-v97.js?v=97"></script>
 <script src="js/ui/menu-nav.js?v=97"></script>
 <script src="js/hero/treasure.js?v=97"></script>
+<script src="js/core/playtime.js?v=97"></script>
+<script src="js/ui/cloud-entry.js?v=97" data-lazy="js/core/cloud-config.js js/core/cloud-plan.js js/core/cloud.js js/ui/cloud-ui.js"></script>
 <script src="pwa.js?v=97"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。

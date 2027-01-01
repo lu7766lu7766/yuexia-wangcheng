@@ -111,5 +111,6 @@ function clearDevice(){
  for(const key of [OLD_STORE,OLD_STORE+"-broken",SLOT_STORE,SLOT_STORE+"-broken",AUTO_STORE,AUTO_STORE+"-broken",OLD_AUTO,"yuexia-student-v1","wangcheng-proof-seat"])localStorage.removeItem(key);
  for(const key of Object.keys(localStorage))if(/-broken-\d+$/.test(key))localStorage.removeItem(key); /* 第二份以後的備份 */
  for(const key of [LIVE_STORE,"wangcheng-ingame","wangcheng-booting","wangcheng-autoreload-at"])sessionStorage.removeItem(key);
+ if(typeof CloudEntry!=="undefined")CloudEntry.forget(); /* 線上登入一起清掉，重開後才不會又抓回來 */
  Teacher.saveTrial(false);location.reload();
 }

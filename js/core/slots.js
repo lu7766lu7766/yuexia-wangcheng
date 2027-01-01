@@ -83,7 +83,7 @@ let syncing=false;
 function syncAuto(){
  const a=readAuto();if(deviceWiped||syncing||!autoBehind(a))return false;
  if(markOf(a.data)===progressMark()){ /* 內容一樣，只是那邊又寫過一次：認得版次就好，不打斷 */
-  S.autoRev=a.rev;if(a.kept)for(const k of ["slot","slotAt","savedStep","savedMark"])S[k]=a.data[k];writeLive();return false}
+  S.autoRev=a.rev;if(a.data.cloud)S.cloud=a.data.cloud;if(a.kept)for(const k of ["slot","slotAt","savedStep","savedMark"])S[k]=a.data[k];writeLive();return false}
  syncing=true;
  try{
   if(midTask())alert("這一局剛才在另一個分頁玩得比較新。\n按「確定」會換成最新的進度。");
@@ -191,7 +191,8 @@ function writeSlot(i,seen){
  syncClass();list[i]=slotOf(S);
  try{writeSlots(list)}catch(e){alert("存檔失敗：這台裝置的儲存空間不足。請先用「匯出 CSV」留底。");return false}
  markSaved(i,list[i].at);if(autoStolen)autoMark=autoMarkNow(); /* 自動存檔現在是另一局的，這局已經有紀錄格，不去蓋它 */
- save();refreshChar();renderSlots("已存到第 "+(i+1)+" 格。");playCue("save-chime");return true}
+ save();refreshChar();renderSlots("已存到第 "+(i+1)+" 格。");playCue("save-chime");
+ if(typeof Cloud!=="undefined")Cloud.saved();return true}
 function loadFromSlot(i){
  const slot=readSlots()[i];if(!slot)return false;
  if(!askLose("讀取第 "+(i+1)+" 格"))return false;
@@ -223,6 +224,7 @@ function renderSlots(message=""){
  const line=s=>htmlText(slotLine(s)).split("・").map(t=>`<i class="ui-seg">${t}</i>`).join("・");
  if($("slotPanel").classList.contains("hidden"))return;
  const saving=slotMode==="save",list=readSlots(),auto=saving?null:readAuto(),now=auto&&hasLive()&&auto.run===S.run;
+ if(typeof CloudEntry!=="undefined")CloudEntry.slotRow(!saving);
  $("slotTitle").textContent=saving?"存檔":"讀取紀錄";$("slotStatus").textContent=message;
  $("slotList").innerHTML=(auto?`<button type="button" class="slot is-auto${now?" is-now":""}" onclick="loadAuto()"><b>自動</b>${art(auto).face}<span>${line(auto)}<small>${slotTime(auto.at)}・自動存檔，不佔下面 10 格${auto.data.fromPass?"・由密語恢復":""}${now?"・目前這局":""}</small></span>${art(auto).zone}</button>`:"")+list.map((s,i)=>`<button type="button" class="slot${s?"":" is-empty"}${isCurrentSlot(s,i)?" is-now":""}" data-slot="${i}" ${!saving&&!s?"disabled":""} onclick="${saving?"saveToSlot":"loadFromSlot"}(${i})">
   <b>${i+1}</b>${art(s).face}<span>${s?line(s)+`<small>${slotTime(s.at)}${s.note?"・"+htmlText(s.note):""}${isCurrentSlot(s,i)?"・目前這局":""}</small>`:"空的紀錄格"}</span>${art(s).zone}</button>`).join("")}
