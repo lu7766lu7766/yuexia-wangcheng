@@ -178,5 +178,5 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&typeof ZONES!=="undefined
   const edge=(id,dir,to,at,extra)=>({id,dir,to,at,...extra});
   Castle.setOpenings("pro-03",F.room,[edge("to-r2","left","map-r2","to-dome")]);
   Castle.setOpenings("pro-03","map-r2",[...Castle.openings("map-r2"),edge("to-dome","right",F.room,"to-r2",{land:[3160,GROUND_Y]})]);
-  ZONES.rooms["map-r2"].things.push({type:"zone-sign",id:"sign-dome",x:3150,y:215,text:"星圖穹頂 →"});
+  ZONES.rooms["map-r2"].things.push({type:"zone-sign",id:"sign-dome",x:3110,y:250,text:"星圖穹頂 →"});
 }
