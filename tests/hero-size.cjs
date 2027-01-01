@@ -21,6 +21,7 @@ const SEEN = {
     atk3: { 0: [246, 319, 178], 1: [261, 288, 180], 2: [236, 320, 179], 3: [262, 226, 170], 4: [296, 176, 169], 5: [255, 220, 163] },
     quake: { 1: [261, 288, 180], 2: [234, 290, 182], 3: [234, 291, 180], 5: [204, 306, 161], 6: [296, 176, 169], 7: [255, 220, 163] },
     air: { 0: [234, 291, 182], 2: [205, 305, 161], 3: [234, 291, 180] },
+    down: { 0: [293, 66, 112] }, /* 倒地各格：2027-01-01 跟站立圖的頭裁同樣大小並排看過 */
   },
   'builder-f': {
     hurt: { 1: [223, 284, 175], 2: [223, 284, 175] },
@@ -30,15 +31,24 @@ const SEEN = {
     atk3: { 0: [256, 310, 183], 1: [260, 310, 183], 2: [238, 288, 171] },
     quake: { 1: [260, 310, 183], 2: [241, 296, 186], 3: [241, 284, 183] },
     air: { 0: [239, 297, 186], 3: [239, 284, 182] },
+    down: { 0: [339, 83, 127] },
   },
   'mechanic-m': {
     hurt: { 0: [246, 356, 177], 1: [260, 383, 176], 2: [258, 384, 176], 3: [168, 234, 136] },
   },
+  'mechanic-f': {
+    down: { 0: [361, 79, 129] },
+  },
   'appraiser-f': {
     run: { 28: [215, 267, 171] },
     air: { 0: [270, 356, 192], 1: [270, 356, 190], 2: [242, 360, 193] },
+    down: { 0: [341, 74, 122] },
   },
 };
+/* 抱著走的圖沒有帽子用的頭部資料（抱東西時不畫帽子），位置記在這裡：[x, y, 角度, 半徑]，素材像素。
+   上半身五格是同一張、只有腳在動，所以一個角色一筆（2027-01-01 把圈畫在圖上並排看過，圈都在頭上）。 */
+const CARRY_HEAD = { 'builder-m': [254, 206, 4, 19], 'builder-f': [254, 204, -1, 20], 'mechanic-m': [254, 204, 1, 21],
+  'mechanic-f': [252, 208, -1, 20], 'appraiser-m': [242, 196, 0, 17], 'appraiser-f': [236, 200, 1, 18] };
 const same = (a, b) => a && b && a.every((v, i) => Math.abs(v - b[i]) <= Math.max(1.5, v * .015));
 
 for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['男版', '女版'])
@@ -59,14 +69,23 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['�
     /* 空中出招的圖是用到才載：先叫它載好再量 */
     await page.evaluate(() => battleScene.warmAirAttack());
     await page.waitForFunction(() => battleScene.airAttackArt, null, { timeout: 20000 });
-    const rows = await page.evaluate(wrong => {
+    /* 抱東西走路、倒地也是用到才載 */
+    await page.evaluate(async () => {
+      const s = battleScene, data = s.quest.data, had = data.carry;
+      data.carry = true; await Carry.load(s); data.carry = had; s.heroPoses['c1-carry-' + s.cfg.sheet.slice(5)] = Carry.poseOf(s);
+      await HeroDown.warm(s);
+    });
+    const rows = await page.evaluate(([wrong, carryHead]) => {
       phaserGame.loop.sleep();
       const s = battleScene, sheet = s.cfg.sheet, art = sheet.slice(5), heads = { ...HEAD_ANCHORS[art] };
       heads.air = heads.air?.map(h => h && [h[0] * HERO_AIR_CELL / 512, h[1] * HERO_AIR_CELL / 512, h[2], h[3], h[4]]); /* 空中圖載入時縮小過 */
       /* 反證用：故意把站立以外的站高改錯。錯得明顯（1.34 倍，等於把 224 當成 300）時每一格都要抓到；錯 25% 以內有些格子還在單格容許範圍裡 */
       if (wrong) for (const [key, pose] of Object.entries(s.heroPoses)) if (key !== sheet && pose) { pose[0] = Array.isArray(pose[0]) ? pose[0].map(v => v * wrong) : pose[0] * wrong; if (pose[2]) pose[2] *= wrong; }
+      heads.carry = Array(5).fill(carryHead[art]);
+      const downImg = s.textures.get(heroDownKey(sheet)).getSourceImage(); /* 倒地：一張圖，遊戲照站立圖的比例畫 */
+      s.heroPoses[heroDownKey(sheet)] = [s.heroPoses[sheet][0], [downImg.width / 2, downImg.height]];
       const Z = .6 * 300, C = 64; /* 站高一律畫成 180 px；C＝取樣格半寬 */
-      const actionOf = key => key === sheet ? 'idle' : key === s.airAttackArt?.key ? 'air' : key.startsWith('hero42-') ? key.split('-').pop() : key.replace(sheet + '-', '').replace('-sheet', '');
+      const actionOf = key => key === sheet ? 'idle' : key === s.airAttackArt?.key ? 'air' : key.startsWith('c1-carry-') ? 'carry' : key.startsWith('hero42-') ? key.split('-').pop() : key.replace(sheet + '-', '').replace('-sheet', '');
       const canvas = document.createElement('canvas'); canvas.width = canvas.height = C * 2;
       const q = canvas.getContext('2d', { willReadFrequently: true });
       /* 以頭為中心，照遊戲的縮放（站高）畫出來；zoom、turn 給樣板用 */
@@ -124,7 +143,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['�
         out.push([action, list]);
       }
       return out;
-    }, +process.env.SIZE_WRONG || 0);
+    }, [+process.env.SIZE_WRONG || 0, CARRY_HEAD]);
     const who = job + (gender === '男版' ? '-m' : '-f'), bad = [], report = [], look = [], stale = [];
     for (const [action, list] of rows) {
       const ok = ([i, size, v]) => v >= SURE && size >= FRAME[0] && size <= FRAME[1], sure = list.filter(ok), sizes = sure.map(f => f[1]).sort((a, b) => a - b), mid = sizes[sizes.length >> 1];
@@ -151,7 +170,7 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['�
         const s = battleScene, sheet = s.cfg.sheet, W = 230, H = 270, cols = 8, c = document.createElement('canvas'), n = look.length + 1;
         c.width = W * Math.min(cols, n); c.height = H * Math.ceil(n / cols);
         const q = c.getContext('2d'); q.fillStyle = '#888899'; q.fillRect(0, 0, c.width, c.height); q.font = '15px sans-serif';
-        const actionOf = key => key === sheet ? 'idle' : key === s.airAttackArt?.key ? 'air' : key.startsWith('hero42-') ? key.split('-').pop() : key.replace(sheet + '-', '').replace('-sheet', '');
+        const actionOf = key => key === sheet ? 'idle' : key === s.airAttackArt?.key ? 'air' : key.startsWith('c1-carry-') ? 'carry' : key.startsWith('hero42-') ? key.split('-').pop() : key.replace(sheet + '-', '').replace('-sheet', '');
         [['idle', 0], ...look].forEach(([action, i, size], at) => {
           const key = Object.keys(s.heroPoses).find(k => actionOf(k) === action && s.textures.exists(k)), pose = s.heroPoses[key], n = pose[1].length / 2, f = n === 1 ? s.textures.get(key).get() : s.textures.get(key).get(i);
           const k = 200 / (Array.isArray(pose[0]) ? pose[0][i] : i === n - 1 && pose[2] || pose[0]), x = at % cols * W, y = Math.floor(at / cols) * H;
@@ -167,6 +186,6 @@ for (const job of ['builder', 'mechanic', 'appraiser']) for (const gender of ['�
     t.diagnostic(report.join('；'));
     if (stale.length) t.diagnostic('SEEN 裡已經量得準、可以拿掉的格子：' + stale.join('、'));
     assert.ok(rows.length >= 5, '動作數 ' + rows.length);
-    assert.ok(['hurt', 'jump', 'run', 'air', 'atk1', 'atk2', 'atk3'].every(a => rows.some(r => r[0] === a)), '每種動作都要量到：' + rows.map(r => r[0]));
+    assert.ok(['hurt', 'jump', 'run', 'air', 'atk1', 'atk2', 'atk3', 'carry', 'down'].every(a => rows.some(r => r[0] === a)), '每種動作都要量到：' + rows.map(r => r[0]));
     assert.deepEqual(bad, [], '人物忽大忽小，改那一格的 stature／statures：\n' + bad.join('\n'));
   });

@@ -1,6 +1,6 @@
 /* v96 信鳥：一趟怎麼走（不開瀏覽器）。人在旁邊才收得到、走掉就把信帶回去、烏鴉一趟最多嚇一次、可以一直重放 */
 const { test } = require('node:test'), assert = require('node:assert/strict');
-const { BIRD, BirdLogic } = require('../bird-post.js');
+const { BIRD, BirdLogic } = require('../js/puzzles/bird-post.js');
 
 const make = (win = [2260, 130], stay = 2.2) => BirdLogic.make([2050, 324], win, stay);
 /* 走到下一次回到架上，記下發生的事與秒數 */

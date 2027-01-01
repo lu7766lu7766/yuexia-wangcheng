@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { mkdirSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
-const giant = require("../puzzle-giant.js");
+const giant = require("../js/puzzles/puzzle-giant.js");
 
 const SVG_DIR = process.env.GIANT_SVG_DIR || path.join(require("node:os").tmpdir(), "giant-svg");
 const ROOM_IDS = giant.ROOM_IDS;

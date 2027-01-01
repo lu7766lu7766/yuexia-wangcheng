@@ -44,7 +44,7 @@ async function open(t, job, mobile = false) {
       freeze() { phaserGame.loop.sleep(); this.now = battleScene.time.now; },
       step(n = 1) {
         const dt = 1000 / 60;
-        for (let i = 0; i < n; i++) { battleScene.clearHitstop(); phaserGame.step(this.now += dt, dt); }
+        for (let i = 0; i < n; i++) { battleScene.clearHitstop(); if (battleScene?.physics?.world) battleScene.physics.world.timeScale = 1; /* 稀有裝備落地的慢動作照真實時間結束，推格時不算 */ phaserGame.step(this.now += dt, dt); }
       },
       tick() {
         const dt = 1000 / 60;

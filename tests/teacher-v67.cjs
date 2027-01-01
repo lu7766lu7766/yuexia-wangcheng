@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');
 /* 只在測試裡用的密碼：載入時把程式裡的雜湊換掉，正式密碼不寫在任何地方 */
 const PW = 'Test-pass 99', SALT = '00112233445566778899aabbccddeeff';
 const KEY = JSON.stringify({ salt: SALT, rounds: 1000, hash: crypto.pbkdf2Sync('testpass99', Buffer.from(SALT, 'hex'), 1000, 32, 'sha256').toString('hex') });
-const teacherSource = fs.readFileSync(path.join(ROOT, 'teacher.js'), 'utf8');
+const teacherSource = fs.readFileSync(path.join(ROOT, 'js/story/teacher.js'), 'utf8');
 
 async function open(t, { w = 1280, h = 720, touch = false, live = true, accept = true } = {}) {
   const browser = await chromium.launch({ channel: 'chrome' });
@@ -26,8 +26,8 @@ async function open(t, { w = 1280, h = 720, touch = false, live = true, accept =
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const js = body => route.fulfill({ contentType: 'text/javascript; charset=utf-8', body });
-    if (url.pathname === '/teacher.js') return js(teacherSource.replace(/\/\*KEY\*\/.*?\/\*KEY\*\//, KEY));
-    if (live && url.pathname === '/game.js') return js(fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}').replace('trial:true}', 'trial:false}')); /* 正式版的解鎖規則 */
+    if (url.pathname === '/js/story/teacher.js') return js(teacherSource.replace(/\/\*KEY\*\/.*?\/\*KEY\*\//, KEY));
+    if (live && url.pathname === '/js/core/game.js') return js(fs.readFileSync(path.join(ROOT, 'js/core/game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}').replace('trial:true}', 'trial:false}')); /* 正式版的解鎖規則 */
     const file = path.join(ROOT, url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
@@ -55,14 +55,14 @@ test('v67 程式裡只有加鹽雜湊；換密碼工具會寫入新的雜湊、�
   assert.match(key, /^\{salt:"[0-9a-f]{32}",rounds:600000,hash:"[0-9a-f]{64}"\}$/);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'teacher-'));
   try {
-    fs.mkdirSync(dir + '/tools');
+    fs.mkdirSync(dir + '/tools'); fs.mkdirSync(dir + '/js/story', { recursive: true });
     fs.copyFileSync(path.join(ROOT, 'tools/teacher-password.cjs'), dir + '/tools/teacher-password.cjs');
-    fs.writeFileSync(dir + '/teacher.js', teacherSource);
+    fs.writeFileSync(dir + '/js/story/teacher.js', teacherSource);
     const run = input => execFileSync(process.execPath, [dir + '/tools/teacher-password.cjs'], { input, stdio: ['pipe', 'pipe', 'pipe'] });
     assert.throws(() => run('ab-12\n'));
-    assert.equal(fs.readFileSync(dir + '/teacher.js', 'utf8'), teacherSource);
+    assert.equal(fs.readFileSync(dir + '/js/story/teacher.js', 'utf8'), teacherSource);
     run('Moon Light-2026\n');
-    const out = fs.readFileSync(dir + '/teacher.js', 'utf8'), k = out.match(/\/\*KEY\*\/\{salt:"(\w+)",rounds:(\d+),hash:"(\w+)"\}/);
+    const out = fs.readFileSync(dir + '/js/story/teacher.js', 'utf8'), k = out.match(/\/\*KEY\*\/\{salt:"(\w+)",rounds:(\d+),hash:"(\w+)"\}/);
     assert.equal(k[3], crypto.pbkdf2Sync('moonlight2026', Buffer.from(k[1], 'hex'), +k[2], 32, 'sha256').toString('hex'));
     assert.doesNotMatch(out, /moon ?light/i);
   } finally { fs.rmSync(dir, { recursive: true }); }
@@ -77,7 +77,10 @@ test('v67 打開就是學生版：主選單、選角、選單、房間、線索�
   await play(page);
   await page.click('#btnMenu');
   assert.deepEqual(await seen(page, '.teacher-only'), []);
-  assert.deepEqual(await seen(page, '#pausePanel button'), ['繼續遊戲', '存檔', '讀取紀錄', '地圖', '裝備', '線索', '設定', '操作說明', '聲音開', '全螢幕', '回主選單']);
+  assert.deepEqual(await seen(page, '#pausePanel button'), ['繼續遊戲', '存檔', '裝備', '地圖', '線索', '系統']);
+  await page.click('#menuSystem');
+  assert.deepEqual(await seen(page, '#pausePanel button'), ['讀取紀錄', '設定', '操作說明', '聲音開', '全螢幕', '回主選單', '返回']);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   const r = await page.evaluate(() => {
     const out = {}, shown = () => [...document.querySelectorAll('.teacher-only')].filter(e => e.getClientRects().length).map(e => e.textContent.trim());
@@ -171,8 +174,8 @@ test('v67 密碼：錯的進不去、連錯五次要等、大小寫與連字號�
   await page.reload(); await page.waitForFunction(() => preloadState.done); assert.equal(await page.evaluate(() => Teacher.is()), true);
   const other = await page.context().newPage(); await other.route('**/*', r => { const f = path.join(ROOT, new URL(r.request().url()).pathname.slice(1) || 'index.html'); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 }); });
   await other.goto('http://localhost'); assert.equal(await other.evaluate(() => Teacher.is()), false, '新分頁是學生版'); await other.close();
-  await play(page); await page.click('#btnMenu');
-  assert.deepEqual(await seen(page, '.menu-class button'), ['命運骰', 'EXP 發放', '遺物管理', '教師專區']);
+  await play(page); await page.click('#btnMenu'); await page.click('#menuTeach');
+  assert.deepEqual(await seen(page, '.menu-class button'), ['命運骰', 'EXP 發放', '遺物管理', '換職業', '教師專區', '返回']);
   await page.locator('.menu-class').getByRole('button', { name: '教師專區' }).click(); assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true);
   await page.getByRole('button', { name: '離開教師版' }).click();
   assert.deepEqual(await page.evaluate(() => [Teacher.is(), document.body.dataset.role, phaserGame.scene.isPaused('Explore')]), [false, 'student', false]);
@@ -206,7 +209,7 @@ test('v67 清除本機紀錄：每一班都歸零、測試模式關掉、按鍵�
     localStorage.setItem('yuexia-student-v1', '{"completed":["pro-01"]}'); localStorage.setItem('yuexia-keymap-v1', '{"keep":1}'); localStorage.setItem('wangcheng-muted', '1');
   });
   assert.deepEqual(await page.evaluate(() => [TRIAL.on, relicUnlocked('bat'), airJumpUnlocked()]), [true, true, true]);
-  await page.evaluate(() => openMenu()); await page.locator('.menu-class').getByRole('button', { name: '教師專區' }).click();
+  await page.evaluate(() => openMenu()); await page.click('#menuTeach'); await page.locator('.menu-class').getByRole('button', { name: '教師專區' }).click();
   await page.evaluate(() => { window.yes = confirm; window.confirm = m => { window.asked = m; return false; }; clearDevice(); window.confirm = yes; });
   assert.match(await page.evaluate(() => asked), /10 個紀錄格（目前有 2 個）/); assert.equal(await page.evaluate(() => !!sessionStorage.getItem('wangcheng-live') && readSlots().filter(Boolean).length === 2 && !deviceWiped), true);
   await Promise.all([page.waitForNavigation(), page.click('#btnClearDevice')]);
@@ -258,7 +261,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
     return out; }, [sel, box]), [], what);
   await page.click('#btnTeacher'); await check('登入', '#teacherPanel button,#teacherPw', '.teacher-card');
   await page.keyboard.press('Escape'); await login(page); await check('專區', '#teacherPanel button,#teacherZone p,#teacherZone a', '.teacher-card');
-  await page.click('#teacherClose'); await play(page); await page.evaluate(() => openMenu()); await check('選單', '#pausePanel button', '#pausePanel .help-card');
+  await page.click('#teacherClose'); await play(page); await page.evaluate(() => openMenu()); for (const part of ['main', 'sys', 'class']) { await page.evaluate(p => menuPage(p), part); await check('選單 ' + part, '#pausePanel button', '#pausePanel .help-card'); }
   await page.evaluate(() => { closeMenu(); Teacher.leave(); for (const k of [0, 1, 2]) roomProgress('pro-01').add(k); openLesson('pro-01'); }); await check('領獎', '.ls-footer button', '.ls-footer');
   await page.evaluate(() => { for (const key of ['wolf', 'mist', 'bat']) grantAbility(key, 'test'); S.moonShards = 9; openTools('equip'); gearTabSet('relic'); });
   assert.equal(await page.locator('.gear-relic .up').count(), 3);

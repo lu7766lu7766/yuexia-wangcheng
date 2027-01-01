@@ -6,10 +6,11 @@ const fs = require('node:fs');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..'), dirOf = name => `assets/sfx${FILES[name].v || 58}`;
-const FILES = JSON.parse(fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
+const { gameSource, gameFiles } = require('../tools/game-source.cjs');
+const FILES = JSON.parse(gameSource().match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
 
 /* v77 依情境命名的聲音：程式裡 playCue("名稱") 用到的全部 */
-const CUES = [...new Set(['game.js', 'quest.js', 'quest-foes.js', 'boss.js', 'boss-nameless.js', 'level.js', 'gear.js', 'slots.js', 'music.js', 'carry.js', ...fs.readdirSync(ROOT).filter(f => /^zones?[-.].*js$|^puzzle-.*js$/.test(f))]
+const CUES = [...new Set([...gameFiles(), 'js/foes/quest.js', 'js/foes/quest-foes.js', 'js/foes/boss.js', 'js/foes/boss-nameless.js', 'js/hero/level.js', 'js/hero/gear.js', 'js/core/slots.js', 'js/audio/music.js', 'js/puzzles/carry.js', ...require('../tools/code-files.cjs').codeFiles(/^zones?[-.].*js$|^puzzle-.*js$/)]
   .flatMap(f => [...fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/(?:playCue|zoneSfx(?:Hold)?)\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/"([a-z]+(?:-[a-z]+)+)"/g)].map(x => x[1]))))];
 
 async function open(t, job, { noFiles = false } = {}) {
@@ -128,7 +129,7 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
     for (const k of ['hurt', 'dash', 'boom', 'jump', 'door', 'heal']) names.push(...sfxCues(k)); names.push(...sfxCues('land'), ...sfxCues('land', { hard: true }));
     return names.map(c => c[0]);
   });
-  cues.push('dove-coo', 'dove-wing', /* v96 信鳥：bird-post.js 直接放 */ ...CUES, ...await ok.evaluate(() => SfxWorld.allKeys())); /* 腳步、怪聲的名字是組出來的 */
+  cues.push('dove-coo', 'dove-wing', /* v96 信鳥：bird-post.js 直接放 */ 'story-knock', 'story-whisper', 'story-murmur', 'story-hum', /* v97 劇情的聲音：story-beats.js 組名字 */ ...CUES, ...await ok.evaluate(() => SfxWorld.allKeys())); /* 腳步、怪聲的名字是組出來的 */
   assert.deepEqual([...new Set(cues)].sort(), Object.keys(FILES).sort());
   await ok.waitForFunction(() => AudioSfx.loaded('swing-wrench') === SFX_FILES['swing-wrench'].n);
   assert.equal(await ok.evaluate(() => AudioSfx.loaded('swing-hammer')), 0, '別職業的聲音不必載入');

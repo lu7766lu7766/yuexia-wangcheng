@@ -140,3 +140,35 @@ test('多份接不回來的草稿：每一份都講原因，講的是白話', { 
   assert.ok(page.asked.at(-1).includes('2 份草稿'));
   assert.equal(await page.locator('#me-kept').isVisible(), false);
 });
+
+test('換資料夾或檔案被還原：開啟時提醒上次送出的修改，可以載回', { timeout: 300000 }, async t => {
+  const repo = tempRepo(t);
+  const { page, edits } = await editor(t, { repo: repo.dir });
+  await goRoom(page, 'trunk-upper');
+  assert.equal(await page.isVisible('#me-dialog'), false, '沒送出過就不問');
+  const clear = await page.evaluate(() => { const ctx = MapCheck.context('trunk-upper'); for (let x = 300; x < ctx.width - 200; x += 40) if (!MapCheck.room({ ...ctx, walls: [{ id: 'edit-wall-1', x: x + 70, top: 330 }] }).some(i => i.level === 'red')) return x; });
+  await page.evaluate(x => { battleScene.quest.place(x); battleScene.face = 1; }, clear);
+  await frames(page, 6);
+  await page.click('#me-add'); await page.click('#me-part');
+  for (let i = 0; i < 3; i++) await page.click('#me-lower');
+  await frames(page, 6);
+  await send(page); await page.click('#me-yes');
+  await page.waitForFunction(() => /已送出/.test(document.getElementById('me-box').textContent));
+  await page.click('#me-no');
+  const sent = fs.readFileSync(edits, 'utf8');
+  fs.writeFileSync(edits, sent.replace(/const MAP_EDITS=[\s\S]*?;\n(\/\* MAP_EDITS:END)/, 'const MAP_EDITS={};\n$1'));
+  const reopen = async () => { await page.reload(); await ready(page); await page.waitForSelector('#me-dialog', { state: 'visible', timeout: 40000 }); };
+  await reopen();
+  const name = await page.evaluate(() => ZONES.rooms['trunk-upper'].name);
+  assert.match(await box(page), new RegExp('上次送出的修改不在這裡.*變回原本的樣子.*' + name, 's'));
+  await shot(page, 'restore-ask');
+  await page.click('#me-no');
+  assert.equal(await page.evaluate(() => Object.keys(MAP_EDITS).length), 0);
+  await reopen();
+  await page.click('#me-yes'); await frames(page, 6);
+  assert.deepEqual(await page.evaluate(() => Object.keys(MAP_EDITS)), ['trunk-upper']);
+  await page.click('#me-save');
+  await page.waitForFunction(() => /存好了/.test(document.getElementById('me-status').textContent));
+  await page.click('#me-send');
+  await page.waitForFunction(() => /沒有新的修改要送出/.test(document.getElementById('me-status').textContent));
+});

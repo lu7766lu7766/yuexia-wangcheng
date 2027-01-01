@@ -1,0 +1,110 @@
+/* ===== v97 介面的字與花紋（使用者 2027-01-01：文字、選單按鈕要像月下那樣特別設計過） =====
+   1. 大字一律用附在遊戲裡的粗明體（手機沒裝明體，以前會變成系統黑體，看起來像網頁）。
+      字型只含遊戲用到的字：改了畫面上的字之後，tests/font-v97.test.cjs 會告訴你缺哪些、怎麼重做。
+   2. 首字花牌 .cap：第一個字放大，壓在藍底金花磚上，金色藤蔓從後面長出來。
+      哪些地方要用，寫在 ui-v97.js 的清單，不用改 HTML。
+   這份要排在 ui-v95.css 前面：層裡的 !important 是「先宣告的贏」。 */
+@font-face{font-family:"Noto Serif TC";src:url("../assets/hd97/font/wangcheng-serif-900.woff2") format("woff2");font-weight:400 900;font-style:normal;font-display:swap}
+@layer ui97,ui95;
+@layer ui97{
+:root{--vine:url("../assets/hd97/ui/vine.webp");--initial:url("../assets/hd97/ui/initial.webp");--portrait-frame:url("../assets/hd97/ui/frame-gold.webp");
+ --ink-edge:0 0 2px #000,1px 1px 0 #05061a,-1px 1px 0 #05061a,1px -1px 0 #05061a,-1px -1px 0 #05061a,0 3px 5px #000c}
+
+/* ---------- 首字花牌 ---------- */
+.cap{--t:1.75em;position:relative;display:inline-flex;align-items:flex-end;isolation:isolate;font-family:var(--font-title)!important;font-weight:900!important;
+ line-height:1.1;letter-spacing:.06em;text-indent:0;white-space:nowrap;color:#fbf6e6!important;text-shadow:var(--ink-edge)!important}
+.cap>i{overflow:hidden;flex:none;box-sizing:border-box;width:var(--t);height:var(--t);display:grid;place-items:center;margin-right:.22em;font-style:normal;letter-spacing:0;text-indent:0;
+ background:var(--initial) center/100% 100% no-repeat;box-shadow:0 2px 5px #000a}
+.cap>i>b{font:inherit!important;font-size:1.42em!important;line-height:1!important;letter-spacing:0!important;text-indent:0!important;transform:translate(.04em,.05em)}
+.cap>span{position:relative;padding-bottom:.1em}
+.cap-say::after{content:attr(data-say)}
+/* 藤蔓：貼著花牌右上角長出去，尾巴垂到字的右邊 */
+.cap::before{content:"";position:absolute;z-index:-1;--h:calc(var(--t)*1.16);left:calc(var(--t)*.72);width:max(100% - var(--t)*.72 + 1.05em,var(--h)*1.9);bottom:.02em;height:var(--h);background:var(--vine) right bottom/100% 100% no-repeat;pointer-events:none}
+
+/* ---------- 面板標題 ---------- */
+.help-panel .help-card>h2:has(.cap){border:0!important;border-image:none!important;padding:0 1.2em .1em 0!important;min-width:0!important;letter-spacing:0!important;text-indent:0!important;overflow:visible!important;line-height:1.1!important}
+.help-panel .help-card>h2:has(small) .cap{margin-right:2.3em} /* 藤蔓伸到字的右邊，版本號要排在藤蔓後面 */
+.help-panel .help-card>h2 small{margin-left:0;letter-spacing:.04em;vertical-align:baseline}
+#scr-select>h2:has(>.cap){letter-spacing:0!important;text-indent:0!important;align-self:center}
+#scr-select>h2>.dia{display:none!important}
+
+/* ---------- 主選單：兩項斜排，不再是兩塊牌子 ---------- */
+#scr-title .title-main{--tile:clamp(50px,13dvh,112px);align-items:flex-start!important;width:max-content!important;gap:clamp(10px,3dvh,24px)!important;margin-top:clamp(20px,6dvh,54px)!important}
+#scr-title .title-main button:not(.title-back){position:relative;display:grid!important;justify-items:start!important;align-content:end!important;gap:0!important;
+ width:auto!important;min-width:0!important;height:var(--tile)!important;min-height:0!important;padding:0 1.6em 0 calc(var(--tile) + .7em)!important;margin:0!important;
+ border:0!important;border-image:none!important;background:none!important;box-shadow:none!important;filter:none!important;text-align:left!important;color:#fbf6e6!important;transition:transform .12s!important}
+#scr-title .title-main #btnLoad{margin-left:calc(var(--tile)*1.15)!important}
+#scr-title .title-main b{font-size:clamp(23px,6.2dvh,54px)!important;letter-spacing:0!important;text-indent:0!important;line-height:1.1!important;position:static}
+#scr-title .title-main b::before{content:none!important}
+#scr-title .title-main .cap{position:static;letter-spacing:.14em}
+#scr-title .title-main .cap>i{position:absolute;left:0;top:0;width:var(--tile);height:var(--tile)}
+#scr-title .title-main .cap>i>b{font-size:calc(var(--tile)*.74)!important}
+#scr-title .title-main .cap::before{left:calc(var(--tile)*.8);right:0;width:auto;bottom:auto;top:calc(var(--tile)*-.3);height:calc(var(--tile)*1.02)}
+#scr-title .title-main button small{color:#dfe3f6!important;opacity:1!important;text-indent:0!important;font-size:clamp(13px,2.6dvh,20px)!important;letter-spacing:.1em!important;text-shadow:0 1px 2px #000,0 0 5px #000!important;line-height:1.35}
+#scr-title .title-main button:not(.title-back):is(:hover,:focus-visible){transform:translateX(8px)!important;filter:none!important}
+#scr-title .title-main button:not(.title-back):is(:hover,:focus-visible) .cap{color:#ffe9a8!important}
+#scr-title .title-main button:is(:hover,:focus-visible) .cap>i{box-shadow:0 0 0 1.5px #ffe3a0,0 0 14px #eab64fb0}
+/* 有進度時的第三項：同樣的花牌，小一號 */
+#scr-title .title-main .title-back{margin:0 0 0 calc(var(--tile)*2.3)!important;padding:0 1.4em 0 0!important;min-height:44px!important;border:0!important;border-image:none!important;background:none!important;box-shadow:none!important;font-size:clamp(16px,3.6dvh,26px)!important;text-align:left!important}
+#scr-title .title-main .title-back .cap{letter-spacing:.05em}
+#scr-title .title-main .title-back .cap>i{position:static;width:var(--t);height:var(--t)}
+#scr-title .title-main .title-back .cap>i>b{font-size:1.42em!important}
+#scr-title .title-main .title-back .cap::before{content:none}
+#scr-title .title-main .title-back .cap>span{white-space:normal;padding-bottom:.25em}
+#scr-title #resumeLocation{margin-left:calc(var(--tile)*2.3);margin-top:-.4em}
+/* 直拿：大小改看寬度，兩顆錯開的按鈕才不會超出右邊 */
+@media(orientation:portrait){#scr-title .title-main{--tile:clamp(44px,15vw,112px);max-width:94vw!important}
+#scr-title .title-main b{font-size:clamp(20px,7vw,54px)!important}#scr-title .title-main #btnLoad{margin-left:calc(var(--tile)*.7)!important}
+#scr-title .title-main button small{font-size:clamp(13px,3.6vw,20px)!important}#scr-title .title-main .title-back{margin-left:0!important;font-size:clamp(15px,4.2vw,26px)!important}}
+@media(max-height:350px){#scr-title .title-moon,#scr-title .title-sub{display:none!important}#scr-title .title-main{margin-top:20px!important}}
+
+/* ---------- 牌子上的字也用粗明體；整句的選項、格子裡的說明維持黑體，好讀 ---------- */
+button:where(:not(.skill,.hud-ico,.slot,.job-card,.key-slot,.gear-card,.gear-lack,.lore-chip,.room,.bq-card,.bq-opt,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],.g-demo *,.q-demo *,#ch1BoardModal [tabindex="-1"])){font-family:var(--font-title)!important;font-weight:900!important}
+
+/* ---------- 選角：金框半身像 ---------- */
+#scr-select .preview-card{outline:0!important;background:none!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important;overflow:visible!important}
+#scr-select .preview-card .arch-wrap{position:relative;flex:1 1 auto!important;min-height:0!important;max-height:none!important;height:auto!important;width:100%!important;display:grid!important;place-items:center;container-type:size}
+/* 框永遠照原比例：寬或高哪個先頂到就用哪個 */
+#scr-select .hero-preview{position:relative;box-sizing:border-box;width:min(100cqw,62.5cqh)!important;height:auto!important;max-width:none!important;max-height:none!important;min-height:0!important;aspect-ratio:380/608!important;margin:0 auto!important;animation:none!important;background:none!important}
+#scr-select .hero-preview::after{content:"";position:absolute;inset:0;background:var(--portrait-frame) center/100% 100% no-repeat}
+/* 框的開口：人物只露在裡面，四邊都藏進框的後面 */
+#scr-select .hero-preview .pv-hole{position:absolute;inset:21% 11% 7% 11%;overflow:hidden;background:radial-gradient(90% 70% at 50% 30%,#3d4f9e,#172052 60%,#080b22)}
+#scr-select .hero-preview .portrait-art{position:absolute;max-width:none!important;max-height:none!important;height:auto!important;width:151%!important;left:calc(50% - 151%*var(--hx,.5));top:3%;clip-path:none!important}
+.portrait-art[data-art="appraiser-f"]{--hx:.45}.portrait-art[data-art="appraiser-m"]{--hx:.39}.portrait-art[data-art="builder-f"],.portrait-art[data-art="builder-m"]{--hx:.61}
+.portrait-art[data-art="mechanic-f"]{--hx:.46}.portrait-art[data-art="mechanic-m"]{--hx:.55}
+/* 職業卡：半身頭像，不再是看不清臉的小全身 */
+#scr-select #jobs .job .portrait{align-self:stretch!important;width:auto!important;overflow:hidden;padding:0!important}
+#scr-select #jobs .job .mini-hero{position:relative;aspect-ratio:auto!important;width:100%!important;overflow:hidden;animation:none!important;background:none!important;-webkit-mask-image:linear-gradient(180deg,#000 78%,transparent);mask-image:linear-gradient(180deg,#000 78%,transparent)}
+#scr-select #jobs .portrait-art{position:absolute;max-width:none!important;max-height:none!important;height:auto!important;width:var(--w,82%)!important;left:calc(50% - var(--w,82%)*var(--hx,.5));top:4%;clip-path:none!important}
+#scr-select #previewName,#scr-select .job h2{font-weight:900;letter-spacing:.06em;color:#fbf6e6!important;text-shadow:var(--ink-edge)!important}
+#scr-select .job.sel h2{color:#ffe9a8!important}
+
+/* 很矮的手機：職業卡塞不下頭像就不放，左邊已經有大張的 */
+@media(max-height:350px){#scr-select #jobs .job .portrait{display:none!important}#scr-select #jobs .job :is(p,.pick){letter-spacing:0!important;font-size:11.5px!important}}
+
+/* ---------- 遊戲名稱：金屬字 ---------- */
+#scr-title .game-title{font-weight:900!important;letter-spacing:.12em!important;text-indent:.12em!important;-webkit-text-stroke:0;color:transparent!important;text-shadow:none!important;
+ background:linear-gradient(180deg,#fffbe9 6%,#f6dd94 30%,#b47b1f 50%,#ffeeb0 56%,#d9a541 74%,#7a4a10 96%)!important;-webkit-background-clip:text!important;background-clip:text!important;
+ filter:drop-shadow(1px 1px 0 #2a0810) drop-shadow(-1px 1px 0 #2a0810) drop-shadow(0 -1px 0 #2a0810) drop-shadow(0 4px 5px #000c) drop-shadow(0 0 16px #a0183070)}
+}
+
+/* ---------- 倒下：銀到血紅的金屬大字 ---------- */
+.hero-fallen #treasureFall b{font-weight:900;font-size:clamp(34px,10.5vh,84px);line-height:1.2;letter-spacing:.08em;text-indent:.08em;color:transparent;text-shadow:none;
+ background:linear-gradient(180deg,#fff 10%,#d5dbea 32%,#7d86a0 49%,#fff2f2 54%,#d2405a 72%,#5c0c1e 94%);-webkit-background-clip:text;background-clip:text;
+ filter:drop-shadow(1px 1px 0 #16030a) drop-shadow(-1px 1px 0 #16030a) drop-shadow(1px -1px 0 #16030a) drop-shadow(0 4px 4px #000) drop-shadow(0 0 18px #b0203c90)}
+.hero-fallen #treasureFall span{font-family:var(--font-title);font-weight:900;color:#f2ecdc;letter-spacing:.06em;text-shadow:1px 1px 0 #000,-1px 1px 0 #000,0 0 6px #000}
+
+/* 窄手機：職業卡的一句介紹比卡片寬，左右各被切掉一個字 */
+@media(max-width:700px){#scr-select .job .pick{font-size:11.5px!important;letter-spacing:0!important}}
+@media(max-width:620px){#scr-select .job .pick{white-space:normal!important;line-height:1.2!important;text-wrap:balance}}
+
+/* Boss 題目的羊皮紙是整段的字，維持一般粗細 */
+#bossUi .bf-page{font-family:"Songti TC","PMingLiU","MingLiU",Georgia,serif}
+@media(prefers-reduced-motion:reduce){#scr-title .title-main button{transition:none!important}#scr-title .title-main button:not(.title-back):is(:hover,:focus-visible){transform:none!important}}
+
+/* ---------- 設定「畫面」：三個選項排成一列，矮手機不用捲就看得到 ---------- */
+#settingsPanel #setPower{display:flex;flex-wrap:wrap;gap:4px 14px}
+#settingsPanel #setPower legend{float:left;width:100%}
+#settingsPanel #setPower label{flex:1 1 0;min-width:150px}
+#setPower label span{display:grid;line-height:1.25}
+#setPower small{font-size:12px;opacity:.8}

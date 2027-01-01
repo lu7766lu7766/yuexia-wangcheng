@@ -52,6 +52,6 @@ if __name__ == '__main__':
     os.makedirs(os.path.join(ROOT, OUT), exist_ok=True)
     with Pool(4) as pool: done = pool.map(pack, SRC, 1)
     print(f'合計 {sum(d[2] for d in done)/2**20:.0f} → {sum(d[3] for d in done)/2**20:.0f} MiB')
-    path = os.path.join(ROOT, 'hero-pack.js'); js = open(path).read(); head, tail = '/*PACK_BEGIN*/', '/*PACK_END*/'
+    path = os.path.join(ROOT, 'js/hero/hero-pack.js'); js = open(path).read(); head, tail = '/*PACK_BEGIN*/', '/*PACK_END*/'
     i, j = js.index(head) + len(head), js.index(tail)
     open(path, 'w').write(js[:i] + json.dumps({d[0]: d[1] for d in done}, separators=(',', ':')) + js[j:])

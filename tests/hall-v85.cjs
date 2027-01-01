@@ -180,12 +180,12 @@ test('v85 大廳：分區資料檢查通過、素材、音效與程式列進離�
       sfx: sfx.map(n => SFX_FILES[n] && sfxPath(n, 1)) };
   });
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms.length, 14); /* v94 加了四間跑圖房 */
-  assert.equal(r.built.length, 14);
+  assert.equal(r.rooms.length, 15); /* v94 加了四間跑圖房，v97 加了信塔 */
+  assert.equal(r.built.length, 15);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   assert.ok(r.sfx.every(Boolean), '大廳音效都要登記在 SFX_FILES');
   r.tex.push(...r.sfx);
-  for (const f of [...r.tex, 'puzzle-pipes.js', 'zone-puzzle.js', 'zone-guard.js', 'zone-hall-pipes.js', 'zone-hall.js']) {
+  for (const f of [...r.tex, 'js/puzzles/puzzle-pipes.js', 'js/rooms/zone-puzzle.js', 'js/rooms/zone-guard.js', 'js/zones/zone-hall-pipes.js', 'js/zones/zone-hall.js']) {
     assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
     assert.ok(fs.existsSync(path.join(ROOT, f)), '沒有檔案 ' + f);
   }

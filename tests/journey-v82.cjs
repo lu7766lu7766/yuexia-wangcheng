@@ -14,7 +14,7 @@ async function open(t) {
     const name = decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)), file = path.join(ROOT, name);
     if (!fs.existsSync(file)) return route.fulfill({ status: 404 });
     /* 上課的設定：測試開關全關 */
-    if (name === 'game.js') return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(file, 'utf8').replace(/const TRIAL=\{on:\w+\}/, 'const TRIAL={on:false}').replace(/rooms:4,trial:\w+\}/, 'rooms:4,trial:false}') });
+    if (name === 'js/core/game.js') return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(file, 'utf8').replace(/const TRIAL=\{on:\w+\}/, 'const TRIAL={on:false}').replace(/rooms:4,trial:\w+\}/, 'rooms:4,trial:false}') });
     return route.fulfill({ path: file });
   });
   const page = await ctx.newPage(), errors = [];

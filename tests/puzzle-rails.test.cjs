@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
-const Rails = require("../puzzle-rails.js");
+const Rails = require("../js/puzzles/puzzle-rails.js");
 
 const FORBID_WEB_TERMS = /瀏覽器|伺服器|請求|回應|網址|網域|DNS|狀態碼|HTML|標籤|HTTP|\bIP\b|\bURL\b/i;
 const FORBID_STATUS_CODES = /\b(?:404|500|301|200)\b/;
@@ -125,7 +125,7 @@ function randomRealTime60s(room, setIndex, seed, trials) {
 }
 
 test("基本規則：無網頁名詞、單畫面盤面上限、轉盤 ≤4 向、三組號碼不重複", () => {
-  const src = fs.readFileSync(path.join(__dirname, "..", "puzzle-rails.js"), "utf8");
+  const src = require('../tools/code-files.cjs').readWithParts("js/puzzles/puzzle-rails.js");
   assert.doesNotMatch(src.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, ""), FORBID_WEB_TERMS, "puzzle-rails.js 不可含網頁名詞");
   const stringLiterals = src.match(/(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)/g) || [];
   for (const lit of stringLiterals) {

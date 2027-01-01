@@ -5,7 +5,7 @@ const { test } = require("node:test");
 const { mkdirSync, readFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 const vm = require("node:vm");
-const Belts = require("../puzzle-belts.js");
+const Belts = require("../js/puzzles/puzzle-belts.js");
 
 const ids = [2, 3, 4, 5, 7, 8];
 const limits = { learn: [2, 4, 1, 4, 3], hard: [5, 10, 0.15, 6, 5], mixed: [8, 16, 0.05, 8, 7] };
@@ -324,7 +324,7 @@ test("壞存檔回房間起始；腳本可直接在無套件環境載入", () =>
   const raw = Belts.save(Belts.start(7));
   raw.settings.reverse = 1;
   assert.deepEqual(Belts.load(7, raw), Belts.start(7));
-  const src = readFileSync(require.resolve("../puzzle-belts.js"), "utf8");
+  const src = readFileSync(require.resolve("../js/puzzles/puzzle-belts.js"), "utf8");
   const context = vm.createContext({});
   vm.runInContext(src, context);
   assert.equal(vm.runInContext("globalThis.PuzzleBelts.start(8).room", context), 8);

@@ -158,7 +158,8 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
       if(req.method==="POST"&&url.pathname==="/api/submit")return write(req,res,submit);
       if(req.method!=="GET"&&req.method!=="HEAD")return fail(res,405,"不支援");
       if(url.pathname==="/api/ping")return send(res,200,{app:"yuexia-map-edit",id});
-      if(url.pathname==="/api/submitted"){const out=submitter.submitted();return out.error?fail(res,409,out.error):send(res,200,{ok:true,data:out.data})}
+      if(url.pathname==="/api/submitted"){const out=submitter.submitted();/* ?quiet＝開啟時順手比一下：這個資料夾不能送出不算錯，不要在主控台留紅字 */
+        return out.error&&!url.searchParams.has("quiet")?fail(res,409,out.error):send(res,200,{ok:true,data:out.data||{}})}
       return serveFile(req,res,url.pathname);
     }catch(e){console.error(e);if(!res.headersSent)fail(res,500,"伺服器出錯")}
   });

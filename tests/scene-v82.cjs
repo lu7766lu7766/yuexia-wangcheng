@@ -108,7 +108,7 @@ test('開場圖卡：點一下看完這句、再點換卡、可跳過；缺插�
   await page.evaluate(() => { pickJob('builder'); startGame(); }); await wait(page, () => !!document.getElementById('introLayer'));
   await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => !!document.getElementById('introLayer')), false);
   /* 全部不點：插畫缺檔也會自己走完五張 */
-  const art = /assets\/(hd82\/intro-|hd14\/portrait-|story\/hero-|hd\d+\/bg-ferry|hd\d+\/npc-boatman)/;
+  const art = /assets\/(hd82\/intro-|hd\d+\/portrait\/|hd\d+\/bg-ferry|hd\d+\/npc-boatman)/;
   await page.reload(); await page.waitForFunction(() => preloadState.done); /* 換一頁，免得拿到記憶體裡已載過的插畫 */
   await page.route(art, r => r.fulfill({ status: 404 })); /* 進了首頁才擋：渡口背景和船夫遊戲本身也要用 */
   await page.evaluate(() => { localStorage.clear(); Intro.play(); });

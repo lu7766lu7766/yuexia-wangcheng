@@ -86,7 +86,7 @@ test('v70 十格各自獨立：蓋掉別格、讀取或開新局會不見的進�
   await page.evaluate(() => { closeSlots(); S.lit.push('pro-04'); });
   assert.equal(await page.evaluate(() => loadFromSlot(0)), false); assert.match(page.asked[1][1], /還沒存進紀錄格/);
   await page.evaluate(() => newAdventure()); assert.match(page.asked[2][1], /還沒存進紀錄格/); assert.equal(await page.evaluate(() => S.lit.length), 4);
-  page.answer = true; await page.evaluate(() => openMenu()); await page.locator('#pausePanel').getByRole('button', { name: '讀取紀錄' }).click();
+  page.answer = true; await page.evaluate(() => openMenu()); await page.click('#menuSystem'); await page.locator('#pausePanel').getByRole('button', { name: '讀取紀錄' }).click();
   await page.locator('#slotList .slot[data-slot="0"]').click(); await page.waitForFunction(() => S.job === 'builder'); await ready(page);
   assert.deepEqual(await page.evaluate(() => [S.job, S.cls, S.lit, Object.keys(S.classes)]), ['builder', '112', ['pro-01'], ['112']]);
   /* 讀回來之後繼續玩，不會動到紀錄格裡的內容 */
@@ -146,7 +146,7 @@ test('v94 讀不懂的自動存檔先留原文：遊戲照常開、之後的自�
   await play(page);
   await page.evaluate(() => { S.lit.push('pro-01'); save(); flushAuto(); });
   assert.equal(await page.evaluate(() => !!readAuto()), true, '新的一局照樣自動存檔'); assert.equal(await kept(), '{"data":{"job":');
-  assert.match(await page.evaluate(() => fetch('teacher.js').then(r => r.text())), /AUTO_STORE\+"-broken"/, '清除清單要包含這份備份');
+  assert.match(await page.evaluate(() => fetch('js/story/teacher.js').then(r => r.text())), /AUTO_STORE\+"-broken"/, '清除清單要包含這份備份');
 });
 
 test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級、匯入 CSV、上次沒存成，都不算「目前這局」', { timeout: 120000 }, async t => {
@@ -154,7 +154,7 @@ test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級�
   await play(page, 'builder', '112');
   await page.evaluate(() => { S.lit.push('pro-01'); saveToSlot(0); saveToSlot(0); }); assert.deepEqual(page.asked, []);
   const b = await page.newTab(); await play(b, 'appraiser', '301');
-  await b.evaluate(() => { S.lit.push('pro-01', 'pro-02', 'pro-03'); saveToSlot(0); }); assert.equal(b.asked.length, 1);
+  await b.evaluate(() => { S.lit.push('pro-01', 'pro-02', 'pro-03'); return saveToSlot(0); /* 問過才存的，晚一拍寫完 */ }); assert.equal(b.asked.length, 1);
   page.answer = false; await page.evaluate(() => openSlots('save'));
   assert.doesNotMatch(await page.locator('#slotList .slot').first().textContent(), /目前這局/);
   await page.locator('#slotList .slot').first().click(); assert.match(page.asked[0][1], /301 班/); assert.deepEqual((await slots(page))[0], ['appraiser', '301', 3, 1]);

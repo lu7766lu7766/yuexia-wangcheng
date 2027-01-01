@@ -8,14 +8,24 @@
 <meta name="theme-color" content="#070b1e">
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=96.1">
+<link rel="manifest" href="manifest.webmanifest?v=97">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/hd94/ui/app-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/hd94/ui/app-180.png">
-<link rel="stylesheet" href="style.css?v=96.1">
-<link rel="stylesheet" href="assets/hd94/ui/art.css?v=96.1">
-<link rel="stylesheet" href="ui-v94.css?v=96.1">
-<link rel="stylesheet" href="story.css?v=96.1">
-<link rel="stylesheet" href="ui-v95.css?v=96.1">
+<link rel="preload" href="assets/hd97/font/wangcheng-serif-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css?v=97">
+<link rel="stylesheet" href="css/style-touch.css?v=97">
+<link rel="stylesheet" href="css/style-fit.css?v=97">
+<link rel="stylesheet" href="css/style-stage.css?v=97">
+<link rel="stylesheet" href="css/style-menus.css?v=97">
+<link rel="stylesheet" href="css/style-guard.css?v=97">
+<link rel="stylesheet" href="css/style-quest.css?v=97">
+<link rel="stylesheet" href="assets/hd94/ui/art.css?v=97">
+<link rel="stylesheet" href="css/ui-v94.css?v=97">
+<link rel="stylesheet" href="css/story.css?v=97">
+<link rel="stylesheet" href="css/menu-v97.css?v=97">
+<link rel="stylesheet" href="css/ui-v97.css?v=97">
+<link rel="stylesheet" href="css/ui-v95.css?v=97">
+<link rel="stylesheet" href="css/talents.css?v=97">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -179,9 +189,9 @@ if ("serviceWorker" in navigator) {
    <button class="skill skill-transform t-bat" data-form="蝙蝠" aria-label="變身蝙蝠飛行"><span class="cd-mask" aria-hidden="true"></span><span class="skill-ico ico-bat" aria-hidden="true"></span><small class="skill-label"><b>蝠</b><i>・</i><span>飛行</span></small><span class="skill-state" aria-hidden="true"></span></button>
    <button class="skill skill-transform t-mist" data-form="霧" aria-label="變身霧穿牆"><span class="cd-mask" aria-hidden="true"></span><span class="skill-ico ico-mist" aria-hidden="true"></span><small class="skill-label"><b>霧</b><i>・</i><span>穿牆</span></small><span class="skill-state" aria-hidden="true"></span></button>
    </div>
-   <button id="tDash" class="skill skill-dash" aria-label="職技"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M5 9l10 9L5 27m13-18 10 9-10 9" fill="none" stroke="#b8f4ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><small class="skill-label"><b>職技</b></small><span class="skill-state" aria-hidden="true"></span></button>
-   <button id="tMagic" class="skill skill-magic" aria-label="魔法"><span class="cd-mask" aria-hidden="true"></span><svg class="skill-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3l3.8 10.8L33 18l-11.2 4.2L18 33l-3.8-10.8L3 18l11.2-4.2Z" fill="#9365d1" stroke="#f0dbff" stroke-width="2"/><circle cx="18" cy="18" r="3" fill="#fff0b8"/></svg><small class="skill-label"><b>魔法</b></small><span class="skill-state" aria-hidden="true"></span></button>
-   <button id="tJump" class="skill skill-jump" aria-label="跳躍"><span class="skill-ico ico-jump" aria-hidden="true"></span><small class="skill-label"><b>跳躍</b></small></button>
+   <button id="tDash" class="skill skill-dash" aria-label="職技"><span class="cd-mask" aria-hidden="true"></span><span class="skill-ico skill-art" aria-hidden="true"></span><small class="skill-label"><b>職技</b></small><span class="skill-state" aria-hidden="true"></span></button>
+   <button id="tMagic" class="skill skill-magic" aria-label="魔法"><span class="cd-mask" aria-hidden="true"></span><span class="skill-ico skill-art" aria-hidden="true"></span><small class="skill-label"><b>魔法</b></small><span class="skill-state" aria-hidden="true"></span></button>
+   <button id="tJump" class="skill skill-jump" aria-label="跳躍"><span class="skill-ico skill-art ico-jump" aria-hidden="true"></span><small class="skill-label"><b>跳躍</b></small></button>
    <button id="tAtk" class="skill skill-atk" aria-label="攻擊"><span class="cd-mask" aria-hidden="true"></span><span class="weapon-icon"><img id="atkIcon" class="skill-ico-img" src="assets/hd14/weapon-builder.webp" alt="" aria-hidden="true"></span><small class="skill-label"><b>攻擊</b></small></button>
   </div>
  </div>
@@ -196,7 +206,7 @@ if ("serviceWorker" in navigator) {
 <div id="helpPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
  <div class="help-card">
   <h2 id="helpTitle">操作說明</h2>
-  <p class="help-save"><b>存檔</b>：進度會自動存在這台裝置，下次打開從主選單「接著上次的冒險」繼續。想另外留一份，打開右上角「選單 → 存檔」選一格，共有 10 格；選單上出現紅點，代表有新的進度還沒存進紀錄格。</p>
+  <p class="help-save"><b>存檔</b>：進度會自動存在這台裝置，下次打開，主選單最下面會出現「接著上次的冒險」，按下去就繼續。想另外留一份，打開右上角「選單 → 存檔」選一格，共有 10 格；選單上出現紅點，代表有新的進度還沒存進紀錄格。</p>
   <div class="help-grid">
    <p id="helpKeys"><b>電腦</b><br><span class="kbd">←</span><span class="kbd">→</span>／<span class="kbd">A</span><span class="kbd">D</span> 移動<br>
    <span class="kbd">空白</span>／<span class="kbd">W</span> 跳躍，空中再按一次二段跳（蝠、霧：上升，↑ 也可以）<span class="kbd">S</span> 蝠、霧下降<br>
@@ -226,31 +236,38 @@ if ("serviceWorker" in navigator) {
   <p id="menuStory" class="story-goal"></p>
   <p id="menuMeta" class="menu-meta"></p>
   <div class="ui-char-body">
-  <nav class="ui-char-nav" aria-label="選單">
+  <nav class="ui-char-nav" id="menuNav" data-page="main" aria-label="選單">
   <div class="menu-boss" id="menuBossRow" hidden>
    <button type="button" data-ico="resume" id="menuBossResume" class="primary" onclick="closeMenu()">繼續戰鬥</button>
    <button type="button" data-ico="leave" id="menuBossLeave" onclick="closeMenu(false);quitBossArena()">離場返回</button>
    <button type="button" data-ico="board" id="menuBossBoard" class="teacher-only" onclick="closeMenu(false);returnBossToBoard()">返回黑板</button>
   </div>
-  <button type="button" data-ico="resume" id="menuResume" class="primary" onclick="closeMenu()">繼續遊戲</button>
-  <div class="menu-grid">
+  <div class="menu-main">
+   <button type="button" data-ico="resume" id="menuResume" class="primary" onclick="closeMenu()">繼續遊戲</button>
    <button type="button" data-ico="save" id="menuSave" onclick="menuGo(()=>openSlots('save'))">存檔</button>
-   <button type="button" data-ico="load" onclick="menuGo(()=>openSlots('load'))">讀取紀錄</button>
-   <button type="button" data-ico="map" onclick="menuGo(()=>openTools('map'))">地圖</button>
    <button type="button" data-ico="equip" onclick="menuGo(()=>openTools('equip'))">裝備</button>
+   <button type="button" data-ico="map" onclick="menuGo(()=>openTools('map'))">地圖</button>
    <button type="button" data-ico="clue" onclick="menuGo(()=>{openTools('tools');toolsTab('clues')})">線索</button>
+   <button type="button" data-ico="settings" id="menuSystem" class="in-boss" onclick="menuPage('sys')">系統</button>
+   <button type="button" data-ico="key" id="menuTeach" class="teacher-only" onclick="menuPage('class')">課堂工具</button>
+  </div>
+  <div class="menu-sys">
+   <button type="button" data-ico="load" id="menuLoad" onclick="menuGo(()=>openSlots('load'))">讀取紀錄</button>
    <button type="button" data-ico="settings" id="menuSettings" class="in-boss" onclick="menuGo(openSettings)" title="按鍵・觸控鍵位置">設定</button>
    <button type="button" data-ico="help" class="in-boss" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
-   <button type="button" data-ico="job" id="menuJob" onclick="menuGo(()=>{backToTitle();showSelect()})">換職業</button>
    <button type="button" data-ico="sound-on" id="btnMute" class="in-boss" onclick="toggleMute()" aria-pressed="false">聲音開</button>
    <button type="button" data-ico="fullscreen" class="btn-fullscreen in-boss" onclick="menuGo(goFullscreen,true)">全螢幕</button>
    <button type="button" data-ico="home" onclick="menuGo(backToTitle)">回主選單</button>
+   <button type="button" data-ico="leave" class="menu-back in-boss" onclick="menuPage('main')">返回</button>
   </div>
-  <div class="menu-class teacher-only"><span>課堂工具</span>
+  <div class="menu-class teacher-only">
    <button type="button" data-ico="dice" onclick="menuGo(()=>{openTools('tools');toolsTab('dice')})">命運骰</button>
    <button type="button" data-ico="exp" onclick="menuGo(()=>{openTools('tools');toolsTab('exp')})">EXP 發放</button>
    <button type="button" data-ico="relic" onclick="menuGo(()=>{openTools('tools');toolsTab('relics')})">遺物管理</button>
-   <button type="button" data-ico="key" onclick="menuGo(openTeacher)">教師專區</button></div>
+   <button type="button" data-ico="job" id="menuJob" onclick="menuGo(()=>{backToTitle();showSelect()})">換職業</button>
+   <button type="button" data-ico="key" onclick="menuGo(openTeacher)">教師專區</button>
+   <button type="button" data-ico="leave" class="menu-back" onclick="menuPage('main')">返回</button>
+  </div>
   </nav>
   <aside class="ui-sheet" id="charSheet" aria-label="角色資料"></aside>
   </div>
@@ -380,6 +397,7 @@ if ("serviceWorker" in navigator) {
    <button type="button" role="tab" id="setTabSound" data-set-tab="sound" data-ico="sound" aria-selected="false">聲音</button>
    <button type="button" role="tab" id="setTabControl" data-set-tab="control" data-ico="control" aria-selected="true">操作</button>
    <button type="button" role="tab" id="setTabScreen" data-set-tab="screen" data-ico="screen" aria-selected="false">畫面</button>
+   <button type="button" role="tab" id="setTabDiff" data-set-tab="difficulty" data-ico="battle" aria-selected="false" hidden>難度</button>
   </div>
   <div class="set-body">
   <div id="setSound" class="set-sec set-sound" data-pane="sound">
@@ -406,10 +424,19 @@ if ("serviceWorker" in navigator) {
     <input id="setAlpha" type="range" min="35" max="100" step="5" value="100"> <output id="setAlphaVal">100%</output></p>
   </details>
   <div class="set-sec set-screen" data-pane="screen">
+   <fieldset id="setPower" class="set-line set-radios"><legend>畫面細緻度</legend>
+    <label><input type="radio" name="powerMode" value="auto"><span>自動<small>清楚又省電</small></span></label>
+    <label><input type="radio" name="powerMode" value="fine"><span>精細<small>最清楚、最順，較耗電</small></span></label>
+    <label><input type="radio" name="powerMode" value="save"><span>省電<small>稍微柔一點，撐比較久</small></span></label></fieldset>
    <button type="button" class="btn-fullscreen" data-ico="fullscreen" onclick="goFullscreen()">全螢幕</button>
    <p class="small set-note">手機把遊戲「加入主畫面」後，從圖示打開就是滿版。</p>
    <button type="button" id="downloadOffline">下載全部，離線也能玩</button>
    <output id="downloadProgress" role="status"></output>
+  </div>
+  <div id="setDiff" class="set-sec set-diff" data-pane="difficulty">
+   <div class="diff-row" role="group" aria-label="難度"><button type="button" data-diff="easy" aria-pressed="false">簡單</button><button type="button" data-diff="normal" aria-pressed="true">中間</button><button type="button" data-diff="hard" aria-pressed="false">困難</button></div>
+   <p id="diffNote" class="set-note" aria-live="polite"></p>
+   <p class="small set-note diff-when">換了難度，下一間房開始生效。課堂答題和經驗不受影響。</p>
   </div>
   </div>
   <p class="set-foot"><button type="button" id="settingsClose" class="primary">完成</button></p>
@@ -527,114 +554,185 @@ if ("serviceWorker" in navigator) {
 <dialog id="updateNotice" hidden aria-labelledby="updateTitle" aria-describedby="updateHelp"
  style="max-width:min(90vw,480px);padding:20px;background:#0d1530;color:#fff5df;border:2px solid #d5af61;border-radius:10px;text-align:center">
  <strong id="updateTitle" style="font-size:21px;color:#ffdc88">版本尚未更新完成</strong>
- <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
- <form method="dialog"><button type="submit">我知道了</button></form>
+ <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後按「重新整理」，進度不會不見。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
+ <form method="dialog"><button type="button" id="updateReload" onclick="location.reload()">重新整理</button> <button type="submit">我知道了</button></form>
 </dialog>
-<script src="assets/phaser.min.js?v=96.1"></script>
-<script src="prologue.js?v=96.1"></script>
-<script src="story.js?v=96.1"></script>
-<script src="lesson.js?v=96.1"></script>
-<script src="gear.js?v=96.1"></script>
-<script src="hats.js?v=96.1"></script>
-<script src="level.js?v=96.1"></script>
-<script src="teacher.js?v=96.1"></script>
-<script src="slots.js?v=96.1"></script>
-<script src="qr.js?v=96.1"></script>
-<script src="pass.js?v=96.1"></script>
-<script src="gates.js?v=96.1"></script>
-<script src="quest-rooms.js?v=96.1"></script>
-<script src="danger.js?v=96.1"></script>
-<script src="quest-foes.js?v=96.1"></script>
-<script src="quest-giant.js?v=96.1"></script>
-<script src="sharp.js?v=96.1"></script>
-<script src="loop-guard.js?v=96.1"></script>
-<script src="hero-pack.js?v=96.1"></script>
-<script id="gameScript" src="game.js?v=96.1"></script>
-<script src="hurtbox.js?v=96.1"></script>
-<script src="savelamp.js?v=96.1"></script>
-<script src="herodown.js?v=96.1"></script>
-<script src="thief-slash.js?v=96.1"></script>
-<script src="boss.js?v=96.1"></script>
-<script src="quest.js?v=96.1"></script>
-<script src="castle.js?v=96.1"></script>
-<script src="carry.js?v=96.1"></script>
-<script src="spring.js?v=96.1"></script>
-<script src="safearea.js?v=96.1"></script>
-<script src="zones.js?v=96.1"></script>
-<script src="passage.js?v=96.1"></script>
-<script src="barrier.js?v=96.1"></script>
-<script src="edge-wall.js?v=96.1"></script>
-<script src="hud-fade.js?v=96.1"></script>
-<script src="zone-reset.js?v=96.1"></script>
-<script src="zone-puzzle.js?v=96.1"></script>
-<script src="zone-guard.js?v=96.1"></script>
-<script src="boss-nameless.js?v=96.1"></script>
-<script src="zones-rooms.js?v=96.1"></script>
-<script src="zones-square.js?v=96.1"></script>
-<script src="trunk.js?v=96.1"></script>
-<script src="pier.js?v=96.1"></script>
-<script src="lantern.js?v=96.1"></script>
-<script src="puzzle-pipes.js?v=96.1"></script>
-<script src="zone-hall-pipes.js?v=96.1"></script>
-<script src="zone-hall.js?v=96.1"></script>
-<script src="run-parts.js?v=96.1"></script>
-<script src="bird-post.js?v=96.1"></script>
-<script src="zone-hall-run.js?v=96.1"></script>
-<script src="zone-city-run.js?v=96.1"></script>
-<script src="zone-field.js?v=96.1"></script>
-<script src="puzzle-rails.js?v=96.1"></script>
-<script src="zone-map.js?v=96.1"></script>
-<script src="zone-map-run.js?v=96.1"></script>
-<script src="puzzle-belts.js?v=96.1"></script>
-<script src="zone-sort-view.js?v=96.1"></script>
-<script src="zone-sort.js?v=96.1"></script>
-<script src="zone-b-parts.js?v=96.1"></script>
-<script src="zone-sort-run.js?v=96.1"></script>
-<script src="puzzle-gates.js?v=96.1"></script>
-<script src="zone-reply.js?v=96.1"></script>
-<script src="zone-reply-run.js?v=96.1"></script>
-<script src="puzzle-stack.js?v=96.1"></script>
-<script src="zone-stack.js?v=96.1"></script>
-<script src="puzzle-giant.js?v=96.1"></script>
-<script src="puzzle-frames.js?v=96.1"></script>
-<script src="ch1-board.js?v=96.1"></script>
-<script src="ch1-board-view.js?v=96.1"></script>
-<script src="zone-frames-view.js?v=96.1"></script>
-<script src="zone-frames.js?v=96.1"></script>
-<script src="zone-giant-view.js?v=96.1"></script>
-<script src="zone-giant.js?v=96.1"></script>
-<script src="zone-ch1.js?v=96.1"></script>
-<script src="ch1-common.js?v=96.1"></script>
-<script src="zone-ch1-run-view.js?v=96.1"></script>
-<script src="zone-ch1-run.js?v=96.1"></script>
-<script src="zone-ch1-teach.js?v=96.1"></script>
-<script src="castle-grid.js?v=96.1"></script>
-<script src="castle-map.js?v=96.1"></script>
-<script src="proof.js?v=96.1"></script>
-<script src="jobs.js?v=96.1"></script>
-<script src="world.js?v=96.1"></script>
-<script src="scene.js?v=96.1"></script>
-<script src="intro.js?v=96.1"></script>
-<script src="foes.js?v=96.1"></script>
-<script src="foes-more-art.js?v=96.1"></script>
-<script src="foes-more.js?v=96.1"></script>
-<script src="encounters.js?v=96.1"></script>
-<script src="run-packs.js?v=96.1"></script>
-<script src="map-edits.js?v=96.1"></script>
-<script src="flinch.js?v=96.1"></script>
-<script src="music.js?v=96.1"></script>
-<script src="sfx-world.js?v=96.1"></script>
-<script src="ambience.js?v=96.1"></script>
-<script src="lore.js?v=96.1"></script>
-<script src="ui-v94.js?v=96.1"></script>
-<script src="menu-nav.js?v=96.1"></script>
-<script src="treasure.js?v=96.1"></script>
-<script src="pwa.js?v=96.1"></script>
+<script>addEventListener("error",function(e){if(e.target&&e.target.dataset&&"part" in e.target.dataset)window.lostPart=e.target.src},true)</script>
+<script src="assets/phaser.min.js?v=97"></script>
+<script src="js/story/prologue.js?v=97"></script>
+<script src="js/story/story.js?v=97"></script>
+<script src="js/story/lesson-boss-bank.js?v=97" data-part></script>
+<script src="js/story/lesson-rooms-a.js?v=97" data-part></script>
+<script src="js/story/lesson-rooms-b.js?v=97" data-part></script>
+<script src="js/story/lesson.js?v=97"></script>
+<script src="js/hero/gear.js?v=97"></script>
+<script src="js/hero/hats.js?v=97"></script>
+<script src="js/hero/level.js?v=97"></script>
+<script src="js/hero/talents.js?v=97"></script>
+<script src="js/hero/temper.js?v=97"></script>
+<script src="js/story/teacher.js?v=97"></script>
+<script src="js/core/slots.js?v=97"></script>
+<script src="js/ui/qr.js?v=97"></script>
+<script src="js/core/pass.js?v=97"></script>
+<script src="js/story/gates.js?v=97"></script>
+<script src="js/foes/quest-rooms.js?v=97"></script>
+<script src="js/foes/danger.js?v=97"></script>
+<script src="js/foes/quest-foes.js?v=97"></script>
+<script src="js/foes/quest-foes-ink.js?v=97" data-part></script>
+<script src="js/foes/quest-foes-ch1.js?v=97" data-part></script>
+<script src="js/foes/quest-giant.js?v=97"></script>
+<script src="js/core/power.js?v=97"></script>
+<script src="js/core/sharp.js?v=97"></script>
+<script src="js/core/loop-guard.js?v=97"></script>
+<script src="js/hero/hero-pack.js?v=97"></script>
+<script id="gameScript" src="js/core/game.js?v=97"></script>
+<script src="js/audio/game-audio.js?v=97"></script>
+<script src="js/ui/game-ui.js?v=97"></script>
+<script src="js/hero/game-equip.js?v=97"></script>
+<script src="js/core/boot-wait.js?v=97"></script>
+<script src="js/core/game-class.js?v=97"></script>
+<script src="js/hero/game-hero.js?v=97"></script>
+<script src="js/core/game-run.js?v=97"></script>
+<script src="js/core/game-controls.js?v=97"></script>
+<script src="js/ui/game-art.js?v=97"></script>
+<script src="js/core/game-scene.js?v=97"></script>
+<script src="js/core/game-scene-preload.js?v=97" data-part></script>
+<script src="js/core/game-scene-spawn.js?v=97" data-part></script>
+<script src="js/core/game-scene-use.js?v=97" data-part></script>
+<script src="js/hero/game-scene-move.js?v=97" data-part></script>
+<script src="js/core/game-scene-assets.js?v=97"></script>
+<script src="js/hero/game-scene-hero.js?v=97"></script>
+<script src="js/hero/game-scene-fx.js?v=97"></script>
+<script src="js/hero/game-scene-forms.js?v=97"></script>
+<script src="js/hero/game-scene-ultimate.js?v=97"></script>
+<script src="js/hero/game-scene-melee.js?v=97"></script>
+<script src="js/hero/game-scene-combat.js?v=97"></script>
+<script src="js/hero/game-scene-shots.js?v=97" data-part></script>
+<script src="js/core/game-events.js?v=97"></script>
+<script src="js/hero/hurtbox.js?v=97"></script>
+<script src="js/core/savelamp.js?v=97"></script>
+<script src="js/hero/herodown.js?v=97"></script>
+<script src="js/hero/thief-slash.js?v=97"></script>
+<script src="js/foes/boss.js?v=97"></script>
+<script src="js/foes/boss-answer.js?v=97" data-part></script>
+<script src="js/foes/quest-quiz.js?v=97" data-part></script>
+<script src="js/foes/quest-ui.js?v=97" data-part></script>
+<script src="js/foes/quest.js?v=97"></script>
+<script src="js/rooms/castle.js?v=97"></script>
+<script src="js/rooms/castle-save.js?v=97" data-part></script>
+<script src="js/rooms/castle-textures.js?v=97" data-part></script>
+<script src="js/puzzles/carry.js?v=97"></script>
+<script src="js/rooms/spring.js?v=97"></script>
+<script src="js/core/safearea.js?v=97"></script>
+<script src="js/rooms/zones.js?v=97"></script>
+<script src="js/rooms/zone-parts.js?v=97" data-part></script>
+<script src="js/rooms/zone-room.js?v=97" data-part></script>
+<script src="js/rooms/zone-room-route.js?v=97" data-part></script>
+<script src="js/rooms/zone-room-view.js?v=97" data-part></script>
+<script src="js/zones/zones-city.js?v=97" data-part></script>
+<script src="js/rooms/passage.js?v=97"></script>
+<script src="js/rooms/passage-build.js?v=97" data-part></script>
+<script src="js/rooms/barrier.js?v=97"></script>
+<script src="js/rooms/edge-wall.js?v=97"></script>
+<script src="js/rooms/edge-brake.js?v=97"></script>
+<script src="js/ui/hud-fade.js?v=97"></script>
+<script src="js/rooms/zone-reset.js?v=97"></script>
+<script src="js/rooms/zone-puzzle.js?v=97"></script>
+<script src="js/rooms/zone-guard.js?v=97"></script>
+<script src="js/foes/boss-nameless.js?v=97"></script>
+<script src="js/zones/zones-rooms.js?v=97"></script>
+<script src="js/zones/zones-rooms-water.js?v=97" data-part></script>
+<script src="js/zones/zones-rooms-clock.js?v=97" data-part></script>
+<script src="js/zones/zones-square.js?v=97"></script>
+<script src="js/rooms/trunk.js?v=97"></script>
+<script src="js/rooms/pier.js?v=97"></script>
+<script src="js/story/lantern.js?v=97"></script>
+<script src="js/story/story-beats.js?v=97"></script>
+<script src="js/puzzles/puzzle-pipes.js?v=97"></script>
+<script src="js/zones/zone-hall-pipes.js?v=97"></script>
+<script src="js/zones/zone-hall.js?v=97"></script>
+<script src="js/fields/run-parts.js?v=97"></script>
+<script src="js/puzzles/bird-post.js?v=97"></script>
+<script src="js/fields/zone-hall-run.js?v=97"></script>
+<script src="js/fields/zone-city-run.js?v=97"></script>
+<script src="js/fields/zone-field.js?v=97"></script>
+<script src="js/fields/zone-field-hall.js?v=97"></script>
+<script src="js/puzzles/puzzle-rails-rooms.js?v=97" data-part></script>
+<script src="js/puzzles/puzzle-rails-draw.js?v=97" data-part></script>
+<script src="js/puzzles/puzzle-rails.js?v=97"></script>
+<script src="js/zones/zone-map.js?v=97"></script>
+<script src="js/zones/zone-map-rails.js?v=97" data-part></script>
+<script src="js/zones/zone-map-rooms.js?v=97" data-part></script>
+<script src="js/fields/zone-map-run.js?v=97"></script>
+<script src="js/fields/zone-field-map.js?v=97"></script>
+<script src="js/puzzles/puzzle-belts.js?v=97"></script>
+<script src="js/zones/zone-sort-view.js?v=97"></script>
+<script src="js/zones/zone-sort.js?v=97"></script>
+<script src="js/zones/zone-b-parts.js?v=97"></script>
+<script src="js/fields/zone-sort-run.js?v=97"></script>
+<script src="js/fields/zone-field-sort.js?v=97"></script>
+<script src="js/puzzles/puzzle-gates-rooms.js?v=97" data-part></script>
+<script src="js/puzzles/puzzle-gates.js?v=97"></script>
+<script src="js/zones/zone-reply.js?v=97"></script>
+<script src="js/zones/zone-reply-view.js?v=97" data-part></script>
+<script src="js/zones/zone-reply-rooms.js?v=97" data-part></script>
+<script src="js/fields/zone-reply-run.js?v=97"></script>
+<script src="js/fields/zone-field-reply.js?v=97"></script>
+<script src="js/puzzles/puzzle-stack.js?v=97"></script>
+<script src="js/zones/zone-stack.js?v=97"></script>
+<script src="js/puzzles/puzzle-giant-rooms.js?v=97" data-part></script>
+<script src="js/puzzles/puzzle-giant-draw.js?v=97" data-part></script>
+<script src="js/puzzles/puzzle-giant.js?v=97"></script>
+<script src="js/puzzles/puzzle-frames-draw.js?v=97" data-part></script>
+<script src="js/puzzles/puzzle-frames.js?v=97"></script>
+<script src="js/puzzles/ch1-board-stack.js?v=97" data-part></script>
+<script src="js/puzzles/ch1-board-giant.js?v=97" data-part></script>
+<script src="js/puzzles/ch1-board.js?v=97"></script>
+<script src="js/puzzles/ch1-board-view.js?v=97"></script>
+<script src="js/zones/zone-frames-view.js?v=97"></script>
+<script src="js/zones/zone-frames-board.js?v=97" data-part></script>
+<script src="js/zones/zone-frames.js?v=97"></script>
+<script src="js/zones/zone-giant-view.js?v=97"></script>
+<script src="js/zones/zone-giant.js?v=97"></script>
+<script src="js/zones/zone-ch1.js?v=97"></script>
+<script src="js/zones/ch1-common.js?v=97"></script>
+<script src="js/fields/zone-ch1-run-view.js?v=97"></script>
+<script src="js/fields/zone-ch1-run.js?v=97"></script>
+<script src="js/fields/zone-ch1-teach.js?v=97"></script>
+<script src="js/fields/zone-field-ch1.js?v=97"></script>
+<script src="js/rooms/castle-grid.js?v=97"></script>
+<script src="js/rooms/castle-map-route.js?v=97" data-part></script>
+<script src="js/rooms/castle-map-mini.js?v=97" data-part></script>
+<script src="js/rooms/castle-map.js?v=97"></script>
+<script src="js/ui/proof.js?v=97"></script>
+<script src="js/hero/jobs.js?v=97"></script>
+<script src="js/core/world.js?v=97"></script>
+<script src="js/core/scene.js?v=97"></script>
+<script src="js/story/intro.js?v=97"></script>
+<script src="js/foes/foes.js?v=97"></script>
+<script src="js/foes/foes-more-art.js?v=97"></script>
+<script src="js/foes/foes-more.js?v=97"></script>
+<script src="js/foes/foes-more-scene.js?v=97" data-part></script>
+<script src="js/foes/encounters.js?v=97"></script>
+<script src="js/foes/run-packs.js?v=97"></script>
+<script src="map-edits.js?v=97"></script>
+<script src="js/foes/flinch.js?v=97"></script>
+<script src="js/foes/difficulty.js?v=97"></script>
+<script src="js/foes/weakness.js?v=97"></script>
+<script src="js/audio/music.js?v=97"></script>
+<script src="js/audio/sfx-world.js?v=97"></script>
+<script src="js/audio/ambience.js?v=97"></script>
+<script src="js/ui/lore.js?v=97"></script>
+<script src="js/ui/ui-v94.js?v=97"></script>
+<script src="js/ui/ui-v97.js?v=97"></script>
+<script src="js/ui/menu-nav.js?v=97"></script>
+<script src="js/hero/treasure.js?v=97"></script>
+<script src="pwa.js?v=97"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
  const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
- if(typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined"&&typeof Lore!=="undefined"&&typeof UI94!=="undefined"&&typeof Treasure!=="undefined")return;
+ if(!window.lostPart&&typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&typeof AudioSfx!=="undefined"&&typeof enterExplore!=="undefined"&&typeof renderEquip!=="undefined"&&typeof rollDice!=="undefined"&&typeof WEAPONS!=="undefined"&&typeof startExplore!=="undefined"&&typeof TouchLayout!=="undefined"&&typeof FX_DEFS!=="undefined"&&typeof BattleScene!=="undefined"&&typeof showRoomBanner!=="undefined"&&(!BattleScene||["loadSceneImage","airJump","fxInit","transform","startMagic","updateMelee","damageMob"].every(function(m){return BattleScene.prototype[m]}))&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined"&&typeof Lore!=="undefined"&&typeof UI94!=="undefined"&&typeof Treasure!=="undefined"&&typeof Difficulty!=="undefined"&&typeof weakCategory!=="undefined")return;
  const notice=document.getElementById("updateNotice");
  document.getElementById("mobileTimer").classList.add("hidden");
  if(notice.showModal){notice.hidden=false;notice.showModal()}

@@ -19,7 +19,7 @@ async function open(t, {viewport = {width: 844, height: 390}, before} = {}) {
   await p.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
-    if (url.pathname === '/game.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}')}); /* 驗正式版的解鎖規則 */
+    if (url.pathname === '/js/core/game.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../js/core/game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}')}); /* 驗正式版的解鎖規則 */
     return route.fulfill({path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname)});
   });
   if (before) await p.addInitScript(before);
@@ -141,7 +141,7 @@ test('文字膠囊預設隱藏（名稱仍在 aria-label），魔法鍵只留 MP
   assert.deepEqual(a.states, ['tMagic:40'], '只有魔法鍵留 MP 數字');
   assert.match(a.aria[0], /^爆衝，/);
   assert.match(a.aria[1], /^瞬殺，.*消耗 40 MP/);
-  await p.click('#btnMenu'); await p.click('#menuSettings');
+  await p.click('#btnMenu'); await p.click('#menuSystem'); await p.click('#menuSettings');
   await p.click('#layoutEditBtn');
   await p.waitForTimeout(200);
   const e = await measure(p);
@@ -277,7 +277,7 @@ test('教學練習不再借用狼；舊版位置存檔重置（保留搖桿與�
   await p.evaluate(() => { S.relics.wolf = false; battleScene.finishPractice(true); updateSkillUI(); });
   assert.deepEqual(await wolf(), [false, 'none', false, 'true'], '練習結束，狼未解鎖就不顯示');
   /* 自訂位置的變身鍵：隱藏時存下位置，解鎖顯示時套回 */
-  await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
+  await p.click('#btnMenu'); await p.click('#menuSystem'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
   await p.waitForTimeout(200);
   const w0 = await rect(p, '.t-wolf');
   const c = {x: w0.x + w0.w / 2, y: w0.y + w0.h / 2};
@@ -320,7 +320,7 @@ test('自訂過位置的變身鍵用圓心座標：不論其他變身鍵解鎖�
   await enterGame(p);
   await unlock(p, true);
   /* 編輯模式把狼鍵往左拖到職技鍵左邊的空地 */
-  await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
+  await p.click('#btnMenu'); await p.click('#menuSystem'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
   await p.waitForTimeout(200);
   await dragIn(p, '.t-wolf', -150, 20);
   const target = await centerOf(p, '.t-wolf');
@@ -376,7 +376,7 @@ test('未自訂的變身鍵：部分解鎖時，編輯前、編輯中、離開�
   for (const [form, sel] of [['wolf', '.t-wolf'], ['bat', '.t-bat'], ['mist', '.t-mist']]) {
     await p.evaluate(form => { S.relics = {wolf: false, bat: false, mist: false, [form]: true}; updateSkillUI(); }, form);
     const before = await centerOf(p, sel);
-    await p.click('#btnMenu'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
+    await p.click('#btnMenu'); await p.click('#menuSystem'); await p.click('#menuSettings'); await p.click('#layoutEditBtn');
     await p.waitForFunction(() => document.querySelector('#scr-game').classList.contains('layout-edit'));
     const editing = await centerOf(p, sel);
     const row = await Promise.all(['.t-mist', '.t-bat', '.t-wolf'].map(s => centerOf(p, s)));
@@ -484,12 +484,12 @@ test('職技與魔法鍵圖示隨職業切換', async t => {
     }, job);
     const got = await p.evaluate(() => ['tDash', 'tMagic'].map(id => {
       const svg = document.querySelector('#' + id + ' .skill-ico');
-      return {icon: svg.dataset.icon, html: svg.innerHTML, box: svg.getBoundingClientRect().width};
+      return {icon: svg.dataset.icon, html: getComputedStyle(svg).backgroundImage, box: svg.getBoundingClientRect().width};
     }));
     assert.equal(got[0].icon, job + '-skill');
     assert.equal(got[1].icon, job + '-magic');
     for (const g of got) {
-      assert.ok(g.html.length > 150 && g.box > 10, g.icon);
+      assert.ok(g.html.includes('/' + g.icon + '.webp') && fs.existsSync(path.join(__dirname, '../assets/hd97/skill', g.icon + '.webp')) && g.box > 10, g.icon);
       assert.ok(!seen.has(g.html), g.icon + ' 與 ' + seen.get(g.html) + ' 相同');
       seen.set(g.html, g.icon);
     }

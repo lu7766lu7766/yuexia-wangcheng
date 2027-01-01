@@ -2,6 +2,7 @@
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
+const pilot = require('./helpers/pilot.js');
 
 async function open(t, job, phone) {
   const browser = await chromium.launch({ channel: 'chrome' }); t.after(() => browser.close());
@@ -16,6 +17,7 @@ async function open(t, job, phone) {
   await page.evaluate(async job => { TRIAL.on = false; AIR_JUMP.trial = false; FOES.off = true; await showSelect(); S.tutorialDone = true; S.cls = '112'; pickJob(job); startGame();
     Gates.data = { at: Date.now(), classes: { 112: Object.keys(Castle.zones) }, columns: ['班級'] }; Gates.partial = null; Gates.last = Date.now(); }, job);
   await page.waitForFunction(() => battleScene?.quest?.key && battleScene.hero?.body?.blocked.down && !enteringExplore && battleScene.kbReady, null, { timeout: 40000 });
+  await pilot(page);
   return page;
 }
 async function enter(page, room, at) {
@@ -24,41 +26,16 @@ async function enter(page, room, at) {
 }
 const inRoom = (page, room) => page.waitForFunction(k => battleScene?.quest?.key === k && !battleScene.quest.old && !battleScene.quest.busy && !battleScene.passageSlide && battleScene.kbReady && battleScene.hero.body.blocked.down, room, { timeout: 20000 }).catch(async e => { throw new Error('沒到 ' + room + '：' + JSON.stringify(await page.evaluate(() => [battleScene?.quest?.key, battleScene?.hero?.x | 0, battleScene?.hero?.body?.bottom | 0, battleScene?.quest?.busy, !!battleScene?.passageSlide, battleScene?.kbReady, battleScene?.dead, zoneWorld('pro-01').solved])) + e.message); });
 const pos = page => page.evaluate(() => [battleScene.quest.key, Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom)]);
-/* 走到 x */
-async function walk(page, x) {
-  const [, from] = await pos(page), right = from < x, key = right ? 'ArrowRight' : 'ArrowLeft';
-  if (Math.abs(from - x) < 12) return;
-  await page.keyboard.down(key);
-  await page.waitForFunction(([x, r]) => r ? battleScene.hero.x >= x : battleScene.hero.x <= x, [x, right], { polling: 'raf', timeout: 15000 }).finally(() => page.keyboard.up(key));
-  await page.waitForFunction(() => Math.abs(battleScene.hero.body.velocity.x) < 5, null, { polling: 'raf', timeout: 3000 });
-}
-/* 跳到 [x1,x2] 這塊台子上：起跳後往台子中間靠 */
-async function hop(page, x1, x2, top) {
-  const mid = (x1 + x2) / 2;
-  for (let i = 0; i < 4; i++) {
-    const [room, x, y] = await pos(page); if (y === top && x > x1 - 25 && x < x2 + 25) return;
-    /* 台子不相連時先走到自己這塊的邊上再跳，跟真人一樣 */
-    const mine = await page.evaluate(([x, y]) => { const p = battleScene.ledges.find(p => p.top === y && x > p.x1 - 22 && x < p.x2 + 22); return p && [p.x1, p.x2]; }, [x, y]);
-    if (mine && mine[1] < x1 && mine[1] - x > 40) { await walk(page, mine[1] - 26); i--; continue; }
-    if (mine && mine[0] > x2 && x - mine[0] > 40) { await walk(page, mine[0] + 26); i--; continue; }
-    const near = Math.max(x1 + 20, Math.min(x2 - 20, x)), key = near > x ? 'ArrowRight' : near < x ? 'ArrowLeft' : null;
-    if (key) await page.keyboard.down(key);
-    await page.keyboard.down('Space');
-    await page.waitForFunction(([a, b, r]) => r === null || (r ? battleScene.hero.x >= a : battleScene.hero.x <= b), [x1 + 15, x2 - 15, key && key === 'ArrowRight'], { polling: 'raf', timeout: 1500 }).catch(() => {});
-    if (key) await page.keyboard.up(key);
-    await page.waitForTimeout(250); await page.keyboard.up('Space');
-    await page.waitForFunction(() => battleScene.hero.body.blocked.down && battleScene.hero.body.velocity.y >= 0, null, { polling: 'raf', timeout: 4000 });
-  }
-  assert.fail(`跳不上 ${x1}-${x2}@${top}（中間 ${mid}），停在 ${JSON.stringify(await pos(page))}`);
-}
+/* 走、跳、看拍子都在頁面裡做（helpers/pilot.js） */
+const walk = (page, x) => page.evaluate(x => P.walk(x), x);
+const hop = (page, x1, x2, top) => page.evaluate(a => P.hop(...a), [x1, x2, top]);
 /* 等地刺縮回去再一口氣走過去 */
-async function past(page, id, x) {
-  await page.waitForFunction(id => battleScene.quest.things.find(t => t.def.id === id).out, id, { polling: 'raf', timeout: 5000 });
-  await page.waitForFunction(id => !battleScene.quest.things.find(t => t.def.id === id).out, id, { polling: 'raf', timeout: 5000 });
-  await walk(page, x);
-}
+const past = (page, id, x) => page.evaluate(([id, x]) => P.fly(async () => {
+  const spike = battleScene.quest.things.find(t => t.def.id === id);
+  await P.until(() => spike.out, 5000, '地刺伸出'); await P.until(() => !spike.out, 5000, '地刺縮回'); await P.walk(x);
+})(), [id, x]);
 /* 擺錘：刀迎面盪過來才跳、盪遠時在後面等（跟 run-map-v94 的自動玩家同一套判斷，每一格都要看，所以在頁面裡按） */
-const blade = (page, id, until) => page.evaluate(([id, until]) => new Promise((done, fail) => {
+const blade = (page, id, until) => page.evaluate(([id, until]) => P.fly(() => new Promise((done, fail) => {
   const real = KeyInput.isDown, bot = { left: false, jump: false }, t0 = performance.now(); let px, pt;
   KeyInput.isDown = a => a in bot ? bot[a] || real(a) : real(a);
   const tick = () => {
@@ -70,7 +47,7 @@ const blade = (page, id, until) => page.evaluate(([id, until]) => new Promise((d
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
-}), [id, until]);
+}))(), [id, until]);
 const falls = page => page.evaluate(() => battleScene.quest.run?.falls || 0);
 const act = page => page.keyboard.press('ArrowUp', { delay: 60 });
 
@@ -84,7 +61,7 @@ for (const [job, phone] of [['builder', false], ['mechanic', true], ['appraiser'
   await page.keyboard.down('Space'); await inRoom(page, 'outerwall').finally(() => page.keyboard.up('Space'));
   /* 進門看得到寶箱，但從地面跳不上去 */
   assert.equal(await page.evaluate(() => battleScene.ledges.find(p => p.top === 240 && p.x1 === 2350) && GROUND_Y - 240 > 200), true);
-  await walk(page, 1450); await past(page, 'spike-low', 1200); assert.equal(await falls(page), 0, '地刺縮著時走得過去'); await walk(page, 1090); await page.waitForFunction(() => battleScene.quest.things.find(t => t.def.id === 'swing').tip.x < 850, null, { polling: 'raf', timeout: 8000 });
+  await walk(page, 1450); await past(page, 'spike-low', 1200); assert.equal(await falls(page), 0, '地刺縮著時走得過去'); await walk(page, 1090); await page.evaluate(() => P.until(() => battleScene.quest.things.find(t => t.def.id === 'swing').tip.x < 850, 8000, '擺錘盪開'));
   await blade(page, 'swing', 830); assert.ok(await falls(page) <= 1, '看準擺錘跳得過去');
   await hop(page, 640, 780, 355); await hop(page, 440, 580, 240); await hop(page, 300, 430, 120);
   await walk(page, 1500); assert.ok(await page.evaluate(() => battleScene.quest.things.find(t => t.def.id === 'shade').shade.alpha < .3), '走進暗道看得到裡面');
@@ -99,19 +76,24 @@ for (const [job, phone] of [['builder', false], ['mechanic', true], ['appraiser'
   await hop(page, 2230, 2330, 120); await walk(page, 2322);
   await hop(page, 2480, 2620, 10); await walk(page, 2604);
   /* 吊板降到底再踏上去，升到頂再往左跳 */
-  const hoist = "battleScene.quest.things.find(t => t.def.id === 'hoist').ledge.top";
-  await page.waitForFunction(hoist + ' < -100', null, { polling: 'raf', timeout: 9000 }); await page.waitForFunction(hoist + ' > -21', null, { polling: 'raf', timeout: 9000 });
-  await page.keyboard.down('ArrowRight'); await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.hero.x > 2725, null, { polling: 'raf', timeout: 3000 }); await page.keyboard.up('ArrowRight'); await page.keyboard.up('Space');
-  await page.waitForFunction(hoist + ' < -189 && battleScene.hero.body.blocked.down', null, { polling: 'raf', timeout: 9000 });
+  await page.evaluate(() => P.fly(async () => {
+    const hoist = () => battleScene.quest.things.find(t => t.def.id === 'hoist').ledge.top;
+    await P.until(() => hoist() < -100, 9000, '吊板在上'); await P.until(() => hoist() > -21, 9000, '吊板到底');
+    P.key('keydown', 'ArrowRight'); P.key('keydown', 'Space'); await P.until(() => battleScene.hero.x > 2725, 3000, '踏上吊板'); P.key('keyup', 'ArrowRight'); P.key('keyup', 'Space');
+    await P.until(() => hoist() < -189 && battleScene.hero.body.blocked.down, 9000, '吊板到頂');
+  })());
   await hop(page, 2440, 2600, -260); await walk(page, 2455); await hop(page, 2200, 2300, -260);
   assert.ok(await page.evaluate(() => battleScene.cameras.main.scrollY < -300), '鏡頭跟到最上層');
   await walk(page, 1690);
   /* 吊台靠過來再上去 */
-  await page.waitForFunction(() => battleScene.ledges.find(p => p.lift)?.x2 > 1630, null, { polling: 'raf', timeout: 9000 }); await walk(page, 1560);
-  await page.waitForFunction(() => battleScene.ledges.find(p => p.lift)?.x1 < 1425, null, { polling: 'raf', timeout: 9000 }); await walk(page, 1300);
+  await page.evaluate(() => P.fly(async () => {
+    const lift = () => battleScene.ledges.find(p => p.lift);
+    await P.until(() => lift()?.x2 > 1630, 9000, '吊台靠右'); await P.walk(1560);
+    await P.until(() => lift()?.x1 < 1425, 9000, '吊台靠左'); await P.walk(1300);
+  })());
   assert.equal((await pos(page))[2], -260, '走過吊台還在最上層');
   /* 兩塊會崩的石台：一路跳過去不能停 */
-  await hop(page, 1060, 1160, -260); await hop(page, 920, 1020, -260); await hop(page, 780, 880, -260);
+  await page.evaluate(async () => { await P.hop(1060, 1160, -260); await P.hop(920, 1020, -260); await P.hop(780, 880, -260); });
   await walk(page, 540); await act(page); await page.waitForFunction(() => zoneWorld('pro-01').chests.includes('wall-top'), null, { timeout: 4000 });
   await walk(page, 380); await act(page); await page.waitForFunction(() => zoneWorld('pro-01').solved.includes('wall-winch'), null, { timeout: 4000 });
   /* 旗標存得住：洗過一次讀檔的清單還在（v96 驗收抓到的：沒登記就會被清掉） */

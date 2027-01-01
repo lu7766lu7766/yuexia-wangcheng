@@ -183,8 +183,27 @@ for (const job of ['builder', 'mechanic', 'appraiser']) {
     assert.deepEqual(rows.filter(r => r.dead || r.left), [], '有人倒下或打不完');
     const avg = k => rows.reduce((n, r) => n + r[k], 0) / rows.length;
     console.log(`${job} 平均 ${avg('seconds').toFixed(1)} 秒、掉 ${avg('pct').toFixed(0)}%`);
-    assert.ok(avg('seconds') >= 4.8 && avg('seconds') <= 13, '平均秒數 ' + avg('seconds'));
-    assert.ok(avg('pct') >= (job === 'appraiser' ? 4 : 8) && /* 鑑定師站遠處打，八場只差一下就差 1.4% */ avg('pct') <= 28, '平均扣血 ' + avg('pct'));
+    /* 下限原本 4.8；v97 打中弱點 ×1.3 之後，盜賊實測 4.5～5.0、戰士 5.3～6.2 */
+    assert.ok(avg('seconds') >= 4.3 && avg('seconds') <= 13, '平均秒數 ' + avg('seconds'));
+    assert.ok((job === 'appraiser' || avg('pct') >= 8) && avg('pct') <= 28, '平均扣血 ' + avg('pct'));
     assert.ok(rows.every(r => r.seconds <= 18 && r.pct <= 50), JSON.stringify(rows.filter(r => r.seconds > 18 || r.pct > 50)));
   });
 }
+
+/* 鑑定師在上面那八場幾乎不掉血（2～4%）：那些怪都在同一側，遠程本來就佔便宜。會不會太安全，要看被前後夾住的時候 */
+test('appraiser 被前後夾住：會痛但撐得過', { timeout: 120000 }, async t => {
+  const page = await open(t, 'appraiser'), rows = [];
+  for (const kinds of [['skeleton', 'skeleton', 'imp'], ['skeleton', 'grimoire', 'skeleton'], ['boneguard', 'rollbug', 'skeleton'], ['skeleton', 'gargoyle', 'imp'], ['imp', 'skeleton', 'skeleton'], ['gargoyle', 'skeleton', 'skeleton']]) {
+    await go(page, 'trunk-hall');
+    await page.evaluate(kinds => {
+      const s = battleScene; S.hero.lv = 1; s.mobs.getChildren().slice().forEach(m => { for (const k of ['shadow', 'hpBg', 'hpFill', 'warnTxt']) m.getData(k)?.destroy(); m.destroy(); });
+      s.maxhp = heroMaxHp(s.gear); s.hp = s.maxhp; s.mana = 100; const x = s.hero.x; s.spawnMobs(kinds.map((kind, i) => [x + [-420, 420, -520][i], kind]));
+    }, kinds);
+    await page.waitForFunction(() => !battleScene.mobs.getChildren().some(m => battleScene.time.now < m.getData('appearUntil')), null, { timeout: 20000 });
+    rows.push({ kinds: kinds.join('+'), ...await battle(page) });
+  }
+  console.log(rows.map(r => `${r.kinds} ${r.seconds} 秒 ${r.pct}%`).join('／'));
+  assert.deepEqual(rows.filter(r => r.dead || r.left), []);
+  assert.ok(rows.filter(r => r.pct >= 100).length <= 1, '完全不閃躲也該撐得過五組'); /* 大廳裡不會真的倒下，所以看扣血有沒有滿 */
+  const avg = rows.reduce((n, r) => n + r.pct, 0) / rows.length; assert.ok(avg >= 8 && avg <= 65, '平均扣血 ' + avg);
+});

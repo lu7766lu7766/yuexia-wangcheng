@@ -24,7 +24,7 @@ async function open(t, { w = 844, h = 390, touch = true, live = false } = {}) {
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     const full = path.join(ROOT, file);
-    if (live && file === 'game.js') {
+    if (live && file === 'js/core/game.js') {
       return route.fulfill({
         contentType: 'text/javascript; charset=utf-8',
         body: fs.readFileSync(full, 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}').replace('trial:true}', 'trial:false}')
@@ -113,14 +113,14 @@ test('v82 未取得的變身鍵隱藏（TRIAL 關）；找線索階段職技/魔
 
   // 進入編輯位置模式：不受探索淡化影響
   await page.evaluate(() => LayoutEditor.start());
-  await page.waitForTimeout(150);
+  await page.waitForFunction(() => parseFloat(getComputedStyle(document.querySelector('#tDash')).opacity) > 0.7, null, { timeout: 5000 }); /* 過場是瀏覽器的時間，快轉快不了它，要等條件 */
   const editOps = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#tDash')).opacity));
   assert.ok(editOps > 0.7, `編輯模式應不受淡化影響，實測 ${editOps}`);
   await page.evaluate(() => LayoutEditor.finish());
 
   // 切到開戰：立即恢復
   await page.evaluate(() => { battleScene.quest.phase = 'fight'; battleScene.updatePersistentHud(); });
-  await page.waitForTimeout(100);
+  await page.waitForFunction(() => ['#tDash', '#tMagic', '.t-wolf'].every(q => parseFloat(getComputedStyle(document.querySelector(q)).opacity) >= 0.49), null, { timeout: 5000 });
   const fightOps = await page.evaluate(() => {
     const pick = sel => parseFloat(getComputedStyle(document.querySelector(sel)).opacity);
     return { dash: pick('#tDash'), magic: pick('#tMagic'), wolf: pick('.t-wolf'), hudVis: getComputedStyle(document.getElementById('domHud')).visibility };
@@ -216,6 +216,8 @@ test('v82 四種尺寸主要面板掃描：字級、按鈕高度與關鍵重疊�
 
     await page.evaluate(() => openMenu());
     await checkVisibleButtons('選單', '#pausePanel button', 44);
+    await page.evaluate(() => menuPage('sys'));
+    await checkVisibleButtons('選單・系統', '#pausePanel button', 44);
     await page.evaluate(() => { closeMenu(); openSettings(); });
     await checkVisibleButtons('設定', '#settingsPanel .set-foot button', 44);
     await page.evaluate(() => { closeSettings(); openSlots('save'); });

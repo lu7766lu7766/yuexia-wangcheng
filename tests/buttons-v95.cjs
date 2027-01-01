@@ -22,7 +22,8 @@ const audit = (page, where) => page.evaluate(where => {
   for (const b of document.querySelectorAll('button')) {
     const r = b.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || b.closest('.touch,#ch1BoardModal') || getComputedStyle(b).visibility === 'hidden') continue;
     const s = getComputedStyle(b), gem = b.querySelector('.hud-gem'), name = where + '：' + (b.id || b.className) + '「' + b.textContent.trim().slice(0, 10) + '」';
-    const art = /hd95\/ui\//.test(s.borderImageSource + s.backgroundImage + (gem ? getComputedStyle(gem).backgroundImage : ''));
+    const tile = b.querySelector('.cap>i'); /* v97 首字花牌 */
+    const art = /hd9[57]\/ui\//.test(s.borderImageSource + s.backgroundImage + (gem ? getComputedStyle(gem).backgroundImage : '') + (tile ? getComputedStyle(tile).backgroundImage : ''));
     const plain = b.matches('.ui-char-nav *,[role=tab],[data-main-tab],[data-tools-tab],[data-student-tab],.key-ico,.job,.room');
     if (!art && !plain) bad.push(name + ' 還是舊方塊');
     if (plain && b.matches('.ui-char-nav *,[role=tab]') && s.borderTopWidth !== '0px') bad.push(name + ' 還有方框');
@@ -63,9 +64,12 @@ test('方向鍵在選單裡移動遊標、到底繞回來；人不會跟著走�
   const x = await page.evaluate(() => { window.cues = []; const keep = playSfx; window.playSfx = (k, o) => { cues.push(k); return keep(k, o); }; openMenu(); return battleScene.hero.x; });
   assert.equal(await at(), 'menuResume');
   const seen = [];
-  for (let i = 0; i < 11; i++) { await page.keyboard.press('ArrowDown'); seen.push(await at()); }
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('ArrowDown'); seen.push(await at()); }
   assert.equal(seen[0], 'menuSave'); assert.ok(seen.includes('menuResume'), '到底要繞回第一項：' + seen);
-  assert.equal(new Set(seen).size, 11, '每一項都走得到：' + seen);
+  assert.equal(new Set(seen).size, 6, '每一項都走得到：' + seen);
+  await page.evaluate(() => document.getElementById('menuSystem').focus()); await page.keyboard.press('Enter');
+  assert.equal(await at(), 'menuLoad', '進「系統」，遊標停在第一項');
+  await page.keyboard.press('ArrowUp'); assert.equal(await at(), '返回'); await page.keyboard.press('Enter'); assert.equal(await at(), 'menuSystem', '返回時遊標回到「系統」');
   assert.equal(await page.evaluate(() => battleScene.hero.x), x, '選單開著時人不可以走');
   assert.ok(await page.evaluate(() => cues.includes('ui-click')), '移動遊標要有聲音');
   await page.evaluate(() => { cues.length = 0; document.getElementById('menuResume').click(); });

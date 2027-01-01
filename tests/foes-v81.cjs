@@ -11,7 +11,7 @@ async function open(t, { noArt = false, foes = false } = {}) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
-    if (noArt && url.pathname.includes('/hd81/')) return route.fulfill({ status: 404 });
+    if (noArt && /\/(hd81|hd97\/foes)\//.test(url.pathname)) return route.fulfill({ status: 404 });
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
@@ -53,7 +53,7 @@ test('圖集資料：每個姿勢都有圖、格子裝得下、離線清單齊�
   assert.deepEqual(info.bad, []); assert.equal(info.cells.length, 27); /* v81 的 14 張＋v94 十三種新怪 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   for (const f of info.cells) assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
-  assert.ok(sw.includes('"foes.js?v=') && html.indexOf('"foes.js?v=') > html.indexOf('id="gameScript"'));
+  assert.ok(sw.includes('"js/foes/foes.js?v=') && html.indexOf('"js/foes/foes.js?v=') > html.indexOf('id="gameScript"'));
 });
 
 for (const [id, kind] of [['pro-01', 'gargoyle'], ['pro-02', 'imp'], ['pro-03', 'grimoire'], ['pro-04', 'skeleton'], ['pro-05', 'ink']])
@@ -174,7 +174,7 @@ test('石骨兵與滾石蟲：房間抓圖、真姿勢、破綻、菁英和掉�
   });
   assert.deepEqual(r.names, ['boneguard', 'rollbug']);
   assert.deepEqual(r.feet, [470, 470]);
-  assert.deepEqual([r.front, r.back, r.breaking, r.exposed, r.shell, r.shellUltimate, r.belly], [2, 10, 10, 'rest', 2, 10, 20]);
+  assert.deepEqual([r.front, r.back, r.breaking, r.exposed, r.shell, r.shellUltimate, r.belly], [2, 10, 13, 'rest', 2, 13, 20]); /* v97 大絕打中硬殼弱點 ×1.3 */
   assert.deepEqual(r.stand.map(x => x.dmg), [12, 10], JSON.stringify(r));
   assert.deepEqual(r.dodge.map(x => x.dmg), [0, 0], JSON.stringify(r));
   assert.ok(r.stand[0].seen.includes('windup') && r.stand[0].seen.includes('bash') && r.stand[0].seen.includes('recover'));

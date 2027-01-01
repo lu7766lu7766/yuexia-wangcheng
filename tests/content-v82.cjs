@@ -159,9 +159,9 @@ test('老師：關卡載入失敗改用教材帶課，照舊能點亮', { timeou
   assert.equal(await page.evaluate(() => S.lit.includes('pro-02')), true);
 });
 
-for (const missing of ['quest-rooms.js', 'boss.js']) test(`實際缺少 ${missing}，探索門顯示重載提示且不記通行`, { timeout: 60000 }, async t => {
+for (const missing of ['js/foes/quest-rooms.js', 'js/foes/boss.js']) test(`實際缺少 ${missing}，探索門顯示重載提示且不記通行`, { timeout: 60000 }, async t => {
   const page = await open(t, { block: [missing] });
-  const update = page.locator('#updateNotice[open] button');
+  const update = page.locator('#updateNotice[open] button[type=submit]');
   if (await update.isVisible()) await update.click();
   await page.evaluate(() => { S.lit.push('pro-01'); openTools('map'); });
   await page.locator('#map button.room').nth(1).click();
@@ -352,7 +352,10 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1280, 720, fal
     assert.ok(one.loot, id + ' 守衛專屬裝備在第一拍秀出來');
     await page.evaluate(() => document.querySelector('#questUi .primary').click());
     assert.equal(await page.evaluate(() => !!document.querySelector('.q-core')), false, '1.2 秒內連點不翻頁');
-    await page.waitForTimeout(1250); await page.locator('#questUi .primary').click();
+    await page.waitForTimeout(1250);
+    /* 蓋章動畫照真實時間播（約 0.8 秒），快轉時會還沒播完；等播完再點，玩家在這之前按鈕本來就鎖著 */
+    await page.waitForFunction(() => !document.getAnimations().some(a => /^ui94-/.test(a.animationName || '') && a.playState === 'running'));
+    await page.locator('#questUi .primary').click();
     await fits(page, id + ' 第二拍');
     const two = await page.evaluate(id => ({ core: document.querySelector('.q-core').textContent, want: QUEST_ROOMS[id].result.core, life: document.querySelectorAll('.q-life p').length,
       font: Math.min(...[...document.querySelectorAll('.q-core,.q-life b,.q-life span')].map(e => parseFloat(getComputedStyle(e).fontSize))), buttons: [...document.querySelectorAll('#questUi .q-foot button')].map(b => b.textContent) }), id);

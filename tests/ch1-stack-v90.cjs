@@ -4,7 +4,7 @@
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
-const P = require(path.join(ROOT, 'puzzle-stack.js'));
+const P = require(path.join(ROOT, 'js/puzzles/puzzle-stack.js'));
 const ROOMS = ['2', '3', '4', '5', '7', '8'];
 const PHONE = { width: 844, height: 390 };
 
@@ -223,6 +223,9 @@ async function guard(page, tag) {
   await page.waitForTimeout(2500);
   await shot(page, tag('stack-9-fight'));
   await page.evaluate(() => battleScene.quest.won());
+  await page.waitForFunction(() => QuestUi.mode === 'say', null, { timeout: 30000 }); /* v97 倒下先說一句，說完才結算 */
+  assert.equal(await page.evaluate(() => $('questLine').textContent === StoryBeats.byId('guard-stack').lines[0]), true);
+  await closeTalk(page);
   await page.waitForFunction(() => QuestUi.mode === 'card', null, { timeout: 30000 });
   await shot(page, tag('stack-9-result'));
   const got = await page.evaluate(() => { const w = zoneWorld('ch1-stack'); return { solved: w.solved, short: w.short }; });

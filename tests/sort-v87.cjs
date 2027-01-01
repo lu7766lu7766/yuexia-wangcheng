@@ -174,12 +174,12 @@ test('v87 分揀室：分區資料檢查通過、素材、音效與程式列進�
       tex: Object.values(SORT_TEX), sfx: ['belt-run', 'belt-flap', 'seal-stamp', 'patch-in', 'repair-done'].map(n => [n, SFX_FILES[n]?.v]) };
   });
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms.length, 14); /* v94 ＋四間跑圖房 */
-  assert.equal(r.built.length, 14); /* v94 ＋四間跑圖房 */
+  assert.equal(r.rooms.length, 15); /* v94 ＋四間跑圖房、v97 ＋輸送塔 */
+  assert.equal(r.built.length, 15); /* v94 ＋四間跑圖房、v97 ＋輸送塔 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   /* v88 音效改用 Neon 試聽過的檔（新資料夾），沒有連字號的名稱改名讓 sfx 測試認得到 */
   for (const [n, v] of r.sfx) { assert.equal(v, 88, n + ' 要登記在 SFX_FILES'); r.tex.push(`assets/sfx88/${n}-1.wav`); }
-  for (const f of [...r.tex, 'puzzle-belts.js', 'zone-sort-view.js', 'zone-sort.js']) {
+  for (const f of [...r.tex, 'js/puzzles/puzzle-belts.js', 'js/zones/zone-sort-view.js', 'js/zones/zone-sort.js']) {
     assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
     assert.ok(fs.existsSync(path.join(ROOT, f)), '沒有檔案 ' + f);
   }
@@ -425,7 +425,7 @@ test('v87 老師開關與密語：只開分揀室進得去、沒開進不去；�
 
 /* 各區共同標準：上方目標與進房說明只寫要到哪裡、要讓什麼發生，做法留給分段提示 */
 test('v87 目標與進房說明不寫步驟', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'zone-sort.js'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'js/zones/zone-sort.js'), 'utf8');
   const texts = [...src.matchAll(/目標：[^"`]+/g)].map(m => m[0]).concat([...src.matchAll(/intro:"([^"]+)"/g)].map(m => m[1]));
   assert.ok(texts.length >= 20, '抓到 ' + texts.length);
   for (const text of texts) assert.doesNotMatch(text, /先|再|拉|撥|切|推|然後|之前|以後/, text);

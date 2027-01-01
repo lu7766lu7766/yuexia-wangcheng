@@ -91,7 +91,7 @@ test('守衛的地面招式：站在紅帶外側 3 像素、貼著牠背後，�
 });
 
 test('信使突進：第一段和折返都從身後畫起，寬度和判定一樣', { timeout: 60000 }, async t => {
-  const page = await open(t), src = fs.readFileSync(path.join(ROOT, 'boss.js'), 'utf8');
+  const page = await open(t), src = fs.readFileSync(path.join(ROOT, 'js/foes/boss.js'), 'utf8');
   assert.equal(await page.evaluate(() => BOSS_ARENA.bandPad), 64);
   assert.match(src, /Math\.abs\(s\.hero\.x-b\.x\)<64&&/);
   assert.equal(src.match(/this\.rushWarn\(a,b\.x-a\.dir\*BOSS_ARENA\.bandPad,/g).length, src.match(/this\.rushWarn\(a,/g).length);

@@ -97,7 +97,7 @@ test('格子：Castle.check() 為空、待辦清單已清空、沒有用 telepor
   const page = await open(t);
   const r = await run(page, () => ({ check: Castle.check(), pending: Castle.pending, rooms: Object.keys(Castle.roomIndex).length, tele: Object.values(Castle.zones).flatMap(z => Object.entries(z.openings).flatMap(([k, l]) => l.filter(o => o.teleport).map(o => k + '.' + o.id))).sort() }));
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms, 125); /* v96 ＋城牆外壁；v94 ＋跑圖房（城門、信使大廳、地圖室、分揀室、回信室各四間，第 1 章六間）、城門歇腳間 */
+  assert.equal(r.rooms, 130); /* v97 ＋信塔、星圖穹頂、輸送塔、書庫天井、石骨豎井；v96 ＋城牆外壁；v94 ＋跑圖房（城門、信使大廳、地圖室、分揀室、回信室各四間，第 1 章六間）、城門歇腳間 */
   assert.deepEqual(r.pending, []);
   /* 只剩 v92 就有的四個舊開口（升降台、大門、守衛廳大門），城門改好後會再減少；通路引擎不可再加新的 */
   assert.deepEqual(r.tele, [], 'v95 起沒有任何直接傳過去的開口');
@@ -818,7 +818,7 @@ test('返修11 霧牆照 band 畫：高低兩道霧各蓋各的高度', { timeou
   /* 照實際畫出來的像素量：同一個靜止畫面，只開這一道霧和全關掉比較左緣那一條 */
   await page.waitForTimeout(600); await run(page, () => battleScene.scene.pause());
   const column = async show => {
-    await run(page, show => { for (const f of battleScene.quest.fogWalls) f.sprite.setVisible(f.id === show); }, show);
+    await run(page, show => { for (const f of battleScene.quest.fogWalls) f.sprite.setVisible(f.id === show); Power._drawn = 0; /* v97 場面停著時半秒才重畫一次：要它馬上畫 */ }, show);
     await page.waitForTimeout(150);
     const png = (await page.locator('canvas').first().screenshot()).toString('base64');
     return run(page, async png => { const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode();

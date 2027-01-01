@@ -35,7 +35,7 @@ const die = page => page.evaluate(() => { const s = battleScene; s.invulnUntil =
 const castle = page => page.evaluate(() => { const c = Castle.world(); return { savepoint: c.savepoint || null, lamps: c.lamps || [] }; });
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
 
-test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使大廳與第 1 章三區另加跑圖房、主幹與第 1 章前廳各 1），避開門、缺口、地洞、升降籠、怪的出生點', { timeout: 90000 }, async t => {
+test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使大廳與第 1 章三區另加跑圖房、主幹與第 1 章前廳各 1、分揀室、回信室、第 1 章疊石庭探索場地各 1），避開門、缺口、地洞、升降籠、怪的出生點', { timeout: 90000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const bad = [], count = {};
@@ -59,7 +59,7 @@ test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使�
     return { bad, count };
   });
   assert.deepEqual(r.bad, []);
-  assert.deepEqual(r.count, { 'pro-01': 8, 'pro-02': 5, 'pro-03': 7, 'pro-04': 7, 'pro-05': 7, trunk: 1, ch1: 2, 'ch1-stack': 5, 'ch1-frames': 5, 'ch1-giant': 5 });
+  assert.deepEqual(r.count, { 'pro-01': 9, 'pro-02': 6, 'pro-03': 8, 'pro-04': 8, 'pro-05': 8, trunk: 1, ch1: 2, 'ch1-stack': 6, 'ch1-frames': 5, 'ch1-giant': 5 });
 });
 
 test('每一間都進得去、走到燈前會亮；有機關要解的房間地上不放燈，一進門就記住', { timeout: 300000 }, async t => {
@@ -67,7 +67,7 @@ test('每一間都進得去、走到燈前會亮；有機關要解的房間地�
   await page.evaluate(() => { TRIAL.on = true; });
   const keys = await page.evaluate(() => Object.keys(SAVE_LAMPS)), quiet = [];
   for (const key of keys) {
-    await page.evaluate(k => Zones.enter(k, '', { startX: SAVE_LAMPS[k] }), key);
+    await page.evaluate(k => Zones.enter(k, '', { startX: SAVE_LAMPS[k], startY: saveLampBase(k) }), key);
     await page.waitForFunction(k => battleScene?.quest?.key === k && Castle.world().lamps?.includes(k), key, { timeout: 30000 });
     const r = await page.evaluate(k => ({ x: battleScene.quest.saveLamp.x, lit: battleScene.quest.saveLamp.lit, sp: Castle.world().savepoint.room, drawn: battleScene.children.list.some(o => /^save-lamp/.test(o.texture?.key || '')), reset: battleScene.quest.resettable() }), key);
     assert.deepEqual(r, { x: await page.evaluate(k => SAVE_LAMPS[k], key), lit: true, sp: key, drawn: !r.reset, reset: r.reset }, key);
@@ -115,6 +115,22 @@ test('走到燈前自動點亮並存檔；重新整理後在別房倒下回到�
   assert.ok(after.mobs >= 2, '怪要重生：' + after.mobs);
   assert.match(after.msg, /存檔點/);
   await shot(page, 'desktop-4-restart');
+});
+
+test('高層的燈：站上城牆外壁中層才會亮；倒下回到那一層的燈旁', { timeout: 120000 }, async t => {
+  const page = await open(t);
+  await start(page, 'pro-01', 'bridge');
+  await go(page, 'outerwall', { startX: 2200 }); /* 在燈的正下方、地面上 */
+  assert.equal(await page.evaluate(() => Castle.world().lamps.includes('outerwall')), false, '在下面那一層走過不算');
+  await go(page, 'outerwall', { startX: 2120, startY: 120 });
+  await walkTo(page, 2200);
+  await page.waitForFunction(() => Castle.world().lamps.includes('outerwall'));
+  await shot(page, 'desktop-outerwall-lamp');
+  await go(page, 'court');
+  await die(page);
+  await inRoom(page, 'outerwall');
+  const p = await page.evaluate(() => [Math.round(battleScene.hero.x), Math.round(battleScene.hero.body.bottom)]);
+  assert.ok(Math.abs(p[0] - 2240) < 12 && Math.abs(p[1] - 120) < 6, '站回中層的燈旁：' + p);
 });
 
 test('守衛戰倒下回守衛房前的燈，不跳選單；再走進去直接開打不必重答', { timeout: 120000 }, async t => {

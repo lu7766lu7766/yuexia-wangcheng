@@ -112,7 +112,7 @@ async function checkBox(page, what, { touch = false, minBtnW = 0, minBtnH = 44, 
   assert.deepEqual(errs, [], what);
 }
 
-const VER = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8').match(/const GAME_VERSION="([\d.]+)"/)[1]; /* 三處版號一起升，測試跟著走 */
+const VER = fs.readFileSync(path.join(ROOT, 'js/core/game.js'), 'utf8').match(/const GAME_VERSION="([\d.]+)"/)[1]; /* 三處版號一起升，測試跟著走 */
 test('v73 版本與快取清單一致；正式 QUEST_ROOMS 含 pro-01～pro-05；招式庫介面齊全', { timeout: 60000 }, async t => {
   const page = await open(t);
   const info = await page.evaluate(() => ({
@@ -135,17 +135,19 @@ test('v73 版本與快取清單一致；正式 QUEST_ROOMS 含 pro-01～pro-05�
   for (const [k, ok] of Object.entries(info.moves)) assert.equal(ok, true, '招式介面齊全 ' + k);
   assert.deepEqual([info.can01, info.can02, info.can03, info.can04, info.can05, info.canBad], [true, true, true, true, true, false]);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const s of ['CACHE_PREFIX + "' + VER + '"', 'quest-rooms.js?v=' + VER, 'quest-foes.js?v=' + VER, 'quest.js?v=' + VER, 'quest-rooms\\.js|quest-foes\\.js|quest\\.js', 'index.html?v=' + VER]) {
+  for (const s of ['CACHE_PREFIX + "' + VER + '"', 'js/foes/quest-rooms.js?v=' + VER, 'js/foes/quest-foes.js?v=' + VER, 'js/foes/quest.js?v=' + VER, 'index.html?v=' + VER]) {
     assert.ok(sw.includes(s), 'sw.js 缺少 ' + s);
   }
+  const fresh = sw.split('\n').find(l => l.includes('if (/\\/(manifest')); /* 先問網路再用快取的那一串（由 tools/sw-list.cjs 產生） */
+  for (const f of ['quest-rooms', 'quest-foes', 'quest']) assert.ok(fresh?.includes('|js\\/foes\\/' + f + '\\.js'), '更新清單缺少 ' + f);
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.indexOf('quest-rooms.js?v=' + VER) < html.indexOf('game.js?v=' + VER), 'quest-rooms.js 必須在 game.js 前面載入');
-  assert.ok(html.includes('quest-foes.js?v=' + VER));
+  assert.ok(html.indexOf('js/foes/quest-rooms.js?v=' + VER) < html.indexOf('js/core/game.js?v=' + VER), 'quest-rooms.js 必須在 game.js 前面載入');
+  assert.ok(html.includes('js/foes/quest-foes.js?v=' + VER));
 });
 
 test('v73 validQuest 在 QUEST_ROOMS 未載到時原樣保留各關進度，不洗掉其他關', () => {
   const vm = require('node:vm');
-  const src = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8');
+  const src = fs.readFileSync(path.join(ROOT, 'js/core/game.js'), 'utf8');
   const m = src.match(/function validQuestEntry[\s\S]*?\n\}\nfunction validQuest[\s\S]*?\n\}/);
   assert.ok(m, '找到 validQuest 定義');
   const ctx = { isRecord: v => !!v && typeof v === 'object' && !Array.isArray(v) };

@@ -19,7 +19,7 @@ async function open(t, { job = 'builder', on = true } = {}) {
     /* 停掉時鐘自己一幀一幀走：結果不受機器快慢影響 */
     window.T = {
       now: 0, freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },
-      step(n = 1, dt = 1000 / 60) { for (let i = 0; i < n; i++) { battleScene.clearHitstop(); phaserGame.step(T.now += dt, dt); } }, /* 停格靠真實時間解除，這裡直接解 */
+      step(n = 1, dt = 1000 / 60) { for (let i = 0; i < n; i++) { battleScene.clearHitstop(); if (battleScene?.physics?.world) battleScene.physics.world.timeScale = 1; /* 稀有裝備落地的慢動作照真實時間結束，推格時不算 */ phaserGame.step(T.now += dt, dt); } }, /* 停格靠真實時間解除，這裡直接解 */
       /* 不用 body.reset：它到下一幀前腳底高度是錯的 */
       put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; },
     };
@@ -31,11 +31,13 @@ async function open(t, { job = 'builder', on = true } = {}) {
 const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
 const inRest = page => page.waitForFunction(() => battleScene?.quest?.key === 'court-rest' && !battleScene.quest.busy && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
 const forms = page => page.evaluate(() => Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f))));
-/* v95 歇腳間改走地板口：從口子左邊走過去掉下去 */
+/* v97 前庭的歇腳口是井：走過去不會掉，在口子上跳一下才落進去 */
 async function fallToRest(page) {
   await page.evaluate(() => T.put(1640));
   await page.waitForFunction(() => !battleScene.quest.busy && battleScene.hero.body.blocked.down); /* 剛進房站穩了才按，不然按鍵會被吃掉 */
-  await page.keyboard.down('ArrowRight'); await inRest(page); await page.keyboard.up('ArrowRight');
+  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1745); await page.keyboard.up('ArrowRight');
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.velocity.x) < 5);
+  await page.keyboard.press('Space', { delay: 120 }); await inRest(page);
 }
 /* v96 解謎房一進門就記住復活點；這幾條驗的是「還沒有存檔點」的規則，先拿掉 */
 async function start(page) { await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'bridge'); await page.evaluate(() => { const w = Castle.world(); delete w.savepoint; delete w.lamps; syncClass(); }); }
@@ -455,7 +457,7 @@ test('隨時可中斷：重新整理、關掉分頁再繼續都回到停下的�
   let page = await open(t); const ctx = page.context(), errors = [];
   t.after(() => assert.deepEqual(errors, []));
   /* 正式開關還關著：測試裡重新載入也要是打開的 */
-  const prepare = p => p.route('**/zones.js*', r => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(ROOT, 'zones.js'), 'utf8').replace('on:false,stage', 'on:true,stage') }));
+  const prepare = p => p.route('**/zones.js*', r => r.fulfill({ contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(ROOT, 'js/rooms/zones.js'), 'utf8').replace('on:false,stage', 'on:true,stage') }));
   await prepare(page); await start(page); await jump(page, 'water1', 'back');
   await page.evaluate(() => battleScene.quest.solve('water1'));
   const auto = () => page.evaluate(() => { const d = JSON.parse(localStorage.getItem(AUTO_STORE)).data; return [d.resumeAt.id, d.quest['pro-01'].world.here, d.quest['pro-01'].world.solved]; });

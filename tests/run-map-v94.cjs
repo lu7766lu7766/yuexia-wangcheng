@@ -136,7 +136,7 @@ test('資料：Castle.check() 為空；主線 2→礦道→懸橋→5、6→豎�
     to: rooms.map(k => Castle.openings(k).map(o => o.to).sort().join()),
     two: Castle.openings('map-2').map(o => o.to).sort().join()
   }), RUN);
-  assert.deepEqual(r, { check: [], built: RUN, to: ['map-2,map-3,map-8,map-r2', 'map-5,map-r1', 'map-6,map-8,map-r4', 'map-r3'], two: 'map-1,map-r1' });
+  assert.deepEqual(r, { check: [], built: RUN, to: ['map-2,map-3,map-8,map-r2', 'map-5,map-r1,stardome' /* v97 橋尾往右進星圖穹頂 */, 'map-6,map-8,map-r4', 'map-r3'], two: 'map-1,map-r1' });
 });
 
 test('跳躍上限：坑上每一段空隙 ≤190；每一階比下面高 ≤118', async t => {

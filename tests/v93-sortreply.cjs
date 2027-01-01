@@ -418,7 +418,7 @@ async function dropTo(page, x, room) {
   await settled(page, room); await quiet(page);
 }
 /* 從主幹某一房通往某一區的每一個口，老師關區時都要擋住並說原因 */
-const closedMouths = (page, room, zone) => run(page, ([r, z]) => Castle.openings(r).filter(o => o.to && Castle.zoneOf(o.to) === z).map(o => Passage.why(battleScene.quest, o)), [room, zone]);
+const closedMouths = (page, room, zone) => run(page, ([r, z]) => Castle.openings(r).filter(o => o.to && !o.arriveOnly /* 本來就只進不出的頂口不算 */ && Castle.zoneOf(o.to) === z).map(o => Passage.why(battleScene.quest, o)), [room, zone]);
 
 test('第 32 對（v95 拿掉地板口）：守衛房只有門回前廳、舊旗標與舊代號照舊讀得進來', { timeout: 180000 }, async t => {
   const page = await open(t);

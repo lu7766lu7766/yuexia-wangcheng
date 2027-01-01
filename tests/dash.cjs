@@ -21,7 +21,7 @@ async function game(t, mobile = false, job = 'mechanic', mode = 'explore') {
     if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname);
     if (url.pathname.startsWith('/assets/hd41/') && !fs.existsSync(file)) return route.fulfill({ status: 404 });
-    if (url.pathname === '/game.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}')}); /* 驗正式版的解鎖規則 */
+    if (url.pathname === '/js/core/game.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../js/core/game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}')}); /* 驗正式版的解鎖規則 */
     return route.fulfill({path: file});
   });
   await p.goto('http://localhost/');
@@ -32,7 +32,7 @@ async function game(t, mobile = false, job = 'mechanic', mode = 'explore') {
     S.tutorialDone = !mobile;
     FOES.off = !mobile;
     startGame();
-    await Promise.resolve(); // enterExplore 等待已載入的素材
+    while (!phaserGame?.events) await new Promise(r => setTimeout(r, 20)); /* 進場先等圖與介面就緒，引擎不是當下就建好 */
     await new Promise(resolve => {
       function ready() {
         if (!battleScene?.hero?.body.blocked.down) return;

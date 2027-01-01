@@ -31,6 +31,8 @@ const corners = page => page.evaluate(() => new Promise(done => phaserGame.event
 
 test('v94 高解析：手機與大螢幕照實際像素畫，座標與點擊不變', { timeout: 90000 }, async t => {
   const page = await open(t, 844, 390, 3, true);
+  assert.equal((await state(page)).k, 1.5); /* v97 手機自動＝1.5 倍；設定選「精細」才畫到 2 倍 */
+  await page.evaluate(() => Power.set('fine'));
   const s = await state(page);
   assert.equal(s.k, 2); assert.deepEqual([s.w, s.h], [2340, 1080]); assert.deepEqual(s.base, [1170, 540]); assert.deepEqual(s.cam, [1170, 540]);
   assert.deepEqual(s.mid, [585, 270]); assert.equal(s.text, 2);
@@ -45,7 +47,7 @@ test('v94 高解析：畫面跟不上就自動降級，不會一直卡', { timeo
   const ks = await page.evaluate(() => { const out = []; let now = 0; const real = performance.now; performance.now = () => now; Sharp.last = 0;
     for (let i = 0; i < 400; i++) { now += 34; Sharp.watch(); if (out.at(-1) !== Sharp.k) out.push(Sharp.k); }
     performance.now = real; return out; });
-  assert.deepEqual(ks, [2, 1.5, 1]);
+  assert.deepEqual(ks, [2, 1.5, 1.25, 1]);
   const s = await state(page); assert.deepEqual([s.w, s.h], [1170, 540]); assert.deepEqual(s.mid, [585, 270]);
 });
 test('v94 高解析：螢幕像素本來就差不多的電腦維持原樣', { timeout: 60000 }, async t => {

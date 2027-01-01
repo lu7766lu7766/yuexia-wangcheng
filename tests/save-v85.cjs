@@ -83,7 +83,7 @@ test('v94 紀錄第二次壞掉、內容不同：另外再留一份，第一份�
     return out;
   });
   assert.deepEqual(r, [true, true, true, '{第一次壞', '{第二次壞', null, true, true, true, '{第一次壞', '{第二次壞', null]);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'teacher.js'), 'utf8'), /-broken-\\d\+\$\/\.test\(key\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'js/story/teacher.js'), 'utf8'), /-broken-\\d\+\$\/\.test\(key\)/);
 });
 
 test('v85 兩個分頁玩同一局：舊的那頁換房不會蓋掉新鑰匙；回到舊分頁就接上最新進度', { timeout: 120000 }, async t => {

@@ -47,7 +47,7 @@ test('A 搬到 B 原本的位置，再搬 B：各找各的；新石台跟房間�
 });
 
 test('翻面房（map-r3、sort-r3 的做法）：畫面上的座標寫進修改，套得到翻面後那一座', () => {
-  const mirrorRoom = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'run-parts.js'), 'utf8') + ';mirrorRoom', {});
+  const mirrorRoom = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js/fields/run-parts.js'), 'utf8') + ';mirrorRoom', {});
   const made = mirrorRoom({ width: 2800, gaps: [gap(360, 1280)], steps: [{ ...step(2100, 2380, 160), mat: 'iron' }], things: [] });
   const room = JSON.parse(JSON.stringify(made)), rooms = { 'map-r3': room };
   assert.deepEqual([room.gaps[0], step(room.steps[0].x1, room.steps[0].x2, room.steps[0].top)], [gap(1520, 2440), step(420, 700, 160)]);
@@ -255,11 +255,11 @@ test('往上的通路：只剩從高處下來的那一邊走得到，也抓得�
 
 test('站在高處的怪：腳下的石台搬走就紅；會飛的不算', () => {
   const mob = kind => ({ mobs: [{ x: 1000, kind, top: 250 }] });
-  for (const kind of ['skeleton', 'archer', 'hound', 'mimic', 'spider', 'clockwork', 'quill', 'inkslime']) {
+  for (const kind of ['skeleton', 'archer', 'hound', 'mimic', 'clockwork', 'quill', 'inkslime']) {
     clean({ ...mob(kind), steps: [step(940, 1060, 250), step(1100, 1220, 360)] });
     has({ ...mob(kind), steps: [step(1100, 1220, 360)] }, 'red:float-mob');
   }
-  for (const kind of ['imp', 'grimoire', 'gargoyle', 'raven', 'ghost', 'snakehead']) clean(mob(kind));
+  for (const kind of ['imp', 'grimoire', 'gargoyle', 'raven', 'ghost', 'snakehead', 'spider']) clean(mob(kind)); /* 蜘蛛的 top 是倒掛的高度，不踩石台 */
   clean({ mobs: [{ x: 1000, kind: 'skeleton' }] });
   assert.ok(!found({ rise: 560, mobs: [{ x: 1000, kind: 'archer', top: 0 }], steps: [step(900, 1100, 0)] }).includes('red:float-mob'));
   assert.ok(found({ rise: 560, mobs: [{ x: 1000, kind: 'archer', top: -230 }] }).includes('red:float-mob'));

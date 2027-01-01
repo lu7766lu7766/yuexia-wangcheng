@@ -9,7 +9,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const SFX_FILES = JSON.parse(read('game.js').match(/\/\*SFX\*\/([\s\S]*?)\/\*SFX\*\//)[1]);
+const SFX_FILES = JSON.parse(require('../tools/game-source.cjs').gameSource().match(/\/\*SFX\*\/([\s\S]*?)\/\*SFX\*\//)[1]);
 const sfxRel = (name, i) => `assets/sfx${SFX_FILES[name].v}/${name}-${i}.${SFX_FILES[name].x || 'wav'}`;
 const sfxFile = (name, i) => path.join(root, sfxRel(name, i));
 /* 之後由別人加的 13 種怪 */
@@ -20,13 +20,13 @@ function loadWorld() {
   const played = [];
   const box = { setInterval: () => 0, playSfx: (key, opts) => (played.push({ key, ...opts }), true) };
   vm.createContext(box);
-  vm.runInContext(read('sfx-world.js') + '\nthis.W=SfxWorld;', box);
+  vm.runInContext(read('js/audio/sfx-world.js') + '\nthis.W=SfxWorld;', box);
   return { W: box.W, played };
 }
 
 test('每種怪受傷有材質聲、倒下有自己的聲音，守衛版另一個', () => {
   const { W, played } = loadWorld();
-  const art = read('foes.js').match(/const FOE_ART=\{([\s\S]*?)\n\};/)[1];
+  const art = read('js/foes/foes.js').match(/const FOE_ART=\{([\s\S]*?)\n\};/)[1];
   const drawn = [...art.matchAll(/^ {2}"?([a-z][a-z-]*)"?:\{/gm)].map(m => m[1]);
   assert.ok(drawn.length >= 10, drawn.join());
   const has = key => {
@@ -48,7 +48,7 @@ test('每種怪受傷有材質聲、倒下有自己的聲音，守衛版另一�
   for (const kind of ['skeleton', 'gargoyle', 'imp', 'grimoire']) assert.equal(W.dieKey(kind, true), 'die-boss-' + kind);
   assert.equal(W.dieKey('ink', true), 'die-ink');
   /* 房間資料裡會出場的每一種怪都要在名單裡 */
-  const rooms = fs.readdirSync(root).filter(f => /^(zone|zones|quest|run|encounters).*\.js$/.test(f)).map(read).join('');
+  const rooms = require('../tools/code-files.cjs').codeFiles(/^(zone|zones|quest|run|encounters).*\.js$/).map(read).join('');
   for (const [, kind] of rooms.matchAll(/\[\s*-?\d+\s*,\s*['"]([a-z][a-z-]*)['"]/g))
     if (drawn.includes(kind) || NEW_FOES.includes(kind)) assert.ok(W.DIES.includes(kind), kind);
   /* 還沒有這種怪：不出聲、不報錯 */

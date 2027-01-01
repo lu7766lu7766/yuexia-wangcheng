@@ -135,7 +135,7 @@ test('v86 地圖室：全 10 房註冊、分區檢查、離線清單、無網頁
     const filtered = Castle.validZoneSave({ puzzle: { 'map-4': saved } }, 'pro-03').puzzle['map-4'];
     const loaded = MapRailsAdapter.load(4, filtered, { setIndex: 1 });
     return {
-      check: Castle.check(), rooms: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k)), built: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k) && z.rooms[k].built),
+      check: Castle.check(), rooms: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k) && k !== FIELD_MAP.room), built: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k) && k !== FIELD_MAP.room && z.rooms[k].built),
       run: MAP_RUN.filter(k => z.rooms[k]?.built).length,
       tex: Object.values(MAP_TEX), r4Saved: saved, r4AtCity: loaded.atCity, r4Player: loaded.player
     };
@@ -148,11 +148,11 @@ test('v86 地圖室：全 10 房註冊、分區檢查、離線清單、無網頁
   assert.equal(r.r4Player, 'hub');
   assert.equal(r.r4Saved.ac, 'G');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  for (const f of [...r.tex, 'puzzle-rails.js', 'zone-map.js']) {
+  for (const f of [...r.tex, 'js/puzzles/puzzle-rails.js', 'js/zones/zone-map.js']) {
     assert.ok(sw.includes(f), 'sw.js 缺 ' + f);
     assert.ok(fs.existsSync(path.join(ROOT, f)), '沒有檔案 ' + f);
   }
-  const src = fs.readFileSync(path.join(ROOT, 'zone-map.js'), 'utf8');
+  const src = require('../tools/code-files.cjs').readWithParts('js/zones/zone-map.js');
   const lits = src.match(/(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)/g) || [];
   for (const lit of lits) {
     assert.doesNotMatch(lit.replace(/\$\{[^}]*\}/g, ''), /瀏覽器|伺服器|請求|回應|網址|網域|DNS|狀態碼|HTML|HTTP|\b404\b|\b500\b|\b301\b/i, 'zone-map.js 字串不可含網頁名詞: ' + lit);
@@ -731,3 +731,27 @@ for (const [w, h] of [[667, 375], [844, 390]]) {
     }
   });
 }
+
+test('v97 名冊鈕：手機有瀏海時整顆在安全區內，不蓋地上把手的名稱', { timeout: 90000 }, async t => {
+  const page = await open(t, { viewport: { width: 844, height: 390 }, touch: true }), safe = { top: 0, left: 59, right: 59, bottom: 21 };
+  await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: safe });
+  await page.evaluate(() => { SafeArea.v = null; });
+  await enterMap(page);
+  for (const key of ['map-2', 'map-3', 'map-4', 'map-5', 'map-8']) {
+    await go(page, key); await page.waitForTimeout(400);
+    const bad = await page.evaluate(safe => { const b = document.getElementById('mapRosterBtn').getBoundingClientRect(), c = phaserGame.canvas.getBoundingClientRect(), v = battleScene.cameras.main.worldView, k = c.width / v.width;
+      if (!b.width) return ['看不到'];
+      const out = b.left < safe.left || b.right > innerWidth - safe.right || b.bottom > innerHeight - safe.bottom ? ['出安全區'] : [];
+      if (b.bottom > c.top + (GROUND_Y - v.y) * k) out.push('壓在地面那排名稱上');
+      return out; }, safe);
+    assert.deepEqual(bad, [], key);
+    /* 走到每一支把手前，鏡頭停好時都不可以蓋到站牌 */
+    const hit = await page.evaluate(() => { const board = +battleScene.quest.key.slice(4), L = MAP_LAYOUTS[board], G = PuzzleRails.ROOM_GRAPHS[board], out = [];
+      const b = document.getElementById('mapRosterBtn').getBoundingClientRect(), c = phaserGame.canvas.getBoundingClientRect(), k = c.width / 1170, max = Math.max(0, (L.width || 1170) - 1170);
+      for (const [id, o] of Object.entries(L.controls)) { const cam = Math.max(0, Math.min(max, o.x - 585));
+        for (const n of Object.values(G.nodes)) { if (n.kind !== 'station') continue; const [x, y] = L.nodes[n.id], l = c.left + (x - L.signW / 2 - cam) * k, r = l + L.signW * k, t = c.top + (y - L.signH / 2) * k;
+          if (b.right > l && b.left < r && b.bottom > t && b.top < t + L.signH * k) out.push(id + ' 蓋到 ' + n.id); } }
+      return out; });
+    assert.deepEqual(hit, [], key);
+  }
+});

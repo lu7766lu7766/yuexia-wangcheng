@@ -2,7 +2,7 @@
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.join(__dirname, '..'), box = { document: {}, window: {} };
 vm.createContext(box);
-vm.runInContext(fs.readFileSync(path.join(root, 'gear.js'), 'utf8') + ';globalThis.out={GEAR,GEAR_SLOTS,GEAR_RARE,GEAR_SETS,LOOT,LOOT_MOBS,GUARD_THEME,LEGEND_ARM,lootTable,gearById}', box);
+vm.runInContext(fs.readFileSync(path.join(root, 'js/hero/gear.js'), 'utf8') + ';globalThis.out={GEAR,GEAR_SLOTS,GEAR_RARE,GEAR_SETS,LOOT,LOOT_MOBS,GUARD_THEME,LEGEND_ARM,lootTable,gearById}', box);
 const { GEAR, GEAR_SLOTS, GEAR_RARE, GEAR_SETS, LOOT, LOOT_MOBS, GUARD_THEME, LEGEND_ARM, lootTable, gearById } = box.out;
 const MOB = { skeleton: '骷髏兵', grimoire: '飛魔書', gargoyle: '石像鬼', imp: '信件小鬼', 'pro-01': '城門守衛', 'pro-02': '信使大廳守衛', 'pro-03': '地圖室守衛', 'pro-04': '分揀室守衛', 'pro-05': '回信室守衛', 'ch1-stack': '疊石庭守衛', 'ch1-frames': '懸門畫廊守衛', 'ch1-giant': '石巨人之廳守衛', boss: '迷途信使（獎勵戰）' };
 const ROOM = { 'pro-01': '城門', 'pro-02': '信使大廳', 'pro-03': '地圖室', 'pro-04': '分揀室', 'pro-05': '回信室' };
@@ -27,6 +27,7 @@ let md = `# 裝備總表（共 ${GEAR.length} 件）
 - 保底、菁英與守衛掉寶時，四次有三次會優先給還沒有的。「掉寶機率 ×」的裝備只放大一般怪，加起來最多 ×${(1 + LOOT.luck).toFixed(1)}。
 - **第 1 章（石骨迴廊）**：三關守衛打贏時，各固定送兩件稀有，再加守衛專屬的一件傳說。迷途信使不送第 1 章裝備；沒打贏過那一關，它的傳說也鍛造不出來。
 - **重複的裝備變成鍛造碎片**：精良 ${LOOT.scrap[1]}、稀有 ${LOOT.scrap[2]}、傳說 ${LOOT.scrap[3]} 片。用 ${LOOT.craft[1]} 片可以鍛造一件該部位還沒有的裝備，做出來才知道是哪件；只剩傳說時要 ${LOOT.craft[3]} 片（守衛專屬傳說也做得出來，給一直沒掉到的人保底）。
+- **淬鍊**（v97）：手上有的裝備可以花碎片淬鍊到 +1（8 片）、+2（再 20 片），每一階好處加強 15%、壞處不變；序章最多 +1，打贏第 1 章任一守衛後開放 +2。第 1 章的怪與守衛給的碎片加倍。只有掉寶機率的裝備和基本裝備沒得淬鍊。
 - **迷途信使封印戰**：前兩個階段各送一件稀有、最後送一件傳說，優先給自己職業還沒有的武器；都有了改送碎片（3、3、8 片）。
 - **怪物復活**：換地圖再回來，全部復活（菁英怪 60 秒內回來先變成普通的那一種，不能一直進出門刷；燭台也要等 60 秒）；待在同一張地圖，要過 60 秒而且在畫面外才會補一隻，不會補菁英怪。
 - 新手練習不掉寶。裝備只影響戰鬥，不影響答題、課堂 EXP 與 Boss 階段扣血。

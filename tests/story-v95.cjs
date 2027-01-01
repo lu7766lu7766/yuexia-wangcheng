@@ -47,7 +47,7 @@ test('句子與定稿一字不差；畫面上不放網頁名詞', { timeout: 900
 for (const [name, size] of Object.entries(SIZES)) test(`開場五張圖卡 ${name}：每張用對的圖；字在圖下方、跳過一直看得到`, { timeout: 150000 }, async t => {
   const asked = [], page = await open(t, size); page.on('request', r => { if (NEW_ART.some(n => r.url().includes(n))) asked.push(r.url()); }); await fresh(page);
   await wait(page, () => !!document.getElementById('introLayer'));
-  const want = [['hd82/intro-1'], ['story/city-falling'], ['story/master-leaves'], ['story/blank-letter'], ['hd84/bg-ferry', 'npc-boatman', 'hero-mechanic-f']];
+  const want = [['hd82/intro-1'], ['story/city-falling'], ['story/master-leaves'], ['story/blank-letter'], ['hd84/bg-ferry', 'npc-boatman', 'portrait-mechanic-f']];
   for (let i = 0; i < 5; i++) {
     await wait(page, i => Intro.shot === i && [...document.querySelectorAll('.intro-stage img')].every(x => x.complete && x.naturalWidth), i);
     await page.evaluate(() => { clearTimeout(Intro.timer); Intro.full = true; document.querySelector('.intro-line').classList.add('is-full'); });
@@ -273,8 +273,8 @@ for (const [name, size] of Object.entries(SIZES)) test(`信紙面板 ${name}：�
 
 test('離線清單：程式檔都登記；新圖放進 repo 就要同時登記在 STORY_ART 與離線清單', () => {
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), list = sw.slice(sw.indexOf('const OFFLINE_ASSETS = [\n'));
-  assert.ok(sw.includes('"lantern.js?v=') && sw.includes('lantern\\.js'));
-  const listed = JSON.parse(/const STORY_ART=(\[[^\]]*\]);/.exec(fs.readFileSync(path.join(ROOT, 'story.js'), 'utf8'))[1].replace(/'/g, '"'));
+  assert.ok(sw.includes('"js/story/lantern.js?v=') && sw.includes('lantern\\.js'));
+  const listed = JSON.parse(/const STORY_ART=(\[[^\]]*\]);/.exec(fs.readFileSync(path.join(ROOT, 'js/story/story.js'), 'utf8'))[1].replace(/'/g, '"'));
   for (const file of NEW_ART) {
     const there = fs.existsSync(path.join(ROOT, file)), name = path.basename(file, '.webp');
     assert.equal(listed.includes(name), there, name + '：檔案和 story.js 的 STORY_ART 要一致');

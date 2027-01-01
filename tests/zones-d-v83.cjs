@@ -94,7 +94,7 @@ const HARNESS = () => {
   window.T = {
     now: 0,
     freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },
-    step(n = 1, ms = 1000 / 60) { for (let i = 0; i < n; i++) { battleScene?.clearHitstop(); phaserGame.step(T.now += ms, ms); } return 'ok'; },
+    step(n = 1, ms = 1000 / 60) { for (let i = 0; i < n; i++) { battleScene?.clearHitstop(); if (battleScene?.physics?.world) battleScene.physics.world.timeScale = 1; /* 稀有裝備落地的慢動作照真實時間結束，推格時不算 */ phaserGame.step(T.now += ms, ms); } return 'ok'; },
     put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); if (s.quest) s.quest.lastX = x; },
     q: () => battleScene.quest, o: id => battleScene.quest.thing(id),
     act(id, frames = 3) { const o = T.o(id); o.readyAt = 0; o.act(); T.step(frames); },
@@ -382,12 +382,12 @@ test('v83 續玩時 quest.js 沒載到：跳「重新載入」，不當掉也不
   await page.route('**/*', route => {
     const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
-    return url.pathname !== '/quest.js' && fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
+    return url.pathname !== '/js/foes/quest.js' && fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.click('#updateNotice button'); await page.click('#btnContinue');
+  await page.click('#updateNotice button[type=submit]'); await page.click('#btnContinue');
   await page.waitForFunction(() => !document.getElementById('roomPanel').classList.contains('hidden'), null, { timeout: 30000 });
-  assert.deepEqual(await run(page, () => [typeof startQuest, $('roomPanel').dataset.failed, $('roomQuest').textContent, readAuto().data.resumeAt.id]), ['undefined', '1', '重新載入', 'pro-01']);
+  assert.deepEqual(await run(page, () => [typeof QuestRoom, $('roomPanel').dataset.failed, $('roomQuest').textContent, readAuto().data.resumeAt.id]), ['undefined', '1', '重新載入', 'pro-01']);
   assert.deepEqual(errors.filter(e => !/^QuestRoom is not defined$/.test(e)), []); /* quest.js 沒到，world.js 的歇腳間類別載入時本來就會報這一句 */
 });
 

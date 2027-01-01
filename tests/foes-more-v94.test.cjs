@@ -224,7 +224,7 @@ test('幽魂淡出時打不到；寶箱怪靠近前不動、先下手多一半�
   assert.deepEqual(r.still, [true, true, true, true, true], JSON.stringify(r));
   assert.equal(r.first, 15); assert.equal(r.scrap, 1); assert.ok(r.woke); assert.equal(r.plain, 10);
   assert.equal(r.punches, 2); assert.equal(r.stall[0], 15); assert.equal(r.stall[1], 'spent');
-  assert.deepEqual(r.front, [5, 10]);
+  assert.deepEqual(r.front, [5, 13]); /* 正面擋普攻；大絕擋不住，還打中硬殼弱點 ×1.3 */
 });
 
 test('墨水怪只分一次：兩隻小的一下就倒、不給經驗、不會再長回來', { timeout: 90000 }, async t => {
@@ -427,13 +427,13 @@ test('裝圖工具：放進資料夾、跑一次就換上，壞掉的圖不裝',
   const os = require('node:os'), { spawnSync } = require('node:child_process');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'foe-art-')); t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const src = path.join(tmp, 'in'), root = path.join(tmp, 'root'), art = path.join(ROOT, 'assets/hd94/foes');
-  fs.mkdirSync(src); fs.mkdirSync(root); fs.copyFileSync(path.join(ROOT, 'sw.js'), path.join(root, 'sw.js'));
+  fs.mkdirSync(src); fs.mkdirSync(path.join(root, 'js/foes'), { recursive: true }); fs.copyFileSync(path.join(ROOT, 'sw.js'), path.join(root, 'sw.js'));
   const meta = JSON.parse(fs.readFileSync(path.join(art, 'hound.json'), 'utf8'));
   const put = (kind, m) => { fs.copyFileSync(path.join(art, 'foe-hound-s.webp'), path.join(src, `foe-${kind}-s.webp`)); fs.writeFileSync(path.join(src, kind + '.json'), JSON.stringify(m)); };
   put('archer', meta); put('rubble', { ...meta, w: meta.w + 1 });
   const r = spawnSync(process.execPath, [path.join(ROOT, 'tools/foe-art.cjs'), src, '--root=' + root], { encoding: 'utf8' });
   assert.equal(r.status, 1, r.stdout + r.stderr); assert.match(r.stdout, /✓ archer/); assert.match(r.stdout, /✗ rubble/);
-  const sheets = fs.readFileSync(path.join(root, 'foes-more-art.js'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const sheets = fs.readFileSync(path.join(root, 'js/foes/foes-more-art.js'), 'utf8'), sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   assert.match(sheets, /archer:\{w:\d+/); assert.doesNotMatch(sheets, /rubble/);
   assert.ok(sw.includes('"assets/hd94/foes/foe-archer-s.webp"') && !sw.includes('foe-rubble'), 'sw.js 清單');
   assert.ok(fs.existsSync(path.join(root, 'assets/hd94/foes/foe-archer-idle.webp')));

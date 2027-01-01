@@ -21,7 +21,7 @@ async function open(t, { job = 'builder', phone = false } = {}) {
   await page.evaluate(() => {
     window.T = {
       now: 0, freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },
-      step(n = 1) { for (let i = 0; i < n; i++) { battleScene.clearHitstop(); phaserGame.step(T.now += 1000 / 60, 1000 / 60); } },
+      step(n = 1) { for (let i = 0; i < n; i++) { battleScene.clearHitstop(); if (battleScene?.physics?.world) battleScene.physics.world.timeScale = 1; /* 稀有裝備落地的慢動作照真實時間結束，推格時不算 */ phaserGame.step(T.now += 1000 / 60, 1000 / 60); } },
       put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); s.quest.lastX = x; s.quest.routeForget?.(); },
       go(axis, n) { BattleInput.axisX = axis; T.step(n); BattleInput.axisX = 0; },
       rest() { const s = battleScene; if (s.form !== '人') s.revertForm('toggle'); s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; s.lastTransformAt = -1e9; T.step(30); },

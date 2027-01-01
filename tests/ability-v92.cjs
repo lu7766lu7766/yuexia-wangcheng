@@ -44,7 +44,7 @@ test('手機取得變身後在已存的自訂位置出現，觸控能變身，�
   await page.setViewportSize({ width: 932, height: 430 });
   assert.equal(await wolf.boundingBox(), null);
   await page.locator('#btnMenu').tap();
-  await page.locator('#menuSettings').tap();
+  await page.locator('#menuSystem').tap(); await page.locator('#menuSettings').tap();
   await page.locator('#layoutEditBtn').tap();
   assert.equal(await wolf.getAttribute('aria-disabled'), 'true');
   const center = pickCenter(await wolf.boundingBox());

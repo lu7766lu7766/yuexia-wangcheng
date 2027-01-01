@@ -27,7 +27,7 @@ async function guard(page, id) {
   await page.evaluate(() => { battleScene.quest.q.pass = true; battleScene.quest.startFight(); }); await page.waitForFunction(() => battleScene.quest.phase === 'fight', null, { timeout: 20000 });
 }
 
-test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存檔、再選存檔或換職業（不用先打贏守衛）', { timeout: 120000 }, async t => {
+test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存檔、再選換職業或重選強化（不用先打贏守衛）', { timeout: 120000 }, async t => {
   const page = await open(t);
   assert.deepEqual(await page.evaluate(() => battleScene.doorSprites.filter(d => d.id === 'rest').map(d => d.label.text)), ['歇腳間', '歇腳間']);
   await goto(page, 430); await mark(page, 'seen');
@@ -45,9 +45,10 @@ test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存�
   assert.deepEqual(await page.evaluate(x => [Math.abs(battleScene.hero.x - x) < 6, battleScene.hero.body.blocked.down], x0), [true, true], '補血時站定');
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 8000 });
   const r = await page.evaluate(() => ({ hp: battleScene.hp === battleScene.maxhp, mp: battleScene.mana, auto: JSON.parse(localStorage.getItem('wangcheng-auto-v2') || 'null')?.data?.classes?.['112']?.moonShards, btn: [...document.querySelectorAll('#questUi button')].map(b => b.textContent), text: $('questUi').innerText }));
-  assert.deepEqual([r.hp, r.mp, r.auto, r.btn], [true, 100, 2, ['存到紀錄格', '換職業', '繼續冒險']]); assert.match(r.text, /自動存好了/); assert.match(r.text, /想換職業隨時可以換/);
-  await choose(page, '存到紀錄格'); assert.equal(await page.evaluate(() => slotMode === 'save' && !$('slotPanel').classList.contains('hidden')), true);
-  await page.evaluate(() => { saveToSlot(0); closeSlots(); }); assert.equal(await page.evaluate(() => !!readSlots()[0]), true);
+  assert.deepEqual([r.hp, r.mp, r.auto, r.btn], [true, 100, 2, ['換職業', '重選強化', '繼續冒險']]); assert.match(r.text, /自動存好了/); assert.match(r.text, /想換職業隨時可以換/);
+  /* v97：月光泉不再放「存到紀錄格」（喝水就自動存好了），改成「重選強化」，直接翻到裝備的等級分頁 */
+  await choose(page, '重選強化'); assert.deepEqual(await page.evaluate(() => [gearTab, !!document.querySelector('.talent-rows'), Talents.canRedo()]), ['level', true, true]);
+  await page.evaluate(() => closeTools()); await ready(page, () => atSpring());
   await goto(page, 120); await ready(page, () => battleScene?.mode === 'explore'); /* 站上升降籠就回去 */
   assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 2925) < 60, '回到原來那扇門前');
 });

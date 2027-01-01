@@ -9,20 +9,20 @@ test('首頁資源、遊戲、預快取與離線首頁的版號一致',()=>{
   const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
   const sw=read('sw.js'),html=read('index.html');
   const current=sw.match(/CACHE_PREFIX \+ "([\d.]+)"/)[1];
-  assert.equal(read('game.js').match(/const GAME_VERSION="([\d.]+)"/)[1],current);
+  assert.equal(read('js/core/game.js').match(/const GAME_VERSION="([\d.]+)"/)[1],current);
   for(const source of [html,sw]){
     const versions=Array.from(source.matchAll(/\?v=([\d.]+)/g),match=>match[1]);
     assert.deepEqual([...new Set(versions)],[current]);
   }
   assert.ok(sw.includes('cache.match("index.html?v='+current+'")'));
-  assert.ok(sw.includes('"lesson.js?v='+current+'"'),'sw.js PRECACHE 必須包含 lesson.js');
+  assert.ok(sw.includes('"js/story/lesson.js?v='+current+'"'),'sw.js PRECACHE 必須包含 lesson.js');
   /* 首頁載入的每支程式都要預先快取，而且連網時先拿新的；漏掉會新舊混用 */
   const fresh=new RegExp(sw.match(/if \(\/(.+)\/\.test\(url\.pathname\)\)/g).map(m=>m.slice(5,m.lastIndexOf('/.test'))).find(m=>m.includes('lesson')));
-  for(const [,file] of html.matchAll(/<script[^>]* src="([\w-]+\.js)\?v=/g)){
+  for(const [,file] of html.matchAll(/<script[^>]* src="([\w/-]+\.js)\?v=/g)){
     assert.ok(sw.includes('"'+file+'?v='+current+'"'),'預先快取缺 '+file);
     assert.ok(fresh.test('/'+file),'網路優先缺 '+file);
   }
-  assert.ok(html.includes('src="lesson.js?v='+current+'"'),'index.html 必須載入同版號 lesson.js');
+  assert.ok(html.includes('src="js/story/lesson.js?v='+current+'"'),'index.html 必須載入同版號 lesson.js');
 });
 
 const root=path.resolve(__dirname,'..');
@@ -79,14 +79,14 @@ test('更新缺教材時仍可離線啟動舊版，成功接管後保留分班�
   const old=String(+current-1);
   let version=old,broken=false,edited=false;
   const base=await serveGame(t,{
-    missing:file=>broken&&file==='prologue.js',
+    missing:file=>broken&&file==='js/story/prologue.js',
     transform:(file,bytes)=>{
-      if(['sw.js','index.html','game.js'].includes(file)){
+      if(['sw.js','index.html','js/core/game.js'].includes(file)){
         return bytes.toString().replaceAll('?v='+current,'?v='+version)
           .replace('const GAME_VERSION="'+current+'"','const GAME_VERSION="'+version+'"')
           .replace('CACHE_PREFIX + "'+current+'"','CACHE_PREFIX + "'+version+'"');
       }
-      return edited&&file==='prologue.js'?bytes.toString().replace('分隊（','課前活動（'):bytes;
+      return edited&&file==='js/story/prologue.js'?bytes.toString().replace('分隊（','課前活動（'):bytes;
     }
   });
   const browser=await chromium.launch({channel:'chrome'});
@@ -247,16 +247,16 @@ test('新首頁遇到無版號或不同版號的遊戲會提醒連網，關閉�
   await page.route('**/*',route=>{
     const url=new URL(route.request().url());
     if(url.origin!=='http://localhost')return route.abort();
-    if(url.pathname==='/game.js')return route.fulfill({contentType:'text/javascript',body:script});
+    if(url.pathname==='/js/core/game.js')return route.fulfill({contentType:'text/javascript',body:script});
     return route.fulfill({path:path.join(__dirname,'..',url.pathname==='/'?'index.html':url.pathname)});
   });
   for(script of ['/* 舊版沒有 GAME_VERSION */','const GAME_VERSION="0";']){
     await page.goto('http://localhost/');
     assert.equal(await page.isVisible('#updateNotice'),true);
-    assert.match(await page.textContent('#updateNotice'),/連網後重新開啟/);
+    assert.match(await page.textContent('#updateNotice'),/連網後按「重新整理」/);
     assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('mobileTimer')).display),'none');
     await page.evaluate(()=>{window.stillHere=true});
-    await page.click('#updateNotice button');
+    await page.click('#updateNotice button[type=submit]');
     assert.equal(await page.isVisible('#updateNotice'),false);
     assert.equal(await page.evaluate(()=>window.stillHere),true);
   }
