@@ -89,6 +89,10 @@ for (const [zone, key, hub] of [['ch1-stack', 'stack-9', 'to-stack'], ['ch1-fram
     const card = () => page.waitForFunction(() => document.querySelector('.q-got')?.textContent, null, { timeout: 30000 }).then(h => h.jsonValue());
     await go(page, key, 'back');
     await page.evaluate(() => battleScene.quest.won());
+    /* v97 第一次打贏：倒下先說一句，說完才結算（重打沒有這句） */
+    await page.waitForFunction(() => QuestUi.mode === 'say', null, { timeout: 30000 });
+    assert.equal(await page.evaluate(z => $('questLine').textContent === STORY_BEATS.find(b => b.kind === 'guard' && b.zone === z).lines[0], zone), true);
+    await page.evaluate(() => { QuestUi.lock = 0; QuestUi.next(); });
     const text = await card(), first = await page.evaluate(z => ({ own: S.loot.own, names: Chapter1.STAGES[z].rares.map(id => gearById(id).name), rares: Chapter1.STAGES[z].rares, cleared: Chapter1.cleared(z) }), zone);
     assert.ok(first.cleared);
     for (const [i, id] of first.rares.entries()) { assert.ok(first.own.includes(id), id); assert.ok(text.includes(first.names[i]), text); }
