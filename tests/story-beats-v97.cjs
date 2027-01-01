@@ -127,16 +127,15 @@ test('自動旁白：白影、城晃、聲音、道具、亮燈都播得出來�
   await enter(page, 'engine1'); await caption(page);
   assert.equal(await captionText(page), beat('gate-shadow').lines[0]);
   assert.ok(await told(page, 'beat:gate-shadow'));
-  await wait(page, () => battleScene.textures.exists('story-silent'));
   const x0 = await page.evaluate(() => battleScene.hero.x);
   await page.keyboard.down('ArrowRight'); await wait(page, x => battleScene.hero.x > x + 30, x0); await page.keyboard.up('ArrowRight');
   assert.deepEqual(await page.evaluate(() => [QuestUi.mode, battleScene.scene.isPaused(), overlayOpen()]), ['', false, false]);
-  await page.evaluate(() => { window.swings = 0; const f = playSfx; playSfx = (...a) => { window.swings++; return f(...a); }; });
-  await page.keyboard.press('z'); await wait(page, () => window.swings > 0);
   await shot(page, 'shadow');
-  /* 按攻擊換下一句（剛換上來的 350ms 內不算） */
-  await page.waitForTimeout(450); await page.keyboard.press('z');
-  await wait(page, s => document.querySelector('#storyCaption .sc-text')?.textContent === s, beat('gate-shadow').lines[1]);
+  /* 攻擊照打，同一下把字幕換到下一句（剛換上來的 350ms 內不算，所以先等過） */
+  await page.evaluate(() => { window.swings = 0; const f = playSfx; playSfx = (...a) => { window.swings++; return f(...a); }; });
+  await page.waitForTimeout(450); assert.equal(await captionText(page), beat('gate-shadow').lines[0], '走路不會翻字幕');
+  await page.keyboard.press('z');
+  await wait(page, s => window.swings > 0 && document.querySelector('#storyCaption .sc-text')?.textContent === s, beat('gate-shadow').lines[1]);
   /* 略過 */
   await page.locator('#storyCaption .sc-skip').tap();
   assert.equal(await page.evaluate(() => !!document.getElementById('storyCaption')), false);
@@ -190,6 +189,7 @@ test('字條與牆上的字：沒讀不擋路；按上讀得到；讀過變暗�
     const rows = await page.evaluate(() => { const out = []; while (QuestUi.mode === 'say') { out.push([document.querySelector('.q-line b').textContent, $('questLine').textContent]); QuestUi.lock = 0; QuestUi.next(); } return out; });
     assert.deepEqual(rows, b.lines.map(l => [typeof l === 'string' ? name : '', textOf(l)]), room);
     assert.equal(await mark(), 'seen'); assert.ok(await told(page, 'beat:' + id));
+    await page.waitForTimeout(100); /* 同一格裡的第二次「上」不算，讓遊戲走過一格 */
     await page.keyboard.press('ArrowUp'); await wait(page, () => QuestUi.mode === 'say');
     await page.evaluate(() => { QuestUi.lock = 0; }); await page.locator('.q-skip').tap(); assert.equal(await page.evaluate(() => QuestUi.mode), '');
   }
