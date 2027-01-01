@@ -69,7 +69,8 @@
 @media(max-height:620px){body[data-role="teacher"] #pausePanel .ui-char-nav .cap{--t:25px;font-size:14px;letter-spacing:0}
  body[data-role="teacher"] #pausePanel .ui-char-nav .cap>i{margin-right:.12em}
  body[data-role="teacher"] #pausePanel .ui-char-nav .cap::before{width:auto;right:0}
- body[data-role="teacher"] #pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active):not(:disabled){padding-left:4px!important}}
+ body[data-role="teacher"] #pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active):not(:disabled){padding-left:4px!important}
+ body[data-role="teacher"] #pausePanel .ui-char-nav button::after{content:none!important}}
 @media(min-height:800px) and (min-width:1100px){#pausePanel .ui-char-nav .cap{--t:44px;font-size:23px}.ui-char-body{grid-template-columns:320px minmax(0,1fr)!important}}
 
 /* ---------- 牌子上的字也用粗明體；整句的選項、格子裡的說明維持黑體，好讀 ---------- */
