@@ -1,0 +1,54 @@
+rules_version = '2';
+// 雲城協奏曲：線上存檔的資料庫規則。說明在 docs/設計稿_線上存檔.md。
+// 老師身分＝在主控台手動建立 admins/{老師的 uid}，這裡不寫任何信箱。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me(uid) { return signedIn() && request.auth.uid == uid; }
+    function teacher() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function count(v, most) { return v is int && v >= 0 && v <= most; }
+
+    match /saves/{uid} {
+      allow get, delete: if me(uid);
+      allow create: if me(uid) && goodSave() && request.resource.data.n == 1;
+      allow update: if me(uid) && goodSave() && request.resource.data.n == resource.data.n + 1;
+      function goodSave() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['n', 'run', 'rev', 'at', 'ver', 'sum', 'data'])
+          && d.keys().hasAll(['n', 'run', 'rev', 'at', 'ver', 'sum', 'data'])
+          && count(d.n, 100000000)
+          && d.run is string && d.run.size() <= 64
+          && d.rev is string && d.rev.size() <= 64
+          && d.ver is string && d.ver.size() <= 16
+          && d.at == request.time
+          && d.sum is map && d.sum.size() <= 12
+          && d.data is string && d.data.size() <= 400000;
+      }
+    }
+
+    match /players/{uid} {
+      allow get: if me(uid) || teacher();
+      allow list: if teacher();
+      allow delete: if me(uid);
+      allow create, update: if me(uid) && goodPlayer();
+      function goodPlayer() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['cls', 'seat', 'name', 'email', 'at', 'ver', 'stats', 'days'])
+          && d.keys().hasAll(['cls', 'seat', 'email', 'at', 'stats'])
+          && d.cls is string && d.cls.matches('[0-9A-Za-z]{1,6}')
+          && count(d.seat, 99)
+          && d.email == request.auth.token.email
+          && (!('name' in d) || d.name is string && d.name.size() <= 60)
+          && (!('ver' in d) || d.ver is string && d.ver.size() <= 16)
+          && d.at == request.time
+          && d.stats is map && d.stats.size() <= 24
+          && (!('days' in d) || d.days is map && d.days.size() <= 400);
+      }
+    }
+
+    match /admins/{uid} {
+      allow get: if me(uid);
+      allow write: if false;
+    }
+  }
+}
