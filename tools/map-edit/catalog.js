@@ -2,7 +2,7 @@
 "use strict";
 window.MapCatalog=(()=>{
   const propsDir="assets/hd94/props/";
-  const categories=["地形","牆","怪","陷阱","寶箱","道具","裝飾"];
+  const categories=["地形","牆","怪","陷阱","機關","寶箱","道具","裝飾"];
   const trap=(type,name,art,props)=>({type:"thing",category:"陷阱",id:type,name,image:propsDir+art+".webp",props:{type,...props}});
   /* 只有這三種道具：能力、獸印、鑰匙和主線道具有固定的取得順序，不放進選單 */
   const item=(kind,name,extra,n=1)=>({type:"thing",category:"道具",id:"item-"+kind,name,...extra,props:{type:"edit-item",item:kind,n}});
@@ -17,6 +17,10 @@ window.MapCatalog=(()=>{
     trap("run-mover","移動台","lift",{w:110,dx:120,dy:0}),
     trap("run-blade","擺錘刀","pendulum",{arc:20}),
     trap("run-lamp","落下吊燈","chandelier",{}),
+    /* 自成一套：先立鐵柵，再放拉桿或壓板指定開哪一扇 */
+    {type:"thing",category:"機關",id:"edit-gate",name:"鐵柵",image:"assets/hd84/shutter.webp",props:{type:"edit-gate"}},
+    {type:"thing",category:"機關",id:"edit-lever",name:"拉桿",image:"assets/hd82/lever-off.webp",props:{type:"edit-lever",gate:""}},
+    {type:"thing",category:"機關",id:"edit-plate",name:"壓板",image:"assets/hd82/plate-off.webp",props:{type:"edit-plate",gate:""}},
     {type:"thing",category:"寶箱",id:"edit-chest",name:"寶箱",image:"assets/hd83/chest-shut.webp",props:{type:"edit-chest",scraps:5,moon:0,gear:"any:1",heal:true}},
     item("heal","補血道具",{icon:"♥"}),
     item("moon","月光碎片",{icon:"☾"}),

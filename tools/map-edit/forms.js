@@ -49,8 +49,22 @@ window.MapForms=(()=>{
     const note={heal:"每次走進這間都在，碰到就回血。",moon:"一個人只撿得到一次。",scraps:"一個人只撿得到一次。"}[v.item];
     return (v.item==="scraps"?'<label>鍛造碎片 <input type="number" data-field="n" min="1" max="'+EditLoot.ITEMS.scraps.max+'" step="1" value="'+v.n+'"> 片</label>':"")+'<p>'+note+'</p>';
   }
-  /* type＝物件種類，values＝現在的值（燈的高度叫 height） */
-  function html(type,values){
+  /* 拉桿、壓板：開哪一扇。還沒放下去的可以交給編輯器挑最近的 */
+  function link(values,{gates,picked}){
+    if(!gates.length)return '<p class="me-gear-note">這間還沒有鐵柵。先放一扇鐵柵，再放這個。</p>';
+    const list=gates.map(g=>option(g.id,MapObjects.gateName(g.id)+"（x="+g.x+"）",values.gate)).join("");
+    return '<label>開哪一扇 <select data-field="gate">'+(picked?"":option("","最近的那一扇",values.gate||""))+list+'</select></label>';
+  }
+  /* 鐵柵：目前誰接著它 */
+  function linked({gates,things,picked}){
+    if(!picked)return gates.length?'<p class="me-gear-note">這間已經有 '+gates.length+' 扇鐵柵。</p>':"";
+    const n=type=>things.filter(t=>t.type===type&&t.gate===picked.id).length,lever=n("edit-lever"),plate=n("edit-plate");
+    return '<p class="me-gear-note">'+(lever||plate?"接著它的："+[lever&&"拉桿 "+lever+" 支",plate&&"壓板 "+plate+" 塊"].filter(Boolean).join("、"):"還沒有拉桿或壓板接著它。")+'</p>';
+  }
+  /* type＝物件種類，values＝現在的值（燈的高度叫 height）；more＝{gates 這間的鐵柵, things 這間的東西, picked 選到的那一個} */
+  function html(type,values,more={gates:[]}){
+    if(type==="edit-lever"||type==="edit-plate")return link(values,more);
+    if(type==="edit-gate")return linked(more);
     if(type==="edit-chest"||type==="run-cache")return chest(values);
     if(type==="edit-item")return item(values);
     return Object.entries(values).filter(([key])=>NUMBERS[key]).map(([key,value])=>number(key,value,type)).join("");
@@ -61,7 +75,7 @@ window.MapForms=(()=>{
     for(const el of root.querySelectorAll("[data-field]")){
       const key=el.dataset.field;
       if(el.type==="checkbox")out[key]=el.checked;
-      else if(key==="gear")out[key]=el.value;
+      else if(key==="gear"||key==="gate")out[key]=el.value;
       else if(key==="moon")out[key]=Number(el.value);
       else{
         const lo=Number(el.min),hi=Number(el.max),n=Number(el.value);

@@ -54,11 +54,11 @@ const EARLY_ZONE=/^pro-0[12]$/,EARLY_ROOM=/^map-([1-6]|r[12])$/;
 const noDouble=ctx=>EARLY_ZONE.test(ctx.zone||"")||EARLY_ROOM.test(ctx.key||"");
 const LATER="（這一區還拿不到二段跳）";
 const NOT_PLACED=/^(run-(course|veil|abyss|webs|stars|peek|lamp|blade|mover|crumble)|b-mood|c1-(mood|theme|stomp))$/;
-const THING_NAME={"run-crumble":"崩落石台","run-mover":"移動台","run-spikes":"地刺","run-blade":"擺錘刀","run-lamp":"吊燈","run-wall":"裂牆","run-decor":"擺設",
+const THING_NAME={"edit-gate":"鐵柵","edit-lever":"拉桿","edit-plate":"壓板","run-crumble":"崩落石台","run-mover":"移動台","run-spikes":"地刺","run-blade":"擺錘刀","run-lamp":"吊燈","run-wall":"裂牆","run-decor":"擺設",
   "b-belt":"輸送帶","b-steam":"蒸汽口","b-scrap":"廢齒輪",candle:"蠟燭","bird-post":"鳥架","bird-gate":"石門","run-tablet":"畫板","run-note":"手記",
   "edit-chest":"寶箱","edit-item":"道具","zone-sign":"指示牌","c1-sign":"指示牌","c1-tablet":"石板","c1-title":"刻字牆","c1-title-block":"石塊","c1-barrier":"木樑","giant-crack":"裂縫","c1-blank-door":"門","c1-blank-key":"鑰匙","c1-blank-back":"回程記號"};
 const nameOf=type=>THING_NAME[type]||(CHEST.test(type)?"寶箱":thingLabel(type));
-const thingLabel=type=>CHEST.test(type)?"寶箱":type==="edit-item"?"道具":/keeper|mason|npc|ferryman|foreman/.test(type)?"角色":/winch/.test(type)?"絞盤":/lever/.test(type)?"拉桿":/key/.test(type)?"鑰匙":
+const thingLabel=type=>CHEST.test(type)?"寶箱":type==="edit-item"?"道具":/^edit-(gate|lever|plate)$/.test(type)?THING_NAME[type]:/keeper|mason|npc|ferryman|foreman/.test(type)?"角色":/winch/.test(type)?"絞盤":/lever/.test(type)?"拉桿":/key/.test(type)?"鑰匙":
   /tablet|note|ruin|title$/.test(type)?"石板":/stone|title-block/.test(type)?"石塊":/bell/.test(type)?"鐘":/hourglass/.test(type)?"沙漏":/mirror/.test(type)?"鏡子":/valve|sluice/.test(type)?"水閥":
   /lamp|light/.test(type)?"燈":/lift/.test(type)?"升降台":/door|gate/.test(type)?"門":"機關";
 
@@ -67,6 +67,9 @@ const AIRBORNE=/^(imp|grimoire|gargoyle|raven|ghost|snakehead|merman|portrait|sp
 /* 跑圖房的規矩（跟 tests/run-packs-v95 一樣） */
 const PACK={total:[10,20],wave:[2,7],elite:1,edge:40,near:200};
 const TRAP=/^run-(spikes|blade|lamp|crumble|mover)$/;
+const Gates=typeof module!=="undefined"&&typeof require==="function"?require("./check-gates.js").MapGates:root.MapGates;
+/* 一次放不齊的東西（怪要一隻一隻加、鐵柵要先放再接拉桿）：擺的時候只提醒，送出前才擋 */
+const PENDING=["mob-total","mob-wave","mob-elite","gate-unlinked","gate-stuck"];
 /* 陷阱會占到哪裡：一段或幾段 {x1,x2,y}（y＝它所在的高度）。移動台是兩頭 */
 const BLADE=42; /* 擺錘刀會受傷的半寬，跟 run-parts.js 的 RUN_BLADE.w 一樣 */
 const reachOf=t=>{
@@ -79,7 +82,8 @@ const reachOf=t=>{
 };
 
 const MapCheck={
-  HALF,HERO,JUMP,GROUND,DECOR,TERRAIN,CHEST,nameOf,MOB_NAME,AIRBORNE,PACK,reachOf,
+  HALF,HERO,JUMP,GROUND,DECOR,TERRAIN,CHEST,nameOf,MOB_NAME,AIRBORNE,PACK,reachOf,PENDING,
+  gates(ctx){return Gates.gates(ctx,{flood:this.flood.bind(this),spans:this.spans.bind(this),reachOf,nameOf})},
 
   /* ---------- 怪：數量、菁英、站位（只看有波次的房間） ---------- */
   mobs(ctx){
@@ -334,7 +338,7 @@ const MapCheck={
   },
   /* 改過之後才出現的問題；改之前就是那樣的不算 */
   changed(now,before){
-    const sign=i=>[i.code,i.item?JSON.stringify(i.item.geo):"",i.tag||""].join("|"),all=ctx=>[...this.terrain(ctx),...this.traps(ctx),...this.mobs(ctx),...this.loot(ctx)];
+    const sign=i=>[i.code,i.item?JSON.stringify(i.item.geo):"",i.tag||""].join("|"),all=ctx=>[...this.terrain(ctx),...this.traps(ctx),...this.mobs(ctx),...this.loot(ctx),...this.gates(ctx)];
     const had=new Set(all(before).map(sign));
     let out=all(now).filter(i=>!had.has(sign(i)));
     /* 同一隻怪的同一個毛病只說一次：浮在半空用怪的規則說（比較嚴），缺口壓到怪用缺口的說法（看得出是哪個缺口） */
@@ -483,7 +487,9 @@ const MapCheck={
       homes:new Set(Object.keys(Castle.zone(zone)?.rooms||{}).flatMap(r=>ZONES.rooms[r]?MapEdits.original(ZONES.rooms[r]).foes:[])), /* 這一區本來就有的怪 */
       art:typeof FOE_ART!=="undefined"?kind=>!!FOE_ART[kind]?.s:undefined,
       loot:things.filter(t=>t.type==="edit-chest"||t.type==="edit-item").map(t=>({type:t.type,id:t.id,x:t.x,y:t.base??GROUND})),
-      presses:things.filter(t=>(CHEST.test(t.type)||/tablet|note/.test(t.type))&&num(pos(t))).map(t=>({id:t.id,x:pos(t),y:t.base??GROUND})),
+      presses:things.filter(t=>(CHEST.test(t.type)||/tablet|note|lever/.test(t.type))&&num(pos(t))).map(t=>({id:t.id,x:pos(t),y:t.base??GROUND})),
+      gates:things.filter(t=>t.type==="edit-gate").map(t=>({id:t.id,x:t.x})),
+      triggers:things.filter(t=>t.type==="edit-lever"||t.type==="edit-plate").map(t=>({id:t.id,type:t.type,x:t.x,y:t.base??GROUND,gate:t.gate})),
       waves:things.find(t=>t.type==="run-course")?.waves?.map(w=>({zone:w.zone,y:w.y,off:w.off,mobs:list(w.mobs)})),
       traps:things.filter(t=>TRAP.test(t.type)),
       walls:things.filter(t=>t.type==="edit-wall").map(t=>({id:t.id,x:t.x,top:t.top||0})),

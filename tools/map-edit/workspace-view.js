@@ -34,7 +34,8 @@ window.MapWorkspaceView=(()=>{
 #mapedit .me-form input[type=number]{width:64px;min-height:24px;padding:0 4px;font-size:12px}
 #mapedit .me-form input[type=checkbox]{width:auto;min-height:0}
 #mapedit .me-form label:has(input[type=checkbox]){justify-content:flex-start}
-.me-form select{max-width:190px;min-width:0;background:#10182c;color:#efe6cc;font-size:12px}
+/* 遊戲的表單材質（石紋、48px 高）在窄面板上字會看不清：下拉框改素底 */
+#mapedit .me-form select{max-width:190px;min-width:0;min-height:28px;padding:0 4px;color:#efe6cc;font-size:12px;background:#10182c!important;border:1px solid #6a5a36}
 .me-gear{display:flex;gap:8px;align-items:center;padding:4px 6px;border:1px solid;border-radius:4px;background:#0a1022;flex:none}
 .me-gear img{width:40px;height:40px;object-fit:contain;flex:none}
 #me-guide .me-gear-note,#me-selection .me-gear-note{margin:0;color:#b8c3dc}

@@ -5,9 +5,12 @@ window.MapWorkspace=(api,stage)=>{
   const scene=()=>battleScene;
   let box,layer,svg,category="地形",guide="",key=null,drag=null,hover=null;
   const drafts={}; /* 選單上先設好的內容（放下去之前） */
-  const FORMS=/^(run-(spikes|crumble|mover|blade|lamp)|edit-(chest|item))$/;
+  const FORMS=/^(run-(spikes|crumble|mover|blade|lamp)|edit-(chest|item|gate|lever|plate))$/;
   const ABOUT={"run-lamp":"走到下面會晃一晃掉下來。放下去的高度就是掛的高度。","edit-chest":"走到旁邊按上打開，一個人只能開一次。","edit-item":"放在地上或石台上，碰到就撿。",
-    "run-spikes":"定時伸出來，縮回去的時候走過去。","run-crumble":"站上去會掉，過一下長回來。","run-mover":"兩點之間來回載人。拖另一頭的虛框可以改終點。","run-blade":"盪到面前時跳過去。"};
+    "run-spikes":"定時伸出來，縮回去的時候走過去。","run-crumble":"站上去會掉，過一下長回來。","run-mover":"兩點之間來回載人。拖另一頭的虛框可以改終點。",
+    "edit-gate":"從地面擋到房頂。放好後要接一支拉桿或一塊壓板；兩頭都走得進來的房間，兩邊各放一個。每次進房都關著。",
+    "edit-lever":"敲一下或走到旁邊按上就扳下去，指定的鐵柵打開，離開房間前一直開著。",
+    "edit-plate":"踩一次就壓下去，指定的鐵柵打開，離開房間前一直開著。","run-blade":"盪到面前時跳過去。"};
   const noEdits=[];
   let clipboard=null,viewBack=null,playBack=null,cache=null,entries=[],drawn="",alert="",bad=false,last=0;
   const $=id=>box.querySelector("#me-"+id);
@@ -86,7 +89,7 @@ window.MapWorkspace=(api,stage)=>{
     if(entry){
       const props=draft(entry);
       V.put($("guide-stats"),'<strong>'+entry.name+'</strong><p>'+ABOUT[props.type]+'</p>');
-      V.put(form,MapForms.html(props.type,draftValues(props)));
+      V.put(form,MapForms.html(props.type,draftValues(props),{gates:M.gates(e.room),things:e.room.things}));
       opts.hidden=true;
     }else if(about){
       const elite=guide?$("elite").checked:mob.geo.elite;
@@ -96,7 +99,7 @@ window.MapWorkspace=(api,stage)=>{
       opts.hidden=!guide;
     }
     $("selection").hidden=!pick||!direct||!!playBack;
-    const values=pick?.kind==="thing"&&pick.t?selectedValues(pick):null,picked=$("selection-form");
+    const values=pick?.kind==="thing"&&pick.t?selectedValues(pick,e.room):null,picked=$("selection-form");
     picked.hidden=!values;
     if(values)V.put(picked,values.note?'<p class="me-gear-note">'+values.note+'</p>'+(values.html||""):values.html);
     if(pick){
@@ -125,7 +128,7 @@ window.MapWorkspace=(api,stage)=>{
   /* 表單要顯示的值：沒填的照零件原本的 */
   const draftValues=props=>MapEdits.values(M.buildThing({...props,x:0,y:M.G,floor:M.G,hang:24},"edit-draft"));
   /* 選到的東西能調什麼：寶箱內容、道具數量、機關寬度節奏、吊燈高度 */
-  function selectedValues(pick){
+  function selectedValues(pick,room){
     const t=pick.geo,type=t.type;
     if(type==="run-cache"){
       if(pick.origin.flag)return {note:"這個寶箱跟主線連動，內容不能改。"};
@@ -133,7 +136,7 @@ window.MapWorkspace=(api,stage)=>{
         html:MapForms.html(type,MapEdits.values(t))+(t.loot?'<button type="button" id="me-loot-reset">恢復原本內容</button>':"")};
     }
     if(type==="run-lamp")return {html:MapForms.html(type,{height:(t.floor??M.G)-MapEdits.anchor(t).y})};
-    return FORMS.test(type)?{html:MapForms.html(type,MapEdits.values(t))}:null;
+    return FORMS.test(type)?{html:MapForms.html(type,MapEdits.values(t),{gates:M.gates(room),things:room.things,picked:t})}:null;
   }
   function formChange(event){
     const root=event.target.closest(".me-form");
@@ -154,9 +157,11 @@ window.MapWorkspace=(api,stage)=>{
     if(result.error){render();feedback(result.error);return}
     const room={...e.room,...MapEdits.original(e.room)};
     MapEdits._applyRoom(room,result.edits);
-    const before=MapCheck.context(e.key),worse=MapCheck.changed(MapCheck.context(e.key,room),before).find(i=>i.level==="red"&&i.thing===item.id);
+    const before=MapCheck.context(e.key),worse=MapCheck.changed(MapCheck.context(e.key,room),before).find(i=>i.level==="red"&&i.thing===item.id&&!MapCheck.PENDING.includes(i.code));
     if(worse){render();feedback(worse.text);return}
-    apply(result);feedback("","改好了。");
+    apply(result);
+    const left=MapCheck.gates(MapCheck.context(e.key)).find(i=>MapCheck.PENDING.includes(i.code));
+    feedback("",left?.text||"改好了。");
   }
   function choose(i){
     guide=i.type==="mob"||FORMS.test(i.props?.type||"")?i.id:"";
@@ -300,7 +305,9 @@ window.MapWorkspace=(api,stage)=>{
     if(name==="delete"&&!item.off&&!spec.deletable(item,e))return;
     const next=name==="delete"?(item.off?item.geo:null):
       item.kind==="wall"?{...item.geo,top:item.geo.top?0:M.G-200}:{...item.geo,elite:!item.geo.elite};
+    const linked=!next&&item.type==="edit-gate"&&e.edits.some(o=>o.to?.gate===item.id);
     apply(M.staged(e,edits=>spec.edit(e,edits,item,next)));
+    if(linked)inform("接在這扇鐵柵上的拉桿、壓板也一起刪掉了。");
   }
   function tweak(dx,dy){
     const e=env(),item=selected(e),spec=M.types[item?.kind];
@@ -382,6 +389,14 @@ window.MapWorkspace=(api,stage)=>{
     const chosen=selected(e),preview=drag?.preview,at=stage.seen();
     const clearance=M.isRun(e.room)&&(category==="怪"||chosen?.kind==="mob"||preview?.kind==="mob");
     let html=clearance?Clear.areas(e,e.points):"",front="";
+    /* 拉桿、壓板接到哪一扇：在「機關」分類，或選到其中一樣時拉一條線 */
+    const linking=category==="機關"||/^edit-(gate|lever|plate)$/.test(chosen?.type||"");
+    if(linking)for(const i of e.items){
+      const to=i.geo?.gate&&e.items.find(o=>o.id===i.geo.gate&&o.type==="edit-gate");
+      if(!to)continue;
+      const a=M.centre(i.b),z={x:to.geo.x,y:M.G-60};
+      html+='<line class="track" x1="'+a.x+'" y1="'+a.y+'" x2="'+z.x+'" y2="'+z.y+'"/>';
+    }
     for(const i of e.items){
       if(i.b.x2<at.x||i.b.x1>at.x+at.w||i.b.y2<at.y||i.b.y1>at.y+at.h)continue;
       if(i.lock&&i!==chosen&&i.key!==hover?.key)continue;
@@ -399,6 +414,7 @@ window.MapWorkspace=(api,stage)=>{
         const px=edge==="l"?b.x1:edge==="r"?b.x2:x,py=edge==="t"?b.y1:edge==="b"?b.y2:y;
         front+=V.rect("handle",{x1:px-5,x2:px+5,y1:py-5,y2:py+5});
       }
+      if(linking&&i.type==="edit-gate"&&!sel&&i.key!==hover?.key)front+=V.words("hint",x,Math.max(at.y+18,b.y1-6),M.gateName(i.id));
       if(sel||i.kind==="wave"||i.key===hover?.key)front+=V.words("hint",x,i.kind==="wave"?y+5:Math.max(at.y+18,b.y1-6),i.kind==="wave"?"第 "+(i.wave+1)+" 波"+(i.off?"（關閉）":""):label);
       html+=shape;
     }

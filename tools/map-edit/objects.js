@@ -11,7 +11,11 @@ window.MapObjects=(()=>{
   const sky=room=>-(room.rise||0);
   const steps=room=>[...(room.platforms||[]),...(room.steps||[])];
   const air=kind=>MapCheck.AIRBORNE.test(kind);
-  const {mobY:legacyMobY,thingBox,thingName}=MapThings.geometry;
+  const {mobY:legacyMobY,thingBox,thingName,gateName}=MapThings.geometry;
+  const TRIGGER=/^edit-(lever|plate)$/,PUZZLE=/^edit-(gate|lever|plate)$/;
+  const gates=room=>(room.things||[]).filter(t=>t.type==="edit-gate");
+  /* 沒指定、或指定的那扇不在了：接最近的一扇 */
+  const gateFor=(room,id,x)=>gates(room).some(g=>g.id===id)?id:[...gates(room)].sort((a,b)=>Math.abs(a.x-x)-Math.abs(b.x-x))[0]?.id||"";
   const defaultHover=kind=>EntryCalm.flies(kind)&&!mobDefinition(kind)?.special;
   const mobY=m=>defaultHover(m.kind)?(m.top??G)-ENTRY_CALM.hover:legacyMobY(m);
   const mobBox=m=>{
@@ -37,7 +41,8 @@ window.MapObjects=(()=>{
     return id;
   };
   const WIDE=/^run-(spikes|crumble|mover)$/; /* 拉左右兩邊可以改寬度 */
-  const label=t=>t.type==="edit-item"?EditLoot.ITEMS[t.item].name:thingName(t.type,t.name);
+  const label=t=>t.type==="edit-item"?EditLoot.ITEMS[t.item].name:t.type==="edit-gate"?gateName(t.id||"edit-gate-新")
+    :TRIGGER.test(t.type)?thingName(t.type)+(t.gate?" → "+gateName(t.gate):""):thingName(t.type,t.name);
   /* 移動台的另一頭 */
   const endBox=t=>{
     if(t.type!=="run-mover")return null;
@@ -75,7 +80,10 @@ window.MapObjects=(()=>{
     const extra={
       "run-lamp":()=>({y:wallY,floor}),
       "run-blade":()=>({y:floor,hang:Math.max(sky(env.room),floor-350)}),
-      "run-decor":()=>({y:props.name==="banner"?wallY:floor})
+      "run-decor":()=>({y:props.name==="banner"?wallY:floor}),
+      "edit-gate":()=>({y:G}), /* 鐵柵只立在地面 */
+      "edit-lever":()=>({gate:gateFor(env.room,props.gate,snap(x))}),
+      "edit-plate":()=>({gate:gateFor(env.room,props.gate,snap(x))})
     };
     return {...props,x:x1,y:top,...extra[props.type]?.()};
   };
@@ -180,11 +188,11 @@ window.MapObjects=(()=>{
           return {...t,x1,x2:x1+w};
         }
         const loose=/^(run-lamp|run-mover|run-crumble)$/.test(t.type)||t.name==="banner";
-        const y=loose?limit(snap(want),sky(env.room),G):anchored(env,x,x+(t.x2-t.x1||0),want)??snap(want);
+        const y=t.type==="edit-gate"?G:loose?limit(snap(want),sky(env.room),G):anchored(env,x,x+(t.x2-t.x1||0),want)??snap(want);
         return MapEdits.shifted(t,x-a.x,y-a.y);
       },
       add(env,edits,g){
-        const id=g.type==="edit-chest"||g.type==="edit-item"?savedId(g.type):unique(env.room,edits,"edit-"+g.type+"-");
+        const id=g.type==="edit-chest"||g.type==="edit-item"?savedId(g.type):unique(env.room,edits,PUZZLE.test(g.type)?g.type+"-":"edit-"+g.type+"-");
         edits.push({kind:"thing",op:"add",id,to:g});return "thing:"+id;
       },
       edit(env,edits,item,next){
@@ -193,7 +201,9 @@ window.MapObjects=(()=>{
         if(next&&item.edit?.op==="add"&&Object.hasOwn(item.edit.to,"hang"))to={...to,hang:next.y};
         /* 寬度、節奏、內容這些：新增的只寫這次改的；原有的寫「跟原本不同的全部」 */
         if(next)Object.assign(to,MapEdits.changes(item.edit?.op==="add"?item.geo:item.origin,next));
-        patches(edits,item,to);return item.key;
+        patches(edits,item,to);
+        if(!next)MapEdits.dropOrphans(edits);
+        return item.key;
       },
       copy:item=>({type:"thing",props:thingCopy(item.geo)}),
       text:t=>label(t)+"　x "+MapEdits.anchor(t).x,
@@ -287,17 +297,18 @@ window.MapObjects=(()=>{
     const skipped=MapEdits._applyRoom(room,edits).find(r=>!old.has(edits[r.index]));
     if(skipped)return {error:skipped.reason};
     const before=MapCheck.context(env.key),now=MapCheck.context(env.key,room);
-    const gate=MapCheck.changed(now,before).find(i=>i.level==="red"&&!["mob-total","mob-wave","mob-elite"].includes(i.code));
+    const blocker=MapCheck.changed(now,before).find(i=>i.level==="red"&&!MapCheck.PENDING.includes(i.code));
     const wall=kind==="wall"&&MapCheck.room(now).find(i=>i.level==="red"&&i.id===key?.slice(5));
     const warn=kind==="mob"?MapCheck.mobs(now).find(i=>(i.code==="mob-close"||i.code==="mob-habitat")&&i.mob.wave===wave&&geo.some(m=>m.x===i.x))
-      :kind==="thing"&&MapCheck.changed(now,before).find(i=>i.level==="yellow"&&i.thing);
-    return {edits,key,error:(gate||wall)?.text,warning:warn?.text};
+      :kind==="thing"&&MapCheck.changed(now,before).find(i=>i.thing&&(i.level==="yellow"||MapCheck.PENDING.includes(i.code)));
+    return {edits,key,error:(blocker||wall)?.text,warning:warn?.text};
   }
   function accepts(env,kind,g,opts){
     const subtype=opts?.props?.type??g.type;
     if(!editable(env,kind,subtype))return env.room.arena?"守衛房的地形與物件固定。":"這間只開放補牆與擺設。";
     const thing=kind==="thing"?(opts.existing?g:buildThing(g)):null;
     if(thing?.type==="edit-chest"&&!EditLoot.lootOk({...thing.loot},GEAR))return "寶箱是空的：先選裡面要放什麼。";
+    if(thing&&TRIGGER.test(thing.type)&&!gates(env.room).some(g=>g.id===thing.gate))return "先放一扇鐵柵，再放拉桿或壓板。";
     const boxes=kind==="mob"?g.map(mobBox):[types[kind].box(thing||g,env)];
     if(thing?.type==="run-mover"){
       const [_,to]=MapCheck.reachOf(thing);
@@ -312,5 +323,5 @@ window.MapObjects=(()=>{
     if(kind==="mob"&&g.some((m,i)=>g.slice(i+1).some(n=>Math.abs(m.x-n.x)<ENTRY_CALM.spread)))return "這裡太窄，放不下這麼多隻。";
     return "";
   }
-  return {G,STEP,snap,limit,width,sky,centre,has,steps,anchored,isRun,editable,types,waves,items,trial,staged,accepts,buildThing,mobY,endBox};
+  return {G,STEP,snap,limit,width,sky,centre,has,steps,anchored,isRun,editable,types,waves,items,trial,staged,accepts,buildThing,mobY,endBox,gates,gateName};
 })();

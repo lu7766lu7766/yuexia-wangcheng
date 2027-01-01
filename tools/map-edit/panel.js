@@ -139,6 +139,7 @@ function change(key,fn){
   const before=JSON.stringify(MAP_EDITS);
   const entry=MAP_EDITS[key]||(MAP_EDITS[key]={base:"",edits:[]});
   fn(entry.edits);
+  MapEdits.dropOrphans(entry.edits);
   entry.base=MapEdits.fingerprint(ZONES.rooms[key]); /* 動過＝看過現在這間的樣子了 */
   if(!entry.edits.length)delete MAP_EDITS[key];
   if(JSON.stringify(MAP_EDITS)===before)return;

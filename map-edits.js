@@ -12,6 +12,7 @@
      寶箱、道具、擺設、陷阱（thing）：用代號 id 認。原有的改位置（陷阱另可改寬度、節奏；沒有跟主線連動的
        跑圖房寶箱可改內容）；新增的代號用 edit- 開頭。新寶箱 edit-chest-…、道具 edit-item-… 的代號全城不重複，
        打開、撿過就用代號記在存檔裡。裡面能放什麼寫在 js/fields/edit-loot-rules.js。
+       鐵柵 edit-gate 只立在地面；拉桿 edit-lever、壓板 edit-plate 用 gate 指同一間新增的鐵柵代號（js/fields/edit-gate.js）。
    指紋跟現在的房間不同（程式後來改過那間）時，找不到原本那一項就跳過那一項，不會亂猜。 */
 /* MAP_EDITS:START */
 const MAP_EDITS={};
@@ -27,7 +28,7 @@ const MapEdits={
   KIND_NAME:{wall:"牆",step:"石台",gap:"缺口",mob:"怪",wave:"出現區",thing:"東西"},
   MOBS:["skeleton","grimoire","gargoyle","imp","boneguard","rollbug","merman","raven","hound","archer","spider","ghost","mimic","clockwork","inkslime","quill","snakehead","rubble","portrait"],
   /* 可以搬的東西：名字是「高度寫在哪個欄位」。寶箱只能搬位置，內容和代號不能改 */
-  THINGS:{"run-cache":"base",chest:"base","run-reward":"base","edit-chest":"base","edit-item":"base",candle:"y","run-decor":"y","run-spikes":"top","run-crumble":"top","run-mover":"top","run-blade":"floor","run-lamp":"y"},
+  THINGS:{"run-cache":"base",chest:"base","run-reward":"base","edit-chest":"base","edit-item":"base","edit-gate":"base","edit-lever":"base","edit-plate":"base",candle:"y","run-decor":"y","run-spikes":"top","run-crumble":"top","run-mover":"top","run-blade":"floor","run-lamp":"y"},
   DRESS:["candle","run-decor"], /* 可放進一般房的擺設；陷阱限跑圖房 */
   ADD_THINGS:{
     candle:{fields:{},make:(x,y)=>({x,...(y!==470&&{y})})},
@@ -38,7 +39,10 @@ const MapEdits={
     "run-lamp":{fields:{floor:"height"},make:(x,y,p)=>({x,y,floor:p.floor})},
     "run-blade":{fields:{hang:"height",arc:"arc"},opt:["period"],make:(x,y,p)=>({x,floor:y,y:p.hang,arc:p.arc})},
     "edit-chest":{fields:{scraps:"scraps",moon:"moon",gear:"gear",heal:"flag"},make:(x,y,p)=>({x,base:y,loot:{scraps:p.scraps,moon:p.moon,gear:p.gear,heal:p.heal}})},
-    "edit-item":{fields:{item:"item",n:"amount"},make:(x,y,p)=>({x,base:y,item:p.item,n:p.n})}
+    "edit-item":{fields:{item:"item",n:"amount"},make:(x,y,p)=>({x,base:y,item:p.item,n:p.n})},
+    "edit-gate":{fields:{},ground:true,make:x=>({x})},
+    "edit-lever":{fields:{gate:"gateRef"},make:(x,y,p)=>({x,base:y,gate:p.gate})},
+    "edit-plate":{fields:{gate:"gateRef"},make:(x,y,p)=>({x,base:y,gate:p.gate})}
   },
   /* 放好以後還能調的欄位：名字是格式檢查用的規則。陷阱沒寫的照零件原本的值 */
   LOOT_KEYS:["scraps","moon","gear","heal"],
@@ -49,7 +53,9 @@ const MapEdits={
     "run-blade":{arc:"arc",period:"bladePeriod"},
     "run-cache":{scraps:"scraps",moon:"moon",gear:"gear",heal:"flag"},
     "edit-chest":{scraps:"scraps",moon:"moon",gear:"gear",heal:"flag"},
-    "edit-item":{item:"item",n:"amount"}
+    "edit-item":{item:"item",n:"amount"},
+    "edit-lever":{gate:"gateRef"},
+    "edit-plate":{gate:"gateRef"}
   },
   /* 只有編輯器和格式檢查用得到（遊戲套用時不用），所以用到才抓 */
   lootRules(){return typeof EditLoot!=="undefined"?EditLoot:require("./js/fields/edit-loot-rules.js").EditLoot},
@@ -64,7 +70,7 @@ const MapEdits={
     const keys=Object.keys(this.TUNE[t?.type]||{});
     if(!keys.length)return {};
     const now={w:t.x2-t.x1,off:t.off??1.4,on:t.on??.9,period:t.period??(t.type==="run-blade"?2.6:2.2),arc:t.arc??20,
-      dx:t.to?.x||0,dy:(t.to?.top??t.top)-t.top,item:t.item,n:t.n,...(t.loot||(t.type==="run-cache"?this.lootRules().CACHE:{}))};
+      dx:t.to?.x||0,dy:(t.to?.top??t.top)-t.top,item:t.item,n:t.n,gate:t.gate,...(t.loot||(t.type==="run-cache"?this.lootRules().CACHE:{}))};
     return Object.fromEntries(keys.map(k=>[k,now[k]]));
   },
   /* 兩個樣子之間調過哪些值；寶箱內容四樣一起寫 */
@@ -124,6 +130,13 @@ const MapEdits={
       const made=!next?{op:gone,...head,at:item.at}:same(next)?null:{op:"move",...head,at:item.at,to:next};
       if(i<0){if(made)edits.push(made)}else if(made)edits[i]=made;else edits.splice(i,1);
     }
+    return edits;
+  },
+
+  /* 鐵柵拆掉了（刪除、還原那一項）：接在它上面的拉桿、壓板一起拿掉。就地改 edits */
+  dropOrphans(edits){
+    const gates=new Set(edits.filter(e=>e.to?.type==="edit-gate").map(e=>e.id));
+    for(let i=edits.length-1;i>=0;i--)if(edits[i].to?.gate&&!gates.has(edits[i].to.gate))edits.splice(i,1);
     return edits;
   },
 
@@ -330,13 +343,14 @@ const MapEdits={
     const extra={decor:v=>this.DECOR.includes(v),width:v=>int(v,20,400),offset:v=>int(v,-400,400),height:Y,arc:v=>int(v,1,45),
       spikeOff:tenth(.8,4),spikeOn:tenth(.4,2.5),moverPeriod:tenth(1,8),bladePeriod:tenth(1.6,5),
       flag:v=>typeof v==="boolean",scraps:v=>int(v,0,this.lootRules().SCRAPS),moon:v=>int(v,0,this.lootRules().MOON),
-      gear:v=>this.lootRules().gearOk(v,this.gearList()),item:v=>typeof v==="string"&&Object.hasOwn(this.lootRules().ITEMS,v),amount:v=>int(v,1,10)};
+      gear:v=>this.lootRules().gearOk(v,this.gearList()),item:v=>typeof v==="string"&&Object.hasOwn(this.lootRules().ITEMS,v),amount:v=>int(v,1,10),
+      gateRef:v=>typeof v==="string"&&/^edit-gate-[a-z0-9-]{1,20}$/.test(v)};
     /* 寶箱和道具整體要說得通（至少放一樣、數量在那一種的範圍內） */
     const filled=(o,type)=>type==="edit-item"?this.lootRules().itemOk(o.item,o.n):type!=="edit-chest"&&type!=="run-cache"||this.lootRules().lootOk(o,this.gearList());
     const newThing=o=>{
       if(!plain(o)||typeof o.type!=="string"||!Object.hasOwn(this.ADD_THINGS,o.type)||!X(o.x)||!Y(o.y))return false;
-      const {fields,opt=[]}=this.ADD_THINGS[o.type],extras=opt.filter(k=>own(o,k));
-      return only(o,["type","x","y",...Object.keys(fields),...extras])&&Object.entries(fields).every(([key,rule])=>extra[rule](o[key]))
+      const {fields,opt=[],ground}=this.ADD_THINGS[o.type],extras=opt.filter(k=>own(o,k));
+      return (!ground||o.y===this.GROUND)&&only(o,["type","x","y",...Object.keys(fields),...extras])&&Object.entries(fields).every(([key,rule])=>extra[rule](o[key]))
         &&extras.every(k=>extra[this.TUNE[o.type][k]](o[k]))&&filled(o,o.type);
     };
     /* 原有東西改後的樣子：位置，加上這一種能調的欄位 */
@@ -393,12 +407,17 @@ const MapEdits={
           ids.add(e.id);
         }
       });
+      /* 拉桿、壓板指的鐵柵一定要是同一間新增的那幾扇 */
+      const gates=new Set(entry.edits.filter(e=>e?.kind==="thing"&&e.op==="add"&&e.to?.type==="edit-gate").map(e=>e.id));
+      entry.edits.forEach((e,i)=>{
+        if(e?.kind==="thing"&&e.op==="add"&&/^edit-(lever|plate)$/.test(e.to?.type)&&!gates.has(e.to.gate))errs.push(name+"第 "+(i+1)+" 項：接的鐵柵不在這間");
+      });
     }
     return errs;
   },
   /* 固定的排法：房號照字母、欄位照固定順序，同樣的內容一定產生同樣的文字 */
   serialize(data){
-    const ORDER=["op","kind","id","type","wave","at","to","off"],INNER=["type","name","wave","i","x","y","x1","x2","from","to","top","art","kind","elite","y1","y2","w","dx","dy","floor","hang","arc","off","on","period","item","n","scraps","moon","gear","heal"];
+    const ORDER=["op","kind","id","type","wave","at","to","off"],INNER=["type","name","wave","i","x","y","x1","x2","from","to","top","art","kind","elite","y1","y2","w","dx","dy","floor","hang","arc","off","on","period","item","n","scraps","moon","gear","heal","gate"];
     const flat=o=>"{"+INNER.filter(k=>k in o).map(k=>JSON.stringify(k)+":"+JSON.stringify(o[k])).join(",")+"}";
     const item=e=>"{"+ORDER.filter(k=>k in e).map(k=>JSON.stringify(k)+":"+(k==="at"||k==="to"?flat(e[k]):JSON.stringify(e[k]))).join(",")+"}";
     const rooms=Object.keys(data).sort().filter(k=>data[k].edits.length).map(k=>

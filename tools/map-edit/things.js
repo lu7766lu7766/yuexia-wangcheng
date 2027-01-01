@@ -12,6 +12,8 @@ const esc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const airborne=kind=>MapCheck.AIRBORNE.test(kind);
 const mobName=kind=>MapCheck.MOB_NAME[kind]||"怪";
 const thingName=(type,name)=>type==="run-decor"?DECOR_NAME[name]||"擺設":MapCheck.nameOf(type);
+/* 鐵柵用代號尾巴的號碼認：鐵柵 1、鐵柵 2 */
+const gateName=id=>"鐵柵 "+String(id).split("-").pop();
 /* 怪在畫面上的位置：走路的看腳，會飛的看中心（沒寫高度＝遊戲預設的高度） */
 const diver=kind=>kind==="merman"; /* 魚人不用站地面（坑裡也行），但人在地面高度，框照走路的畫 */
 const mobY=m=>m.top??(!airborne(m.kind)||diver(m.kind)?GROUND:m.kind==="spider"?132:m.kind==="portrait"?GROUND-28:GROUND-118);
@@ -23,6 +25,9 @@ function thingBox(t){
   if(t.type==="run-blade"){const bob=y-48;return {x1:t.x-34,x2:t.x+34,y1:bob-34,y2:bob+34}}
   if(t.type==="run-lamp")return {x1:t.x-44,x2:t.x+44,y1:y-70,y2:y+6};
   if(t.type==="edit-item")return {x1:t.x-22,x2:t.x+22,y1:y-62,y2:y};
+  if(t.type==="edit-gate")return {x1:t.x-26,x2:t.x+26,y1:y-280,y2:y};
+  if(t.type==="edit-lever")return {x1:t.x-30,x2:t.x+30,y1:y-112,y2:y};
+  if(t.type==="edit-plate")return {x1:t.x-45,x2:t.x+45,y1:y-32,y2:y+4};
   if(t.type==="run-decor"&&t.name==="banner")return {x1:t.x-24,x2:t.x+24,y1:y,y2:y+90};
   if(t.type==="candle")return {x1:t.x-18,x2:t.x+18,y1:y-64,y2:y};
   if(t.type==="run-decor")return {x1:t.x-30,x2:t.x+30,y1:y-84,y2:y};
@@ -36,6 +41,7 @@ function decorName(e,key){
 const SETTING={w:"寬",off:"縮回秒數",on:"伸出秒數",dx:"終點左右",dy:"終點上下",period:"一趟秒數",arc:"擺幅",n:"數量"};
 function settings(to){
   const out=Object.keys(SETTING).filter(k=>k in to).map(k=>SETTING[k]+" "+to[k]);
+  if(to.gate)out.push("開"+gateName(to.gate));
   if("gear" in to&&typeof EditLoot!=="undefined"&&typeof GEAR!=="undefined")out.unshift("裡面："+EditLoot.words(to,GEAR,r=>GEAR_RARE[r].name));
   return out.length?"（"+out.join("、")+"）":"";
 }
@@ -51,7 +57,7 @@ function describe(e,key){
       return e.op==="delete"?head+"不出現":head+" → "+one(e.to);
     }
     if(e.op==="add"){
-      const named=e.to.type==="edit-item"&&typeof EditLoot!=="undefined"?EditLoot.ITEMS[e.to.item].name:thingName(e.to.type,e.to.name);
+      const named=e.to.type==="edit-item"&&typeof EditLoot!=="undefined"?EditLoot.ITEMS[e.to.item].name:e.to.type==="edit-gate"?gateName(e.id):thingName(e.to.type,e.to.name);
       return "新增"+named+"　x="+e.to.x+height(e.to.y)+settings(e.to);
     }
     const name=thingName(e.type,decorName(e,key));
@@ -171,7 +177,7 @@ root.MapThings=function(api,stage){
     }
     if(Math.abs(dy)>=SNAP/2){
       const want=a.y+dy,near=steps().map(p=>p.top).concat(GROUND).find(s=>Math.abs(s-want)<=PULL);
-      to.y=t.type==="run-lamp"?clamp(snap(want),80-rise(),GROUND-40):clamp(near??snap(want),SNAP-rise(),GROUND);
+      to.y=t.type==="edit-gate"?GROUND:t.type==="run-lamp"?clamp(snap(want),80-rise(),GROUND-40):clamp(near??snap(want),SNAP-rise(),GROUND);
     }
     return to;
   }
@@ -349,7 +355,7 @@ root.MapThings=function(api,stage){
         names+=tag(m.x,b.y1-6,(m.elite?"★":"")+mobName(m.kind)+(item.off?"（不出）":""));
       }else{
         shape=extras(item.t)+rect("thing"+state,b);
-        if(chosen||over||/^(run-cache|chest|run-reward|edit-chest|edit-item)$/.test(item.type))names+=tag((b.x1+b.x2)/2,b.y1-6,nameOf(item));
+        if(chosen||over||/^(run-cache|chest|run-reward|edit-chest|edit-item|edit-gate|edit-lever|edit-plate)$/.test(item.type))names+=tag((b.x1+b.x2)/2,b.y1-6,nameOf(item));
       }
       if(chosen||over)top+=shape;else out+=shape;
     }
@@ -474,5 +480,5 @@ root.MapThings=function(api,stage){
   return instance;
 };
 root.MapThings.describe=describe;
-root.MapThings.geometry={mobBox,mobY,thingBox,thingName};
+root.MapThings.geometry={mobBox,mobY,thingBox,thingName,gateName};
 })(typeof window!=="undefined"?window:globalThis);
