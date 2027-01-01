@@ -325,7 +325,7 @@ button{font-weight:600}
 }
 #domHud .hud-bar.hp-bar .bar-fill{background:linear-gradient(90deg,#7a1026,#c62a42 52%,#e85a6f)}
 #domHud .hud-bar.mp-bar{height:14px}
-#domHud .hud-bar.mp-bar .bar-fill{background:linear-gradient(90deg,#391d78,#6e48c8 52%,#9e7af0)}
+#domHud .hud-bar.mp-bar .bar-fill{background:linear-gradient(90deg,#2f1768,#5a38b0 52%,#7650cc)}
 #domHud .hud-bar.exp-bar{height:5px;border-color:rgba(201,162,39,.55);border-radius:999px}
 #domHud .hud-bar.exp-bar .bar-fill{background:linear-gradient(90deg,#8a620e,#d4a830 55%,#f8dc82)}
 #domHud .hud-bar.exp-bar.lv-max .bar-fill{background:linear-gradient(90deg,#c9a227,#fff2b8 50%,#c9a227)}

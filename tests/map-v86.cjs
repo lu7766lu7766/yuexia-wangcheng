@@ -737,7 +737,7 @@ test('v97 名冊鈕：手機有瀏海時整顆在安全區內，不蓋地上把�
   await (await page.context().newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: safe });
   await page.evaluate(() => { SafeArea.v = null; });
   await enterMap(page);
-  for (const key of ['map-3', 'map-8']) {
+  for (const key of ['map-2', 'map-3', 'map-4', 'map-5', 'map-8']) {
     await go(page, key); await page.waitForTimeout(400);
     const bad = await page.evaluate(safe => { const b = document.getElementById('mapRosterBtn').getBoundingClientRect(), c = phaserGame.canvas.getBoundingClientRect(), v = battleScene.cameras.main.worldView, k = c.width / v.width;
       if (!b.width) return ['看不到'];
@@ -745,5 +745,13 @@ test('v97 名冊鈕：手機有瀏海時整顆在安全區內，不蓋地上把�
       if (b.bottom > c.top + (GROUND_Y - v.y) * k) out.push('壓在地面那排名稱上');
       return out; }, safe);
     assert.deepEqual(bad, [], key);
+    /* 走到每一支把手前，鏡頭停好時都不可以蓋到站牌 */
+    const hit = await page.evaluate(() => { const board = +battleScene.quest.key.slice(4), L = MAP_LAYOUTS[board], G = PuzzleRails.ROOM_GRAPHS[board], out = [];
+      const b = document.getElementById('mapRosterBtn').getBoundingClientRect(), c = phaserGame.canvas.getBoundingClientRect(), k = c.width / 1170, max = Math.max(0, (L.width || 1170) - 1170);
+      for (const [id, o] of Object.entries(L.controls)) { const cam = Math.max(0, Math.min(max, o.x - 585));
+        for (const n of Object.values(G.nodes)) { if (n.kind !== 'station') continue; const [x, y] = L.nodes[n.id], l = c.left + (x - L.signW / 2 - cam) * k, r = l + L.signW * k, t = c.top + (y - L.signH / 2) * k;
+          if (b.right > l && b.left < r && b.bottom > t && b.top < t + L.signH * k) out.push(id + ' 蓋到 ' + n.id); } }
+      return out; });
+    assert.deepEqual(hit, [], key);
   }
 });

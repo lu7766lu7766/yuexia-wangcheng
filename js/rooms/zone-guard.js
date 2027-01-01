@@ -153,7 +153,7 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
 }:null;
 /* zones.js 沒載到時安靜跳過：城門會跳「重新載入」，這裡不要再多噴錯誤 */
 if(GuardRoom){
-  if(typeof ZoneRoom==="function")for(const name of ["buildMap","drawMap","fadeMap","drawIcon","nodeOf","drawGoal","bandGoal",
+  if(typeof ZoneRoom==="function")for(const name of ["buildMap","drawMap","fadeMap","drawIcon","nodeOf","drawGoal","fitGoal","bandGoal",
     "place","say0","routeForget","routeBarrier","routeBumped","clampX","bumped","wallStop","blocked","openPits","openGaps","overGap","dashLimit","dashExit"])GuardRoom.prototype[name]=ZoneRoom.prototype[name];
   Object.defineProperty(GuardRoom.prototype,"mapTitle",{get(){return this.roomName.split("・")[1]}});
 }

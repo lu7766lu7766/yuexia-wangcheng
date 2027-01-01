@@ -312,6 +312,13 @@ button:active{transition:none}
  #pausePanel .ui-stats{grid-template-columns:1fr;gap:2px}
  #pausePanel .ui-stats div{padding:0 6px;line-height:1.35}
 }
+/* 568×320 更窄：角色欄留固定寬度，不然只剩一條、字被切掉 */
+@media(max-height:340px) and (max-width:620px){
+ #pausePanel .ui-char-body{grid-template-columns:minmax(0,1fr) 168px}
+ #pausePanel .ui-char-nav{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr)}
+ #pausePanel .ui-char-nav button{font-size:14px;letter-spacing:0;padding:0 2px}
+ #pausePanel .ui-where{display:none}
+}
 
 /* 直拿（平板）：角色資料放右邊，高度跟著左欄 */
 @media(orientation:portrait) and (min-width:700px){

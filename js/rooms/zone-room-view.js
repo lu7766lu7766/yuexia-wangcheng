@@ -85,9 +85,20 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
     if(said!==this.saidTip){ /* 手機的提示常折成兩三行：目標讓到提示框下面，不被蓋住 */
       this.saidTip=said;const c=this.s.game.canvas.getBoundingClientRect(),b=tip.getBoundingClientRect();
       this.goalT.y=b.height&&c.height&&b.top-c.top<c.height/2?Math.max(66,Math.ceil((b.bottom-c.top)*540/c.height)+2):66;
+      this.fitGoal();
     }
     const text=this.goal(),el=$("hudGoal");if(text===this.shownGoal)return;
-    this.shownGoal=text;this.goalT.setText(!el||getComputedStyle(el).display==="none"?text:"");
+    this.shownGoal=text;this.goalT.setText(!el||getComputedStyle(el).display==="none"?text:"");this.fitGoal();
+  },
+  /* 長的目標會伸進左上血條或右上按鈕底下：往中間的空檔靠；空檔也放不下就移到它們下面 */
+  fitGoal(){
+    const g=this.goalT,c=this.s.game.canvas.getBoundingClientRect(),k=1170/c.width,m=540/c.height;g.x=585;if(!g.text||!c.width)return;
+    let left=8,right=1162,low=0;
+    for(const id of ["domHud","btnReset","btnMap","btnEquip","btnMenu"]){const r=$(id)?.getBoundingClientRect();if(!r?.width)continue;
+      const a=(r.left-c.left)*k,z=(r.right-c.left)*k,end=(r.bottom-c.top)*m;if(end<=g.y)continue;
+      if(z<585)left=Math.max(left,z+8);else right=Math.min(right,a-8);low=Math.max(low,end)}
+    const half=g.width/2;
+    if(right-left>=g.width)g.x=Math.max(left+half,Math.min(right-half,585));else if(low)g.y=Math.ceil(low)+4;
   },
   /* 手機站上高台，頭和頭上的符號會頂到上方提示框：提示框改到腳下那條地板帶（樣式在 style.css），壓到人的目標字先收起來 */
   makeRoom(b){
@@ -97,7 +108,7 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
     /* 看的是頭和頭上符號跟那行字有沒有真的疊在一起（腳不必很高：站在門台上符號就頂到了） */
     const s=this.s,cam=s.cameras.main,g=this.goalT,m=s.heroMark,
       top=Math.min(b.top-10,m?.kind?m.im.y-m.im.displayHeight:Infinity)-cam.scrollY;
-    const near=Math.abs(s.hero.x-cam.scrollX-585)<g.width/2+30&&top<g.y+g.height&&b.bottom-cam.scrollY>g.y;
+    const near=Math.abs(s.hero.x-cam.scrollX-g.x)<g.width/2+30&&top<g.y+g.height&&b.bottom-cam.scrollY>g.y;
     g.setAlpha(near?0:1);this.bandGoal();
   },
   /* 手機：寬房的鏡頭停在房尾時，拉桿或名牌會轉到左下搖桿底下（鏡頭再怎麼限制都會有一支在那裡）。
