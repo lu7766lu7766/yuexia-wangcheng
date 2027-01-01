@@ -196,7 +196,7 @@ const Ambience=(()=>{
     return{bed,state};
   }
 
-  let rig=null,deck=null,level=0,nextFar=0,timer=0;
+  let rig=null,deck=null,level=0,nextFar=0,timer=0,hushUntil=0,hushTo=1;
   const far=new Set();
   const api={clock:()=>performance.now(),random:Math.random};
   function stop(sec=.05){
@@ -213,7 +213,7 @@ const Ambience=(()=>{
       const bus=typeof AudioSfx!=="undefined"?AudioSfx.bus?.(true):null;
       if(!bus)return; /* 還沒有手勢解鎖 */
       if(rig&&rig.ctx!==bus.ctx)stop(0);
-      const now=sense(),want=LEVEL[now.state],bed=now.bed===undefined?deck?.name:now.bed;
+      const now=sense(),want=LEVEL[now.state]*(api.clock()<hushUntil?hushTo:1),bed=now.bed===undefined?deck?.name:now.bed;
       if(!bed){if(deck||rig)stop(.6);return}
       if(!want){if(rig&&level!==0){ramp(0,.5);nextFar=api.clock()+between(EVENT)} /* 回來以後不要馬上冒一聲 */if(deck&&deck.name!==bed){release(deck);deck=null}return}
       rig||=makeRig(bus.ctx,bus.out);
@@ -254,6 +254,8 @@ const Ambience=(()=>{
     return used;
   }
 
+  /* 劇情演出：底聲暫時壓低，時間到自己回來 */
+  function hush(ms,to){hushUntil=api.clock()+ms;hushTo=to;tick()}
   function setVolume(v){
     volume=Math.max(0,Math.min(100,Math.round(+v||0)));
     try{localStorage.setItem(KEY,volume)}catch(e){}
@@ -269,6 +271,6 @@ const Ambience=(()=>{
   }
   /* 用 defineProperties：Object.assign 會把 getter 當下的值抄走，之後永遠不變 */
   Object.defineProperties(api,{volume:{get:()=>volume},bed:{get:()=>deck?.name||null},level:{get:()=>level}});
-  return Object.assign(api,{BEDS,bedFor,init,tick,fire,stop,render,sense,setVolume,stats:()=>({nodes:live,far:far.size})});
+  return Object.assign(api,{BEDS,bedFor,init,tick,fire,stop,render,sense,setVolume,hush,stats:()=>({nodes:live,far:far.size})});
 })();
 Ambience.init();

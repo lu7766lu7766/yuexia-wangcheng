@@ -456,6 +456,7 @@
     }
     result(first,list){
       const r=this.data;
+      if(typeof StoryBeats!=="undefined"&&StoryBeats.guard("ch1-stack",first,r,()=>this.result(first,list)))return; /* v97 倒下的一句 */
       for(const n of NOTES){const t=r.cluePrefix+n;if(!S.clues.includes(t))S.clues.push(t)}
       save();renderClues();
       const done=[["回倒塔看看",()=>Zones.enter("stack-8","to-guard")],["回石骨岔路廳",()=>Zones.enter("ch1-fork","to-stack")]];

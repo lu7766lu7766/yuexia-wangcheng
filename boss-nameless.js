@@ -599,7 +599,9 @@ class NamelessBoss{
     s.hero.setVelocityX(0);s.clearAttacks();
     const w=this.world;
     if(typeof SaveLamp!=="undefined")SaveLamp.cleared(this.key);
-    if(!w.solved.includes(this.winFlag)){
+    const first=!w.solved.includes(this.winFlag); /* v97 第一次打贏：結算前提燈少女的光回來一下 */
+    if(first&&typeof StoryBeats!=="undefined")StoryBeats.prepareEpilogue(s);
+    if(first){
       w.solved.push(this.winFlag);
       S.clues.push("無名骸骨・"+NAMELESS_LESSON);
       this.options.onWin?.({room:this,letterLine:NAMELESS_LETTER});
@@ -609,7 +611,9 @@ class NamelessBoss{
       this.boss.x=Phaser.Math.Clamp(this.boss.x,310,this.width-310);
       this.setPose("name-found");
       zoneSfx("name-tag-set",.81);
-      QuestUi.say("statue","原來我一直少了開頭。",()=>this.result(),this.quizRoom);
+      const done=()=>this.result();
+      QuestUi.say("statue","原來我一直少了開頭。",
+        typeof StoryBeats!=="undefined"?()=>StoryBeats.epilogue(s,first,done):done,this.quizRoom);
     });
   }
   result(){

@@ -38,6 +38,7 @@ const GiantGuardRoom=typeof GuardRoom==="function"?class GiantGuardRoom extends 
   }
   result(first,list){
     const r=this.data,notes=r.guard.notes;
+    if(typeof StoryBeats!=="undefined"&&StoryBeats.guard("ch1-giant",first,r,()=>this.result(first,list)))return; /* v97 倒下的一句 */
     for(const n of notes){const t=r.cluePrefix+n;if(!S.clues.includes(t))S.clues.push(t)}
     save();renderClues();
     const done=[["回起身廳看看",()=>Zones.enter("giant-8","to-9")],["回石骨岔路廳",()=>Zones.enter("ch1-fork","to-giant")]];

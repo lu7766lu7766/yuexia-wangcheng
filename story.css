@@ -146,3 +146,17 @@
 .q-say .q-box:has(.q-skip){grid-template-rows:auto auto}
 .q-say .q-box:has(.q-skip) .q-face,.q-say .q-box:has(.q-skip) .q-line{grid-row:1 / span 2}
 .q-say .q-box:has(.q-skip) .q-next{grid-column:3;grid-row:2}
+
+/* ---------- v97 劇情推進點的下方字幕（story-beats.js）：不停住遊戲，位置夾在虛擬按鍵中間 ---------- */
+#storyCaption{position:absolute;z-index:9;box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:48px;padding:4px 4px 4px 16px;
+ border:1px solid #c9a227aa;border-radius:10px;background:linear-gradient(#0d1030e6,#06071cee);box-shadow:0 6px 18px #000a;pointer-events:auto;cursor:pointer;
+ touch-action:manipulation;user-select:none;-webkit-user-select:none;animation:introIn .3s ease-out}
+#storyCaption[hidden]{display:none}
+#storyCaption .sc-text{flex:1 1 auto;min-width:0;margin:0;text-align:center;font-family:"Noto Serif TC","PMingLiU","Songti TC",serif;font-weight:700;
+ font-size:clamp(15px,min(2.3vw,4.6vh),21px);line-height:1.45;color:#fff4d6;text-shadow:0 1px 3px #000;text-wrap:balance}
+#storyCaption .sc-text.in{animation:introIn .35s ease-out}
+#scr-game #storyCaption .sc-skip{flex:0 0 auto;min-width:52px;min-height:44px;margin:0;padding:4px 10px;font-size:14px;
+ border:1px solid #c9a22788!important;border-radius:8px!important;background:#10143cd9!important;color:#ffe9b0!important}
+/* 字幕在的那幾秒，電腦版底部的按鍵提示讓開 */
+#scr-game.has-caption .hotkey-row,#scr-game.has-caption #dashHint{visibility:hidden}
+@media(prefers-reduced-motion:reduce){#storyCaption,#storyCaption .sc-text.in{animation:none}}

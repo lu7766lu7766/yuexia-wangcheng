@@ -202,6 +202,7 @@ const Story={
 
   /* ---------- 主線目標：暫停選單、地圖頁最上面一行 ---------- */
   goal(){
+    const next=typeof StoryBeats!=="undefined"?StoryBeats.goal():"";if(next)return next; /* 第 1 章打完之後 */
     if(S.boss<=0)return "追進地底，找回提燈的女孩";
     const lit=validLit(S.lit).length;
     if(lit>=ROOMS.length)return "鐘樓的門開了";
@@ -302,15 +303,19 @@ const Story={
   /* ---------- 重看劇情：開場重播，看過的對話照原樣列出來 ---------- */
   scenes(){
     const out=[],say=(who,lines)=>[].concat(lines).map(text=>[who,text]),add=(title,rows)=>out.push({title,rows});
+    const beats=area=>typeof StoryBeats!=="undefined"?StoryBeats.replay(area):[]; /* v97 劇情推進點：看過的才列 */
     if(this.seen("boat:hello"))add("雲渡口・靠岸",say("boatman",STORY.boatman.hello));
     if(this.seen("boat:send"))add("雲渡口・送行",say("boatman",STORY.boatman.send));
     for(const id of Object.keys(ZONE_LABELS)){
       if(this.seen("girl:"+id))add(ZONE_LABELS[id]+"・提燈少女",say("girl",STORY.lantern[id]));
+      for(const sc of beats(id))out.push(sc);
       if(this.seen("guard:"+id))add(ZONE_LABELS[id]+"・守衛倒下",[[GUARD_NAMES[id],STORY.guards[id]]]);
     }
+    out.push(...beats("trunk"));
     if(this.seen("girl:boss"))add("鐘樓門前",say("girl",STORY.lantern.boss));
     if(this.seen("boss:intro"))add("鐘樓",[["lost",STORY.bossIntro.line],["aside",STORY.bossIntro.aside]]);
     if(this.seen("boss:end"))add("序章結尾",this.ending().map(st=>st.letter!==undefined?["信紙",STORY.letter[st.letter]]:[st.who,st.text]));
+    out.push(...beats("ch1"));
     return out;
   },
   replay(){

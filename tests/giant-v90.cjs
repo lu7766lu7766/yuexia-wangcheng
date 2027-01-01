@@ -383,6 +383,9 @@ async function guard(d) {
     if (await page.locator('#tAtk').isVisible()) await page.locator('#tAtk').tap(); else await page.keyboard.press('KeyZ');
     await page.waitForTimeout(400);
   }
+  await page.waitForFunction(() => QuestUi.mode === 'say', null, { timeout: 40000 }); /* v97 倒下先說一句，說完才結算 */
+  assert.equal(await page.evaluate(() => $('questLine').textContent === StoryBeats.byId('guard-giant').lines[0]), true);
+  await page.evaluate(() => { QuestUi.lock = 0; QuestUi.next(); });
   await page.waitForFunction(() => QuestUi.open && QuestUi.mode === 'card', null, { timeout: 40000 });
   await d.shot('r09-result');
   assert.equal(await d.solved('giant-guard'), true);
