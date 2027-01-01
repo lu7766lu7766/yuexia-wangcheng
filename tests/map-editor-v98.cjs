@@ -99,6 +99,7 @@ test('預設畫布直接新增與選取、淨空挪位、調整出現區、試�
   assert.equal((await moves(page)).filter(e => e.to.type === 'run-spikes').length, 1);
 
   await menu(page, '怪');
+  await page.keyboard.press('Escape'); /* 先取消選取：換位置會按方向鍵，選著東西時是搬動它 */
   await stand(page, 1850);
   assert.match(await place(page, 'wave', 2300, 472), /放開滑鼠/);
   let wave = (await moves(page)).find(e => e.kind === 'wave');
@@ -117,7 +118,7 @@ test('預設畫布直接新增與選取、淨空挪位、調整出現區、試�
   await shot(page, '04-怪物圖鑑');
 
   await aim(page, 'skeleton', 1780, 450);
-  await page.waitForSelector('#me-direct-layer .goto');
+  await page.waitForSelector('#me-direct-layer rect.goto');
   assert.match(await alertText(page), /遊戲裡會被挪到/);
   assert.equal(await page.locator('#me-direct-layer .drop').count(), 3);
   await shot(page, '05-出入口淨空');
@@ -168,7 +169,7 @@ test('預設畫布直接新增與選取、淨空挪位、調整出現區、試�
     Zones.enter('hall-r4', p.id, { startX: p.x, startY: p.y, walked: true });
   }, forecast.start);
   const offset = 100 * (wave.wave + 1);
-  await page.waitForFunction(offset => battleScene.mobs.getChildren().filter(m => m.getData('spawnIdx') >= offset && m.visible).length === 3, offset);
+  await page.waitForFunction(offset => battleScene?.mobs?.getChildren().filter(m => m.getData('spawnIdx') >= offset && m.visible).length === 3, offset);
   assert.deepEqual(await page.evaluate(offset => battleScene.mobs.getChildren()
     .filter(m => m.getData('spawnIdx') >= offset && m.visible).map(m => Math.round(m.getData('home'))), offset), forecast.points);
 

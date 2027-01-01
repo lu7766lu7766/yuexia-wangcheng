@@ -306,14 +306,13 @@ window.MapWorkspace=(api,stage)=>{
     if(entry?.art){
       const {url,sheet,frames}=entry.art,{s,cols}=sheet,i=frames[0]??0;
       const w=b.x2-b.x1,h=b.y2-b.y1;
-      return '<svg x="'+b.x1+'" y="'+b.y1+'" width="'+w+'" height="'+h+'" viewBox="'+(i%cols*s.w)+' '+(Math.floor(i/cols)*s.h)+' '+s.w+' '+s.h+'"><image href="'+url+'" width="'+s.w*cols+'" height="'+s.h*Math.ceil(sheet.names.length/cols)+'"/></svg>';
+      return '<svg class="foe" x="'+b.x1+'" y="'+b.y1+'" width="'+w+'" height="'+h+'" viewBox="'+(i%cols*s.w)+' '+(Math.floor(i/cols)*s.h)+' '+s.w+' '+s.h+'"><image href="'+url+'" width="'+s.w*cols+'" height="'+s.h*Math.ceil(sheet.names.length/cols)+'"/></svg>';
     }
     if(!img)return "";
     return '<image href="'+img+'" x="'+box.x1+'" y="'+box.y1+'" width="'+(box.x2-box.x1)+'" height="'+(box.y2-box.y1)+'"/>';
   }
   let recorded=null;
   function shapes(e){
-
     const chosen=selected(e),preview=drag?.preview,at=stage.seen();
     const clearance=M.isRun(e.room)&&(category==="怪"||chosen?.kind==="mob"||preview?.kind==="mob");
     let html=clearance?Clear.areas(e,e.points):"",front="";
@@ -323,7 +322,7 @@ window.MapWorkspace=(api,stage)=>{
       const sel=i===chosen,b=i.b,{x,y}=M.centre(b);
       const bare=i.kind==="wave"?(i.off?"zone off":"zone"):i.off?"mob off":i.kind==="mob"?"mob":i.lock?"locked":"outline";
       const art=i.kind==="mob"&&!i.off&&imageGhost({art:C.art(i.geo.kind)},b);
-      const shape=(art||"")+V.rect(bare+(sel?" selected":i.key===hover?.key?" hover":""),b);
+      const shape=V.rect(bare+(sel?" selected":i.key===hover?.key?" hover":""),b)+(art||"");
       if(!sel&&i.key!==hover?.key&&i.kind!=="mob"&&i.kind!=="wave"){html+=shape;continue}
       const label=i.name||M.types[i.kind]?.text(i.geo)||"";
       if(sel&&M.types[i.kind]?.handles)for(const edge of M.types[i.kind].handles){
@@ -373,12 +372,13 @@ window.MapWorkspace=(api,stage)=>{
       Object.assign(layer.style,{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
     }
     const vb=[v.x,v.y,v.w,v.h].join(" ");if(svg.getAttribute("viewBox")!==vb)svg.setAttribute("viewBox",vb);
-    if(drag?.moved)scene().invulnUntil=Math.max(scene().invulnUntil||0,scene().time.now+350);
+    scene().invulnUntil=Math.max(scene().invulnUntil||0,scene().time.now+350); /* 編輯時陷阱傷不到人，不會被送回入口、鏡頭跳走；試玩才算數 */
     if(api.busy()){if(drawn){drawn="";svg.innerHTML=""}return}
     if(drag?.moved&&drag.pointer&&inCanvas(drag.pointer)&&drag.type!=="pan"&&!drag.item?.lock){
       const p=drag.pointer,dx=p.x<r.left+28?-1:p.x>r.right-28?1:0,c=stage.cam();
       const dy=api.room().rise?(p.y<r.top+20?-1:p.y>r.bottom-20?1:0):0;
-      if(dx||dy){
+      if(!dx&&!dy)drag.inside=true;
+      if((dx||dy)&&(drag.inside||drag.type!=="new")){ /* 從右邊的面板拖進來會先擦過邊緣：進到畫面裡以後再靠邊才捲 */
         const old=[c.scrollX,c.scrollY];
         stage.scrollTo(c.scrollX+dx*570*dt,c.scrollY+dy*570*dt);
         if(old[0]!==c.scrollX||old[1]!==c.scrollY){drag.scrolled=true;recalc(drag,p)}

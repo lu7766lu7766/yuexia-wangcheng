@@ -13,11 +13,11 @@ window.MapWorkspaceView=(()=>{
 #me-tabs button{flex:1 1 auto}
 #me-workspace button[aria-pressed=true]{outline:1px solid #f3cd79;outline-offset:-2px}
 #me-object-search{margin:6px 0 4px!important}
-#me-catalog{display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px;max-height:clamp(58px,15dvh,145px);overflow:auto;scrollbar-width:thin}
-#mapedit #me-catalog button{display:flex;gap:3px;align-items:center;min-height:31px!important;cursor:grab;text-align:left}
-#me-catalog img,#me-catalog canvas{width:28px;height:25px;object-fit:contain;pointer-events:none}
-#me-catalog span{pointer-events:none}
-#me-catalog .me-icon{color:#a7d9ff;font-size:18px}
+#me-catalog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;max-height:clamp(150px,27dvh,290px);overflow:auto;scrollbar-width:thin;padding:1px}
+#mapedit #me-catalog button{display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:flex-end;min-height:68px!important;padding:4px 2px 3px!important;cursor:grab;text-align:center}
+#me-catalog img,#me-catalog canvas{width:100%;height:42px;border:0;background:radial-gradient(#3a4a78,#1a2340 75%);border-radius:4px;object-fit:contain;pointer-events:none}
+#me-catalog span{pointer-events:none;line-height:1.2}
+#me-catalog .me-icon{color:#a7d9ff;font-size:30px}
 #me-guide,#me-selection{margin-top:6px;color:#eae2cc;background:#151c32;border:1px solid #3c4867;padding:5px 7px;border-radius:4px}
 #me-guide-body{display:flex;gap:8px;align-items:center}
 #me-guide-body>canvas{width:66px;height:55px;flex:none;background:#0a1022;border-radius:3px}
@@ -49,6 +49,8 @@ window.MapWorkspaceView=(()=>{
 #me-direct-layer .hint{fill:#b8ecff}
 #me-direct-layer .danger{fill:#ffd4d0}
 #me-direct-layer image{opacity:.58}
+#me-direct-layer .foe image{opacity:1;filter:brightness(1.7)}
+#me-catalog canvas,#me-guide canvas{filter:brightness(1.7)}
 `;
   const html=`
 <h3>物件選單</h3><div id="me-tabs" aria-label="物件分類"></div>
