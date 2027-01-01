@@ -37,7 +37,8 @@ async function fallToRest(page) {
   await page.waitForFunction(() => !battleScene.quest.busy && battleScene.hero.body.blocked.down); /* 剛進房站穩了才按，不然按鍵會被吃掉 */
   await page.keyboard.down('ArrowRight'); await inRest(page); await page.keyboard.up('ArrowRight');
 }
-async function start(page) { await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'bridge'); }
+/* v96 解謎房一進門就記住復活點；這幾條驗的是「還沒有存檔點」的規則，先拿掉 */
+async function start(page) { await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'bridge'); await page.evaluate(() => { const w = Castle.world(); delete w.savepoint; delete w.lamps; syncClass(); }); }
 async function jump(page, key, at) { await page.evaluate(([k, at]) => Zones.enter(k, at), [key, at]); await inRoom(page, key); }
 /* v84 走過房間邊緣換房：按著方向鍵走到下一間 */
 /* 回傳換房那一幀的站位（之後放開方向鍵前還會多走幾步，機器忙的時候更多，不能拿來量落點） */

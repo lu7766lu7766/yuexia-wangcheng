@@ -128,7 +128,7 @@ test('v58 所有遊戲事件都對得到音效檔；檔案載不到時改用內�
     for (const k of ['hurt', 'dash', 'boom', 'jump', 'door', 'heal']) names.push(...sfxCues(k)); names.push(...sfxCues('land'), ...sfxCues('land', { hard: true }));
     return names.map(c => c[0]);
   });
-  cues.push(...CUES, ...await ok.evaluate(() => SfxWorld.allKeys())); /* 腳步、怪聲的名字是組出來的 */
+  cues.push('dove-coo', 'dove-wing', /* v96 信鳥：bird-post.js 直接放 */ ...CUES, ...await ok.evaluate(() => SfxWorld.allKeys())); /* 腳步、怪聲的名字是組出來的 */
   assert.deepEqual([...new Set(cues)].sort(), Object.keys(FILES).sort());
   await ok.waitForFunction(() => AudioSfx.loaded('swing-wrench') === SFX_FILES['swing-wrench'].n);
   assert.equal(await ok.evaluate(() => AudioSfx.loaded('swing-hammer')), 0, '別職業的聲音不必載入');

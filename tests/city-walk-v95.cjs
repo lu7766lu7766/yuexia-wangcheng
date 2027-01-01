@@ -104,6 +104,7 @@ test('資料：沒有任何升降籠；Castle.check() 為空；拿掉的代號�
     'belfry1.to-court>court', 'belfry2.to-belfry1>clockhall', 'belfry2.to-belfry3>belfry3', 'belfry3.short-belfry>court', 'belfry3.to-belfry2>belfry2(只能落下)',
     'catacomb.to-water2>water2', 'clockhall.to-belfry2>belfry2', 'court-rest.exit>court', 'court-rest.short-water>water3',
     'court.cut-belfry>belfry3(只能落下)', 'court.cut-tower>tower3(只能落下)', 'court.rest>court-rest', 'court.to-belfry>belfry1', 'court.to-tower>tower1', 'court.water>water1',
+    'outerwall.to-rampart-west>rampart', 'outerwall.to-rampart>rampart', 'rampart.to-wall-west>outerwall', 'rampart.to-wall>outerwall', /* v96 城牆外壁 */
     'rooftops.to-tower2>tower2', 'tower1.to-court>court', 'tower2.edge-back>rooftops', 'tower2.to-tower3>tower3', 'tower3.short-tower>court', 'tower3.to-tower2>tower2(只能落下)',
     'water1.to-court>court', 'water2.to-water1>catacomb', 'water2.to-water3>water3', 'water3.short-water>court-rest', 'water3.to-water2>water2(只能落下)']);
   for (const [room, at] of [['court', 'cut-water'], ['court', 'belfry'], ['tower2', 'next']]) {
