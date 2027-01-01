@@ -194,7 +194,7 @@ test('解完、演出結束、放置落地後才計時，半秒內無傷，出�
   assert.equal(await page.evaluate(() => battleScene.mobs.getChildren().filter(m => !m.getData('dead')).length), 3, '離開再回來，巡邏的怪重生（v96）');
 });
 
-test('加寬前廳的回程落點與讀檔位置正確，近落點的怪等玩家走開', { timeout: 60000 }, async t => {
+test('加寬前廳的回程落點與讀檔位置正確，進房時落點附近沒有怪', { timeout: 60000 }, async t => {
   const page = await open(t, 'builder');
   await go(page, 'hall-2', 'to-hall1');
   await next(page, 'hall-1');
@@ -207,9 +207,9 @@ test('加寬前廳的回程落點與讀檔位置正確，近落點的怪等玩�
   assert.equal(entry.mapped, entry.width);
   assert.equal(entry.actual, entry.width - 84);
   assert.equal(entry.read, entry.width - 120);
-  assert.deepEqual(entry.mobs, [1140, 990]); /* 1295 那隻貼著落點，等主角走開 */
-  await page.evaluate(() => v91.put(900));
-  await page.waitForFunction(() => battleScene.mobs.getChildren().some(m => m.getData('home') === 1295));
+  /* v98 出入口淨空（entry-calm.js）：原本貼著落點那隻改成挪遠，三隻一進房就在 */
+  assert.equal(entry.mobs.length, 3);
+  assert.ok(entry.mobs.every(x => entry.actual - x >= 300), '貼著落點 ' + JSON.stringify(entry));
 });
 
 for (const mobile of [false, true]) {

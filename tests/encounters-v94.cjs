@@ -159,22 +159,26 @@ test('最多兩隻同時預警，也不在同一瞬間起手', { timeout: 120000
   assert.ok(out.most <= 2 && out.together <= 1 && out.warns >= 8, JSON.stringify(out));
 });
 
-/* 各區一組三隻：[房, 出怪前要先記的旗標] */
-const GROUPS = [['城門', 'engine1', 'engine1'], ['大廳', 'hall-1'], ['地圖室', 'map-4', 'map-4'], ['分揀室', 'sort-1'], ['回信室', 'reply-1'], ['疊石庭', 'stack-1'], ['畫廊', 'frames-1'], ['巨人廳', 'giant-1']];
+/* 各區一組三隻：[區, 房, 出怪前要先記的旗標, 從哪個口進]。
+   大廳指定從城門側的左緣走進來：預設落點是守衛門口、正在這組怪中間，v98 起怪不准貼著落點（entry-calm.js），
+   三隻只能擠到另一端，量到的就不是原本那組隊形了 */
+const GROUPS = [['城門', 'engine1', 'engine1'], ['大廳', 'hall-1', '', 'to-square'], ['地圖室', 'map-4', 'map-4'], ['分揀室', 'sort-1'], ['回信室', 'reply-1'], ['疊石庭', 'stack-1'], ['畫廊', 'frames-1'], ['巨人廳', 'giant-1']];
 const table = [];
 for (const job of ['builder', 'mechanic', 'appraiser']) {
   test(`${job} 初始武器打各區一組：不會倒，6～12 秒上下、掉 10～25% 血上下`, { timeout: 400000 }, async t => {
     const page = await open(t, job);
     const rows = [];
-    for (const [zone, key, flag] of GROUPS) {
+    /* 每組量三次取平均：單次起伏有 ±0.4 秒、扣血差一下就是 12%，貼著門檻時會時過時不過 */
+    for (let round = 0; round < 3; round++) for (const [zone, key, flag, at] of GROUPS) {
       await page.evaluate(([key, flag]) => {
         S.hero.lv = 1; S.hero.xp = 0;
         const w = zoneWorld(Castle.zoneOf(key)); if (flag && !w.solved.includes(flag)) w.solved.push(flag);
       }, [key, flag || '']);
       await go(page, 'trunk-hall');
-      await go(page, key);
+      await go(page, key, at);
       await page.evaluate(() => { const s = battleScene; s.maxhp = heroMaxHp(s.gear); s.hp = s.maxhp; s.mana = 100; });
-      await page.waitForFunction(() => !battleScene.mobs.getChildren().some(m => battleScene.time.now < m.getData('appearUntil')), null, { timeout: 20000 });
+      /* 剛進房的怪先站著不動（entry-calm.js）：這條量的是打起來的平衡，等牠們會動了再開打 */
+      await page.waitForFunction(() => battleScene.time.now >= (battleScene.quest.calmUntil || 0) && !battleScene.mobs.getChildren().some(m => battleScene.time.now < m.getData('appearUntil')), null, { timeout: 20000 });
       const out = await battle(page);
       rows.push({ zone, key, job, ...out });
     }

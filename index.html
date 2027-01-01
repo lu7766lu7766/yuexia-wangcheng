@@ -7,28 +7,28 @@
 <meta name="apple-mobile-web-app-title" content="雲城協奏曲">
 <meta name="theme-color" content="#070b1e">
 <!-- 線上存檔：Google 登入完跳回來時，網址上的憑證要在任何程式讀網址之前拿走，這支一定要排第一 -->
-<script src="js/core/cloud-return.js?v=97"></script>
+<script src="js/core/cloud-return.js?v=98"></script>
 <meta name="description" content="哥德城堡探索課程遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
-<link rel="manifest" href="manifest.webmanifest?v=97">
+<link rel="manifest" href="manifest.webmanifest?v=98">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/hd94/ui/app-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/hd94/ui/app-180.png">
 <link rel="preload" href="assets/hd97/font/wangcheng-serif-900.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=97">
-<link rel="stylesheet" href="css/style-touch.css?v=97">
-<link rel="stylesheet" href="css/style-fit.css?v=97">
-<link rel="stylesheet" href="css/style-stage.css?v=97">
-<link rel="stylesheet" href="css/style-menus.css?v=97">
-<link rel="stylesheet" href="css/style-guard.css?v=97">
-<link rel="stylesheet" href="css/style-quest.css?v=97">
-<link rel="stylesheet" href="assets/hd94/ui/art.css?v=97">
-<link rel="stylesheet" href="css/ui-v94.css?v=97">
-<link rel="stylesheet" href="css/story.css?v=97">
-<link rel="stylesheet" href="css/menu-v97.css?v=97">
-<link rel="stylesheet" href="css/ui-v97.css?v=97">
-<link rel="stylesheet" href="css/ui-v95.css?v=97">
-<link rel="stylesheet" href="css/talents.css?v=97">
-<link rel="stylesheet" href="css/cloud.css?v=97">
+<link rel="stylesheet" href="css/style.css?v=98">
+<link rel="stylesheet" href="css/style-touch.css?v=98">
+<link rel="stylesheet" href="css/style-fit.css?v=98">
+<link rel="stylesheet" href="css/style-stage.css?v=98">
+<link rel="stylesheet" href="css/style-menus.css?v=98">
+<link rel="stylesheet" href="css/style-guard.css?v=98">
+<link rel="stylesheet" href="css/style-quest.css?v=98">
+<link rel="stylesheet" href="assets/hd94/ui/art.css?v=98">
+<link rel="stylesheet" href="css/ui-v94.css?v=98">
+<link rel="stylesheet" href="css/story.css?v=98">
+<link rel="stylesheet" href="css/menu-v97.css?v=98">
+<link rel="stylesheet" href="css/ui-v97.css?v=98">
+<link rel="stylesheet" href="css/ui-v95.css?v=98">
+<link rel="stylesheet" href="css/talents.css?v=98">
+<link rel="stylesheet" href="css/cloud.css?v=98">
 <script>
 /* SW 更新救援（內嵌版）：卡舊版的手機載到的是舊 pwa.js、沒有自動更新邏輯，
    但導覽請求網路優先、這段一定是新版。主動查更新，接管時保留目前遊戲畫面。 */
@@ -572,178 +572,179 @@ if ("serviceWorker" in navigator) {
  <form method="dialog"><button type="button" id="updateReload" onclick="location.reload()">重新整理</button> <button type="submit">我知道了</button></form>
 </dialog>
 <script>addEventListener("error",function(e){if(e.target&&e.target.dataset&&"part" in e.target.dataset)window.lostPart=e.target.src},true)</script>
-<script src="assets/phaser.min.js?v=97"></script>
-<script src="js/story/prologue.js?v=97"></script>
-<script src="js/story/story.js?v=97"></script>
-<script src="js/story/lesson-boss-bank.js?v=97" data-part></script>
-<script src="js/story/lesson-rooms-a.js?v=97" data-part></script>
-<script src="js/story/lesson-rooms-b.js?v=97" data-part></script>
-<script src="js/story/lesson.js?v=97"></script>
-<script src="js/hero/gear.js?v=97"></script>
-<script src="js/hero/hats.js?v=97"></script>
-<script src="js/hero/level.js?v=97"></script>
-<script src="js/hero/talents.js?v=97"></script>
-<script src="js/hero/temper.js?v=97"></script>
-<script src="js/story/teacher.js?v=97"></script>
-<script src="js/core/slots.js?v=97"></script>
-<script src="js/ui/qr.js?v=97"></script>
-<script src="js/core/pass.js?v=97"></script>
-<script src="js/story/gates.js?v=97"></script>
-<script src="js/foes/quest-rooms.js?v=97"></script>
-<script src="js/foes/danger.js?v=97"></script>
-<script src="js/foes/quest-foes.js?v=97"></script>
-<script src="js/foes/quest-foes-ink.js?v=97" data-part></script>
-<script src="js/foes/quest-foes-ch1.js?v=97" data-part></script>
-<script src="js/foes/quest-giant.js?v=97"></script>
-<script src="js/core/power.js?v=97"></script>
-<script src="js/core/sharp.js?v=97"></script>
-<script src="js/core/loop-guard.js?v=97"></script>
-<script src="js/hero/hero-pack.js?v=97"></script>
-<script id="gameScript" src="js/core/game.js?v=97"></script>
-<script src="js/audio/game-audio.js?v=97"></script>
-<script src="js/ui/game-ui.js?v=97"></script>
-<script src="js/hero/game-equip.js?v=97"></script>
-<script src="js/core/boot-wait.js?v=97"></script>
-<script src="js/core/game-class.js?v=97"></script>
-<script src="js/hero/game-hero.js?v=97"></script>
-<script src="js/core/game-run.js?v=97"></script>
-<script src="js/core/game-controls.js?v=97"></script>
-<script src="js/ui/game-art.js?v=97"></script>
-<script src="js/core/game-scene.js?v=97"></script>
-<script src="js/core/game-scene-preload.js?v=97" data-part></script>
-<script src="js/core/game-scene-spawn.js?v=97" data-part></script>
-<script src="js/core/game-scene-use.js?v=97" data-part></script>
-<script src="js/hero/game-scene-move.js?v=97" data-part></script>
-<script src="js/core/game-scene-assets.js?v=97"></script>
-<script src="js/hero/game-scene-hero.js?v=97"></script>
-<script src="js/hero/game-scene-fx.js?v=97"></script>
-<script src="js/hero/game-scene-forms.js?v=97"></script>
-<script src="js/hero/game-scene-ultimate.js?v=97"></script>
-<script src="js/hero/game-scene-melee.js?v=97"></script>
-<script src="js/hero/game-scene-combat.js?v=97"></script>
-<script src="js/hero/game-scene-shots.js?v=97" data-part></script>
-<script src="js/core/game-events.js?v=97"></script>
-<script src="js/hero/hurtbox.js?v=97"></script>
-<script src="js/core/savelamp.js?v=97"></script>
-<script src="js/hero/herodown.js?v=97"></script>
-<script src="js/hero/thief-slash.js?v=97"></script>
-<script src="js/foes/boss.js?v=97"></script>
-<script src="js/foes/boss-answer.js?v=97" data-part></script>
-<script src="js/foes/quest-quiz.js?v=97" data-part></script>
-<script src="js/foes/quest-ui.js?v=97" data-part></script>
-<script src="js/foes/quest.js?v=97"></script>
-<script src="js/rooms/castle.js?v=97"></script>
-<script src="js/rooms/castle-save.js?v=97" data-part></script>
-<script src="js/rooms/castle-textures.js?v=97" data-part></script>
-<script src="js/puzzles/carry.js?v=97"></script>
-<script src="js/rooms/spring.js?v=97"></script>
-<script src="js/core/safearea.js?v=97"></script>
-<script src="js/rooms/zones.js?v=97"></script>
-<script src="js/rooms/zone-parts.js?v=97" data-part></script>
-<script src="js/rooms/zone-room.js?v=97" data-part></script>
-<script src="js/rooms/zone-room-route.js?v=97" data-part></script>
-<script src="js/rooms/zone-room-view.js?v=97" data-part></script>
-<script src="js/zones/zones-city.js?v=97" data-part></script>
-<script src="js/rooms/passage.js?v=97"></script>
-<script src="js/rooms/passage-build.js?v=97" data-part></script>
-<script src="js/rooms/barrier.js?v=97"></script>
-<script src="js/rooms/edge-wall.js?v=97"></script>
-<script src="js/rooms/edge-brake.js?v=97"></script>
-<script src="js/ui/hud-fade.js?v=97"></script>
-<script src="js/rooms/zone-reset.js?v=97"></script>
-<script src="js/rooms/zone-puzzle.js?v=97"></script>
-<script src="js/rooms/zone-guard.js?v=97"></script>
-<script src="js/foes/boss-nameless.js?v=97"></script>
-<script src="js/zones/zones-rooms.js?v=97"></script>
-<script src="js/zones/zones-rooms-water.js?v=97" data-part></script>
-<script src="js/zones/zones-rooms-clock.js?v=97" data-part></script>
-<script src="js/zones/zones-square.js?v=97"></script>
-<script src="js/rooms/trunk.js?v=97"></script>
-<script src="js/rooms/pier.js?v=97"></script>
-<script src="js/story/lantern.js?v=97"></script>
-<script src="js/story/story-beats.js?v=97"></script>
-<script src="js/puzzles/puzzle-pipes.js?v=97"></script>
-<script src="js/zones/zone-hall-pipes.js?v=97"></script>
-<script src="js/zones/zone-hall.js?v=97"></script>
-<script src="js/fields/run-parts.js?v=97"></script>
-<script src="js/puzzles/bird-post.js?v=97"></script>
-<script src="js/fields/zone-hall-run.js?v=97"></script>
-<script src="js/fields/zone-city-run.js?v=97"></script>
-<script src="js/fields/zone-field.js?v=97"></script>
-<script src="js/fields/zone-field-hall.js?v=97"></script>
-<script src="js/puzzles/puzzle-rails-rooms.js?v=97" data-part></script>
-<script src="js/puzzles/puzzle-rails-draw.js?v=97" data-part></script>
-<script src="js/puzzles/puzzle-rails.js?v=97"></script>
-<script src="js/zones/zone-map.js?v=97"></script>
-<script src="js/zones/zone-map-rails.js?v=97" data-part></script>
-<script src="js/zones/zone-map-rooms.js?v=97" data-part></script>
-<script src="js/fields/zone-map-run.js?v=97"></script>
-<script src="js/fields/zone-field-map.js?v=97"></script>
-<script src="js/puzzles/puzzle-belts.js?v=97"></script>
-<script src="js/zones/zone-sort-view.js?v=97"></script>
-<script src="js/zones/zone-sort.js?v=97"></script>
-<script src="js/zones/zone-b-parts.js?v=97"></script>
-<script src="js/fields/zone-sort-run.js?v=97"></script>
-<script src="js/fields/zone-field-sort.js?v=97"></script>
-<script src="js/puzzles/puzzle-gates-rooms.js?v=97" data-part></script>
-<script src="js/puzzles/puzzle-gates.js?v=97"></script>
-<script src="js/zones/zone-reply.js?v=97"></script>
-<script src="js/zones/zone-reply-view.js?v=97" data-part></script>
-<script src="js/zones/zone-reply-rooms.js?v=97" data-part></script>
-<script src="js/fields/zone-reply-run.js?v=97"></script>
-<script src="js/fields/zone-field-reply.js?v=97"></script>
-<script src="js/puzzles/puzzle-stack.js?v=97"></script>
-<script src="js/zones/zone-stack.js?v=97"></script>
-<script src="js/puzzles/puzzle-giant-rooms.js?v=97" data-part></script>
-<script src="js/puzzles/puzzle-giant-draw.js?v=97" data-part></script>
-<script src="js/puzzles/puzzle-giant.js?v=97"></script>
-<script src="js/puzzles/puzzle-frames-draw.js?v=97" data-part></script>
-<script src="js/puzzles/puzzle-frames.js?v=97"></script>
-<script src="js/puzzles/ch1-board-stack.js?v=97" data-part></script>
-<script src="js/puzzles/ch1-board-giant.js?v=97" data-part></script>
-<script src="js/puzzles/ch1-board.js?v=97"></script>
-<script src="js/puzzles/ch1-board-view.js?v=97"></script>
-<script src="js/zones/zone-frames-view.js?v=97"></script>
-<script src="js/zones/zone-frames-board.js?v=97" data-part></script>
-<script src="js/zones/zone-frames.js?v=97"></script>
-<script src="js/zones/zone-giant-view.js?v=97"></script>
-<script src="js/zones/zone-giant.js?v=97"></script>
-<script src="js/zones/zone-ch1.js?v=97"></script>
-<script src="js/zones/ch1-common.js?v=97"></script>
-<script src="js/fields/zone-ch1-run-view.js?v=97"></script>
-<script src="js/fields/zone-ch1-run.js?v=97"></script>
-<script src="js/fields/zone-ch1-teach.js?v=97"></script>
-<script src="js/fields/zone-field-ch1.js?v=97"></script>
-<script src="js/rooms/castle-grid.js?v=97"></script>
-<script src="js/rooms/castle-map-route.js?v=97" data-part></script>
-<script src="js/rooms/castle-map-mini.js?v=97" data-part></script>
-<script src="js/rooms/castle-map.js?v=97"></script>
-<script src="js/ui/proof.js?v=97"></script>
-<script src="js/hero/jobs.js?v=97"></script>
-<script src="js/core/world.js?v=97"></script>
-<script src="js/core/scene.js?v=97"></script>
-<script src="js/story/intro.js?v=97"></script>
-<script src="js/foes/foes.js?v=97"></script>
-<script src="js/foes/foes-more-art.js?v=97"></script>
-<script src="js/foes/foes-more.js?v=97"></script>
-<script src="js/foes/foes-more-scene.js?v=97" data-part></script>
-<script src="js/foes/encounters.js?v=97"></script>
-<script src="js/foes/run-packs.js?v=97"></script>
-<script src="map-edits.js?v=97"></script>
-<script src="js/foes/flinch.js?v=97"></script>
-<script src="js/foes/difficulty.js?v=97"></script>
-<script src="js/foes/weakness.js?v=97"></script>
-<script src="js/audio/music.js?v=97"></script>
-<script src="js/audio/sfx-world.js?v=97"></script>
-<script src="js/audio/ambience.js?v=97"></script>
-<script src="js/ui/lore.js?v=97"></script>
-<script src="js/ui/ui-v94.js?v=97"></script>
-<script src="js/ui/ui-v97.js?v=97"></script>
-<script src="js/ui/menu-nav.js?v=97"></script>
-<script src="js/hero/treasure.js?v=97"></script>
-<script src="js/core/playtime.js?v=97"></script>
-<script src="js/ui/cloud-entry.js?v=97" data-lazy="js/core/cloud-config.js js/core/cloud-plan.js js/core/cloud.js js/ui/cloud-ui.js"></script>
-<script src="pwa.js?v=97"></script>
+<script src="assets/phaser.min.js?v=98"></script>
+<script src="js/story/prologue.js?v=98"></script>
+<script src="js/story/story.js?v=98"></script>
+<script src="js/story/lesson-boss-bank.js?v=98" data-part></script>
+<script src="js/story/lesson-rooms-a.js?v=98" data-part></script>
+<script src="js/story/lesson-rooms-b.js?v=98" data-part></script>
+<script src="js/story/lesson.js?v=98"></script>
+<script src="js/hero/gear.js?v=98"></script>
+<script src="js/hero/hats.js?v=98"></script>
+<script src="js/hero/level.js?v=98"></script>
+<script src="js/hero/talents.js?v=98"></script>
+<script src="js/hero/temper.js?v=98"></script>
+<script src="js/story/teacher.js?v=98"></script>
+<script src="js/core/slots.js?v=98"></script>
+<script src="js/ui/qr.js?v=98"></script>
+<script src="js/core/pass.js?v=98"></script>
+<script src="js/story/gates.js?v=98"></script>
+<script src="js/foes/quest-rooms.js?v=98"></script>
+<script src="js/foes/danger.js?v=98"></script>
+<script src="js/foes/quest-foes.js?v=98"></script>
+<script src="js/foes/quest-foes-ink.js?v=98" data-part></script>
+<script src="js/foes/quest-foes-ch1.js?v=98" data-part></script>
+<script src="js/foes/quest-giant.js?v=98"></script>
+<script src="js/core/power.js?v=98"></script>
+<script src="js/core/sharp.js?v=98"></script>
+<script src="js/core/loop-guard.js?v=98"></script>
+<script src="js/hero/hero-pack.js?v=98"></script>
+<script id="gameScript" src="js/core/game.js?v=98"></script>
+<script src="js/audio/game-audio.js?v=98"></script>
+<script src="js/ui/game-ui.js?v=98"></script>
+<script src="js/hero/game-equip.js?v=98"></script>
+<script src="js/core/boot-wait.js?v=98"></script>
+<script src="js/core/game-class.js?v=98"></script>
+<script src="js/hero/game-hero.js?v=98"></script>
+<script src="js/core/game-run.js?v=98"></script>
+<script src="js/core/game-controls.js?v=98"></script>
+<script src="js/ui/game-art.js?v=98"></script>
+<script src="js/core/game-scene.js?v=98"></script>
+<script src="js/core/game-scene-preload.js?v=98" data-part></script>
+<script src="js/core/game-scene-spawn.js?v=98" data-part></script>
+<script src="js/core/game-scene-use.js?v=98" data-part></script>
+<script src="js/hero/game-scene-move.js?v=98" data-part></script>
+<script src="js/core/game-scene-assets.js?v=98"></script>
+<script src="js/hero/game-scene-hero.js?v=98"></script>
+<script src="js/hero/game-scene-fx.js?v=98"></script>
+<script src="js/hero/game-scene-forms.js?v=98"></script>
+<script src="js/hero/game-scene-ultimate.js?v=98"></script>
+<script src="js/hero/game-scene-melee.js?v=98"></script>
+<script src="js/hero/game-scene-combat.js?v=98"></script>
+<script src="js/hero/game-scene-shots.js?v=98" data-part></script>
+<script src="js/core/game-events.js?v=98"></script>
+<script src="js/hero/hurtbox.js?v=98"></script>
+<script src="js/core/savelamp.js?v=98"></script>
+<script src="js/hero/herodown.js?v=98"></script>
+<script src="js/hero/thief-slash.js?v=98"></script>
+<script src="js/foes/boss.js?v=98"></script>
+<script src="js/foes/boss-answer.js?v=98" data-part></script>
+<script src="js/foes/quest-quiz.js?v=98" data-part></script>
+<script src="js/foes/quest-ui.js?v=98" data-part></script>
+<script src="js/foes/quest.js?v=98"></script>
+<script src="js/rooms/castle.js?v=98"></script>
+<script src="js/rooms/castle-save.js?v=98" data-part></script>
+<script src="js/rooms/castle-textures.js?v=98" data-part></script>
+<script src="js/puzzles/carry.js?v=98"></script>
+<script src="js/rooms/spring.js?v=98"></script>
+<script src="js/core/safearea.js?v=98"></script>
+<script src="js/rooms/zones.js?v=98"></script>
+<script src="js/rooms/zone-parts.js?v=98" data-part></script>
+<script src="js/rooms/zone-room.js?v=98" data-part></script>
+<script src="js/rooms/zone-room-route.js?v=98" data-part></script>
+<script src="js/rooms/zone-room-view.js?v=98" data-part></script>
+<script src="js/zones/zones-city.js?v=98" data-part></script>
+<script src="js/rooms/passage.js?v=98"></script>
+<script src="js/rooms/passage-build.js?v=98" data-part></script>
+<script src="js/rooms/barrier.js?v=98"></script>
+<script src="js/rooms/edge-wall.js?v=98"></script>
+<script src="js/rooms/edge-brake.js?v=98"></script>
+<script src="js/ui/hud-fade.js?v=98"></script>
+<script src="js/rooms/zone-reset.js?v=98"></script>
+<script src="js/rooms/zone-puzzle.js?v=98"></script>
+<script src="js/rooms/zone-guard.js?v=98"></script>
+<script src="js/foes/boss-nameless.js?v=98"></script>
+<script src="js/zones/zones-rooms.js?v=98"></script>
+<script src="js/zones/zones-rooms-water.js?v=98" data-part></script>
+<script src="js/zones/zones-rooms-clock.js?v=98" data-part></script>
+<script src="js/zones/zones-square.js?v=98"></script>
+<script src="js/rooms/trunk.js?v=98"></script>
+<script src="js/rooms/pier.js?v=98"></script>
+<script src="js/story/lantern.js?v=98"></script>
+<script src="js/story/story-beats.js?v=98"></script>
+<script src="js/puzzles/puzzle-pipes.js?v=98"></script>
+<script src="js/zones/zone-hall-pipes.js?v=98"></script>
+<script src="js/zones/zone-hall.js?v=98"></script>
+<script src="js/fields/run-parts.js?v=98"></script>
+<script src="js/puzzles/bird-post.js?v=98"></script>
+<script src="js/fields/zone-hall-run.js?v=98"></script>
+<script src="js/fields/zone-city-run.js?v=98"></script>
+<script src="js/fields/zone-field.js?v=98"></script>
+<script src="js/fields/zone-field-hall.js?v=98"></script>
+<script src="js/puzzles/puzzle-rails-rooms.js?v=98" data-part></script>
+<script src="js/puzzles/puzzle-rails-draw.js?v=98" data-part></script>
+<script src="js/puzzles/puzzle-rails.js?v=98"></script>
+<script src="js/zones/zone-map.js?v=98"></script>
+<script src="js/zones/zone-map-rails.js?v=98" data-part></script>
+<script src="js/zones/zone-map-rooms.js?v=98" data-part></script>
+<script src="js/fields/zone-map-run.js?v=98"></script>
+<script src="js/fields/zone-field-map.js?v=98"></script>
+<script src="js/puzzles/puzzle-belts.js?v=98"></script>
+<script src="js/zones/zone-sort-view.js?v=98"></script>
+<script src="js/zones/zone-sort.js?v=98"></script>
+<script src="js/zones/zone-b-parts.js?v=98"></script>
+<script src="js/fields/zone-sort-run.js?v=98"></script>
+<script src="js/fields/zone-field-sort.js?v=98"></script>
+<script src="js/puzzles/puzzle-gates-rooms.js?v=98" data-part></script>
+<script src="js/puzzles/puzzle-gates.js?v=98"></script>
+<script src="js/zones/zone-reply.js?v=98"></script>
+<script src="js/zones/zone-reply-view.js?v=98" data-part></script>
+<script src="js/zones/zone-reply-rooms.js?v=98" data-part></script>
+<script src="js/fields/zone-reply-run.js?v=98"></script>
+<script src="js/fields/zone-field-reply.js?v=98"></script>
+<script src="js/puzzles/puzzle-stack.js?v=98"></script>
+<script src="js/zones/zone-stack.js?v=98"></script>
+<script src="js/puzzles/puzzle-giant-rooms.js?v=98" data-part></script>
+<script src="js/puzzles/puzzle-giant-draw.js?v=98" data-part></script>
+<script src="js/puzzles/puzzle-giant.js?v=98"></script>
+<script src="js/puzzles/puzzle-frames-draw.js?v=98" data-part></script>
+<script src="js/puzzles/puzzle-frames.js?v=98"></script>
+<script src="js/puzzles/ch1-board-stack.js?v=98" data-part></script>
+<script src="js/puzzles/ch1-board-giant.js?v=98" data-part></script>
+<script src="js/puzzles/ch1-board.js?v=98"></script>
+<script src="js/puzzles/ch1-board-view.js?v=98"></script>
+<script src="js/zones/zone-frames-view.js?v=98"></script>
+<script src="js/zones/zone-frames-board.js?v=98" data-part></script>
+<script src="js/zones/zone-frames.js?v=98"></script>
+<script src="js/zones/zone-giant-view.js?v=98"></script>
+<script src="js/zones/zone-giant.js?v=98"></script>
+<script src="js/zones/zone-ch1.js?v=98"></script>
+<script src="js/zones/ch1-common.js?v=98"></script>
+<script src="js/fields/zone-ch1-run-view.js?v=98"></script>
+<script src="js/fields/zone-ch1-run.js?v=98"></script>
+<script src="js/fields/zone-ch1-teach.js?v=98"></script>
+<script src="js/fields/zone-field-ch1.js?v=98"></script>
+<script src="js/rooms/castle-grid.js?v=98"></script>
+<script src="js/rooms/castle-map-route.js?v=98" data-part></script>
+<script src="js/rooms/castle-map-mini.js?v=98" data-part></script>
+<script src="js/rooms/castle-map.js?v=98"></script>
+<script src="js/ui/proof.js?v=98"></script>
+<script src="js/hero/jobs.js?v=98"></script>
+<script src="js/core/world.js?v=98"></script>
+<script src="js/core/scene.js?v=98"></script>
+<script src="js/story/intro.js?v=98"></script>
+<script src="js/foes/foes.js?v=98"></script>
+<script src="js/foes/foes-more-art.js?v=98"></script>
+<script src="js/foes/foes-more.js?v=98"></script>
+<script src="js/foes/foes-more-scene.js?v=98" data-part></script>
+<script src="js/foes/encounters.js?v=98"></script>
+<script src="js/foes/run-packs.js?v=98"></script>
+<script src="map-edits.js?v=98"></script>
+<script src="js/foes/flinch.js?v=98"></script>
+<script src="js/foes/entry-calm.js?v=98"></script>
+<script src="js/foes/difficulty.js?v=98"></script>
+<script src="js/foes/weakness.js?v=98"></script>
+<script src="js/audio/music.js?v=98"></script>
+<script src="js/audio/sfx-world.js?v=98"></script>
+<script src="js/audio/ambience.js?v=98"></script>
+<script src="js/ui/lore.js?v=98"></script>
+<script src="js/ui/ui-v94.js?v=98"></script>
+<script src="js/ui/ui-v97.js?v=98"></script>
+<script src="js/ui/menu-nav.js?v=98"></script>
+<script src="js/hero/treasure.js?v=98"></script>
+<script src="js/core/playtime.js?v=98"></script>
+<script src="js/ui/cloud-entry.js?v=98" data-lazy="js/core/cloud-config.js js/core/cloud-plan.js js/core/cloud.js js/ui/cloud-ui.js"></script>
+<script src="pwa.js?v=98"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){

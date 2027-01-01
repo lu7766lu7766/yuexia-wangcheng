@@ -138,9 +138,9 @@ test('手機 844×390 觸控：從入口走，搖桿上推拿獸印、按「狼�
   assert.deepEqual(await pedestal(page), { usable: false, mark: 'seen' });
   await walkTouch(page, 620);
   await shot(page, 'mobile-1-before');
-  /* 真的玩時鑰匙在別房拿到，回前庭門前的骷髏已經不在；這裡直接給鑰匙，所以把牠收掉 */
-  assert.equal(await run(page, () => battleScene.mobs.getChildren().some(m => m.active && m.x < 1100)), true, '還沒拿鑰匙：門前有骷髏');
-  await run(page, () => { for (const m of battleScene.mobs.getChildren()) if (m.x < 1100) m.disableBody(true, true); battleScene.quest.giveKey('drop'); });
+  /* v98 出入口淨空（entry-calm.js）：內門和鐘樓缺口是出入口，原本守在門前的骷髏改站右邊 */
+  assert.equal(await run(page, () => battleScene.mobs.getChildren().some(m => m.active && m.x < 1100)), false, '內門前不該有怪');
+  await run(page, () => battleScene.quest.giveKey('drop'));
   await page.waitForTimeout(260); await shot(page, 'mobile-2-rising');
   await raised(page); await walkTouch(page, 795);
   await stick(page, 0, -75, () => battleScene.quest.phase === 'scene' || !battleScene.quest.thing('ability-wolf').use);

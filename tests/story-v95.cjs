@@ -119,8 +119,10 @@ for (const [name, size] of Object.entries(SIZES)) test(`提燈少女 ${name}：�
 test('提燈少女：有醒著的怪時不打斷；略過鈕與 Esc；講到一半換房就收掉', { timeout: 180000 }, async t => {
   const page = await open(t); await inGame(page);
   await enterZone(page, 'pro-01', 'bridge');
-  await wait(page, () => battleScene.mobs.getChildren().some(m => m.body?.enable && !m.getData('dead') && Math.abs(m.x - battleScene.hero.x) < Lantern.CLEAR)); /* 橋上本來就有怪 */
-  await page.evaluate(() => { battleScene.invulnUntil = 1e9; }); await page.waitForTimeout(2000);
+  /* 橋上本來就有怪；v98 出入口淨空（entry-calm.js）之後牠們離入口超過 500，主角走近了才算「附近有怪」 */
+  await page.evaluate(() => { const s = battleScene, m = s.mobs.getChildren().find(m => m.body?.enable && !m.getData('dead')); s.invulnUntil = 1e9; s.hero.setPosition(m.x - 250, s.hero.y); s.syncHeroBody(); });
+  await wait(page, () => battleScene.mobs.getChildren().some(m => m.body?.enable && !m.getData('dead') && Math.abs(m.x - battleScene.hero.x) < Lantern.CLEAR));
+  await page.waitForTimeout(2000);
   assert.deepEqual(await page.evaluate(() => [QuestUi.mode, !!Lantern.actorNow]), ['', false]);
   await page.evaluate(() => battleScene.mobs.getChildren().forEach(m => { m.body.enable = false; m.setVisible(false); }));
   await speaking(page);
