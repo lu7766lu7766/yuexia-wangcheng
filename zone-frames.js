@@ -904,7 +904,7 @@
     goalAsk:"目標：通過缺角畫框的考驗",goalFight:"目標：打倒缺角畫框",goalWon:"缺角畫框倒下了",goalBattle:"目標：打倒缺角畫框"};
   const NOTES=["href 寫目標檔名，中文檔名合法；404 是伺服器說找不到","<img> 無結尾標籤；純裝飾圖寫 alt=\"\"","<a> 包住 <img>，按圖就走","target=\"_blank\" 開新分頁，原頁還在"];
   function framesGuardData(){
-    const d=guardData("pro-02",{platforms:PLATFORMS,exit:90,startX:190,candles:[1060,110],talk:TALK,quiz:[QUIZ],result:RESULT,scene:{center:null,plinth:null},
+    const d=guardData("pro-02",{platforms:PLATFORMS,exit:90,startX:190,candles:[1060,110],talk:TALK,quiz:[QUIZ],result:RESULT,scene:{center:null,plinth:null,bossFace:"assets/hd97/portrait/guard-frame-head.webp"},
       guard:{bg:"f-bg-gal-front",exit:["frames-8","to-guard"],after:["回迴廊看看","frames-8","to-guard"],notes:NOTES,doorName:"房"}});
     Object.assign(d,{id:ZID,name:"懸門畫廊",barTitle:"缺角畫框",cluePrefix:"懸門畫廊・"});
     d.boss=ch1GuardBoss("frame",{left:240,right:930}); /* 招式與圖見 quest-foes.js、foes.js */

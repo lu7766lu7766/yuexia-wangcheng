@@ -9,6 +9,12 @@ const STORY_BEATS=[
   /* 城門 */
   {id:"gate-note",area:"pro-01",rooms:["court"],kind:"note",x:185,
     lines:["大門從裡面鎖死了。老守門人不敢開，我只好翻牆。","要是你跟來了，別學我。照規矩，把三把鑰匙找齊。","——羅恩"]},
+  {id:"gate-roof",area:"pro-01",rooms:["rooftops"],kind:"note",x:385,
+    lines:["從屋頂往裡走，整條街看不到一個人。桌上的湯還擺著。","我說三天就回來。今天已經是第四天了。","——羅恩"]},
+  {id:"gate-tomb",area:"pro-01",rooms:["catacomb"],kind:"note",x:660,
+    lines:["這些石棺裡沒有人，裝的全是沒人領的信。","最舊的那一格空了，灰塵上留著手印。很小的手。","——羅恩"]},
+  {id:"gate-hum",area:"pro-01",rooms:["clockhall"],kind:"voice",sound:"murmur",
+    lines:["齒輪後面有人哼歌。師父修東西的時候，哼的就是這一首。","你喊了一聲。歌停了，只剩齒輪在轉。"]},
   {id:"gate-quake",area:"pro-01",rooms:["tower3","belfry3"],kind:"quake",
     lines:["腳下猛地一沉，城又掉了一截。","從這裡看得見家鄉的燈火。比昨天近多了。"]},
   {id:"gate-shadow",area:"pro-01",rooms:["engine1"],kind:"shadow",

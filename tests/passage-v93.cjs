@@ -818,7 +818,7 @@ test('返修11 霧牆照 band 畫：高低兩道霧各蓋各的高度', { timeou
   /* 照實際畫出來的像素量：同一個靜止畫面，只開這一道霧和全關掉比較左緣那一條 */
   await page.waitForTimeout(600); await run(page, () => battleScene.scene.pause());
   const column = async show => {
-    await run(page, show => { for (const f of battleScene.quest.fogWalls) f.sprite.setVisible(f.id === show); }, show);
+    await run(page, show => { for (const f of battleScene.quest.fogWalls) f.sprite.setVisible(f.id === show); Power._drawn = 0; /* v97 場面停著時半秒才重畫一次：要它馬上畫 */ }, show);
     await page.waitForTimeout(150);
     const png = (await page.locator('canvas').first().screenshot()).toString('base64');
     return run(page, async png => { const im = new Image(); im.src = 'data:image/png;base64,' + png; await im.decode();

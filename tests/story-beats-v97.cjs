@@ -59,17 +59,13 @@ test('資料：每區至少四點、每次最多三句、每句短、沒有網�
   }
 });
 
-test('資料：走主線（除了城門）兩個劇情點之間不超過四間', () => {
+test('資料：走主線兩個劇情點之間不超過四間', () => {
   for (const [zone, routes] of Object.entries(ROUTES)) for (const route of routes) assert.ok(widest(zone, route) <= 4, `${zone} ${widest(zone, route)}：${route.join(' ')}`);
 });
 
-/* 已知缺口：城門三條支路順序任選，定稿只給三句台詞，最寬會隔 10 間，沒有達到「最多四間」。
-   地下墓道、城牆屋脊、大鐘機房各補一句就排得進四間；補了以後把 CITY_GAP 改成 4。這裡先擋住它變得更寬。 */
-const CITY_GAP = 10;
-test(`資料：城門走主線的最寬間隔沒有變寬（已知缺口：${CITY_GAP} 間，規定是 4 間）`, t => {
-  const worst = Math.max(...CITY_ROUTES.map(r => widest('pro-01', r)));
-  t.diagnostic('城門最寬間隔 ' + worst + ' 間，規定 4 間');
-  assert.ok(worst <= CITY_GAP, '最寬 ' + worst + ' 間');
+/* 城門三條支路順序任選：六種順序都要守住 */
+test('資料：城門三條支路不管先走哪條，兩個劇情點之間都不超過四間', () => {
+  for (const r of CITY_ROUTES) assert.ok(widest('pro-01', r) <= 4, `${widest('pro-01', r)}：${r.join(' ')}`);
 });
 
 /* ---------- 瀏覽器 ---------- */
