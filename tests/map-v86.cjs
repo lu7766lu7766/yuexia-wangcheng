@@ -135,7 +135,7 @@ test('v86 地圖室：全 10 房註冊、分區檢查、離線清單、無網頁
     const filtered = Castle.validZoneSave({ puzzle: { 'map-4': saved } }, 'pro-03').puzzle['map-4'];
     const loaded = MapRailsAdapter.load(4, filtered, { setIndex: 1 });
     return {
-      check: Castle.check(), rooms: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k)), built: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k) && z.rooms[k].built),
+      check: Castle.check(), rooms: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k) && k !== FIELD_MAP.room), built: Object.keys(z.rooms).filter(k => !MAP_RUN.includes(k) && k !== FIELD_MAP.room && z.rooms[k].built),
       run: MAP_RUN.filter(k => z.rooms[k]?.built).length,
       tex: Object.values(MAP_TEX), r4Saved: saved, r4AtCity: loaded.atCity, r4Player: loaded.player
     };
