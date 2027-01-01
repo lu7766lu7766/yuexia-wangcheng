@@ -410,6 +410,7 @@ const MapCheck={
         if(!dy)bridges.push({x1:Math.min(t.x1,t.x1+dx),x2:Math.max(t.x2,t.x2+dx),top,group:i});
       }
       if(t.type==="run-crumble")bridges.push({x1:t.x1,x2:t.x2,top:t.top??GROUND});
+      if(t.type==="bird-bell")for(const [x1,x2,top] of t.steps||[])bridges.push({x1,x2,top}); /* 信塔：敲了鈴才有的信封踏板，鈴一直可以敲 */
       if(num(t.base)&&t.base<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.base,label:nameOf(t.type),soft:!CHEST.test(t.type)&&!NEEDED.test(t.type)});
       else if(num(t.floor)&&t.floor<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.floor,label:nameOf(t.type),soft:true});
       else if(t.type==="candle"&&num(t.y)&&t.y<GROUND)floats.push({x:t.x,y:t.y,label:"蠟燭",soft:true});

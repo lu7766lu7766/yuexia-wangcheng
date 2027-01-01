@@ -11,7 +11,7 @@ const SAVE_LAMPS={
   bridge:400,court:430,water1:1010,engine3:205,
   rampart:1110,catacomb:980,rooftops:460,clockhall:1255,
   /* 信使大廳、地圖室、分揀室、回信室：前廳、伏擊房前一間、守衛房前一間 */
-  "hall-1":1420,"hall-r1":2340,"hall-r3":1290,"hall-5":150,"hall-8":1830,
+  "hall-1":1420,"hall-r1":2340,"hall-r3":1290,"hall-5":150,"hall-8":1830,mailtower:300,
   "map-1":455,"map-5":140,"map-8":1990,
   "map-r1":1950,"map-r2":1720,"map-r3":1380,"map-r4":2100,
   "sort-1":1420,"sort-5":1600,"sort-8":1580,

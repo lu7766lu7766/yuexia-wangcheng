@@ -77,13 +77,13 @@ test('位元表放得下：註冊表的每個房間、歇腳點、回音門、�
     for (const z of Object.values(Castle.zones)) {
       const detail = PASS_ZONES.find(x => x.id === z.id);
       for (const room of Object.values(z.rooms)) {
-        if (!room.built || [...CITY_RUN, FIELD_WALL.room].includes(room.id)) continue; /* v94 城門跑圖房、v96 城牆外壁不進密語（匯出時會寫「帶不走」） */
+        if (!room.built || [...CITY_RUN, FIELD_WALL.room, FIELD_HALL.room].includes(room.id)) continue; /* v94 城門跑圖房、v96 起的探索場地不進密語（匯出時會寫「帶不走」） */
         if (detail ? !detail.rooms.includes(room.id) : !hub.has(z.id + '/' + room.id)) out.push('房間沒進表 ' + z.id + '/' + room.id);
         if (room.restId && !PASS_RESTS.some(([a, b, c]) => a === z.id && b === room.id && c === room.restId)) out.push('歇腳點沒進 PASS_RESTS ' + z.id + '/' + room.id);
         if (room.echoId && !PASS_ECHOES.includes(room.echoId)) out.push('回音門沒進 PASS_ECHOES ' + room.echoId);
       }
       for (const [key, table] of [['solved', 'flags'], ['keys', 'keys'], ['chests', 'chests']])
-        for (const id of z[key] || []) if (id !== 'ch1-crack' /* 讀密語時由第 1 章房間紀錄推回 */ && !detail?.[table].includes(id) && !(z.id === 'trunk' && key === 'chests' && PASS_TRUNK_CHESTS.includes(id)) && !(key === 'chests' && [...CITY_CHESTS, ...FIELD_WALL.chests].includes(id)) && id !== FIELD_WALL.flag) out.push(z.id + ' 的 ' + key + ' 沒進表 ' + id);
+        for (const id of z[key] || []) if (id !== 'ch1-crack' /* 讀密語時由第 1 章房間紀錄推回 */ && !detail?.[table].includes(id) && !(z.id === 'trunk' && key === 'chests' && PASS_TRUNK_CHESTS.includes(id)) && !(key === 'chests' && [...CITY_CHESTS, ...FIELD_WALL.chests, ...FIELD_HALL.chests].includes(id)) && id !== FIELD_WALL.flag && id !== FIELD_HALL.flag) out.push(z.id + ' 的 ' + key + ' 沒進表 ' + id);
     }
     const size = [['milestones', PASS_MILESTONES], ['rests', PASS_RESTS], ['echoes', PASS_ECHOES], ['hub', PASS_HUB], ['zones', PASS_ZONES]];
     for (const z of PASS_ZONES) size.push(['flags', z.flags], ['keys', z.keys], ['chests', z.chests], ['rooms', z.rooms]);
@@ -210,7 +210,7 @@ test('實機流程：走房間、領獎、啟用回音門 → 手機上的 60 �
   await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('builder'); startGame(); });
   await ready(page);
   const before = await page.evaluate(() => {
-    const all = Object.values(Castle.zones).flatMap(z => Object.values(z.rooms).filter(r => r.built && ![...CITY_RUN, FIELD_WALL.room].includes(r.id)).map(r => r.id));
+    const all = Object.values(Castle.zones).flatMap(z => Object.values(z.rooms).filter(r => r.built && ![...CITY_RUN, FIELD_WALL.room, FIELD_HALL.room].includes(r.id)).map(r => r.id));
     for (const k of all.slice(0, Math.ceil(all.length * .6))) { const seen = zoneWorld(Castle.zoneOf(k)).seen; if (!seen.includes(k)) seen.push(k); }
     showMap(); CastleMap.claim(50); wearGear('c-scout', 'charm');
     Castle.world().echoes.push('echo-court'); Castle.world().rest = { zone: 'trunk', room: 'rest', id: 'rest-hall' };
