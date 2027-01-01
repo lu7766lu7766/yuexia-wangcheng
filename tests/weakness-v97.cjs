@@ -132,7 +132,7 @@ test('×1.3 只乘一次、格擋不算、落雷算毒不算、圖示跟血條�
     const hurt = (m, hit, impact, face = 1) => { const hp = m.getData('hp'); s.damageMob(m, 100, face, false, hit?.stage || 0, 0, impact, hit); return hp - m.getData('hp'); };
     const spell = { spell: true, hitSet: new Set() };
     let m = T.spawn('grimoire', 200); T.words = []; out.ink = [hurt(m, spell), hurt(m, spell)]; out.words = T.words.slice();
-    m = T.spawn('imp', 200); out.impSpell = hurt(m, spell);
+    m = T.spawn('imp', 200); T.words = []; out.impSpell = hurt(m, spell); out.impWords = T.words.slice();
     m = T.spawn('raven', 200); s.lightning = true; out.bolt = hurt(m, undefined, 'proc'); s.lightning = false; out.poison = hurt(m, undefined, 'proc');
     /* 石骨兵：正面盾擋住時第三下不算弱點；背後打算 */
     const third = { stage: 2, hitSet: new Set() };
@@ -151,7 +151,7 @@ test('×1.3 只乘一次、格擋不算、落雷算毒不算、圖示跟血條�
     return out;
   });
   assert.deepEqual(out.ink, [130, 130]); assert.deepEqual(out.words, ['弱點 ', ''], '同一隻短時間內只跳一次');
-  assert.equal(out.impSpell, 100);
+  assert.equal(out.impSpell, 130, '大絕打哪一類都吃同一份加成，才不會輸給一直打弱點的普攻'); assert.deepEqual(out.impWords.filter(w => /弱點/.test(w)), [], '但不算打中弱點，不跳字');
   assert.equal(out.bolt, 130); assert.equal(out.poison, 100);
   assert.ok(out.blocked < 100, '盾要擋得住'); assert.equal(out.behind, 130);
   assert.equal(out.icon, 'weak-hard'); assert.ok(out.beside); assert.ok(out.gone);
