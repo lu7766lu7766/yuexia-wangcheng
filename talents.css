@@ -1,4 +1,4 @@
-/* v97 升級強化（talents.js）與淬鍊（temper.js）的樣子。按鈕沿用鐵牌框（ui-v94.css 的 --art-btn）。 */
+/* v97 升級強化（talents.js）與淬鍊（temper.js）的樣子。強化選項跟裝備格一樣用石板（ui-v95.css 的 --tile），選定換金框。 */
 
 /* ---------- 還沒選強化的亮點（選單裝備、等級頁籤） ---------- */
 .talent-dot{position:relative}
@@ -15,21 +15,17 @@
 .talent-rows p em{font-style:normal;font-size:.86em;color:#aab2dc}
 .talent-rows .todo p em{color:#ffd45e;font-weight:800}
 #equip .talent-opt{display:flex;flex-direction:column;justify-content:center;gap:1px;margin:0;width:100%;min-width:0;min-height:46px;padding:5px 10px;text-align:left;white-space:normal;letter-spacing:0;line-height:1.3;
- border:1.5px solid transparent!important;border-radius:4px;background:none!important;border-image:var(--art-btn) 20 fill / 9px / 0 stretch!important;box-shadow:0 3px 7px #0008!important;color:var(--ui-ink);text-shadow:0 2px 2px #000}
+ background:linear-gradient(180deg,#2b374a,#131a28)!important;color:var(--ui-ink);text-shadow:0 2px 2px #000}
 .talent-opt b{font-size:1.08em;color:#ffe9a8}
 .talent-opt b i{margin-left:8px;padding:0 7px;border-radius:8px;font-style:normal;font-size:11.5px;line-height:17px;display:inline-block;vertical-align:1px;background:#ffd45e;color:#241600;text-shadow:none}
 .talent-opt span{font-size:.93em;font-weight:500}
 #equip .talent-opt::before{content:none}
-#equip .talent-opt:hover{border-image-source:var(--art-btn-hover)!important}
-#equip .talent-opt:active{border-image-source:var(--art-btn-down)!important;transform:scale(.97)}
-/* 選定（與等第二下確認）：金牌配深色字，一眼分得出來 */
-#equip .talent-opt.picked,#equip .talent-opt.armed{border-image-source:var(--art-btn-gold)!important;color:#1f1402!important;text-shadow:0 1px 0 #fff2bd!important;box-shadow:0 0 14px rgba(243,210,122,.4),0 3px 7px #0008!important;opacity:1}
-.talent-opt.picked b,.talent-opt.armed b{color:#1f1402}
-#equip .talent-opt.picked b i,#equip .talent-opt.armed b i{background:#1f1402;color:#ffe9a8;text-shadow:none}
-#equip .talent-opt:disabled{border-image-source:var(--art-btn-off)!important;filter:none;color:#9ba1bf!important;text-shadow:none!important;box-shadow:none!important;cursor:default}
-.talent-opt:disabled b{color:#aab0cc}
-#equip .talent-opt.picked:disabled{border-image-source:var(--art-btn-gold)!important;color:#1f1402!important;text-shadow:0 1px 0 #fff2bd!important;box-shadow:0 0 10px rgba(243,210,122,.3)!important}
-.talent-opt.picked:disabled b{color:#1f1402}
+#equip .talent-opt:not(:disabled):hover{filter:brightness(1.2)}
+#equip .talent-opt:active{transform:scale(.97)}
+/* 選定（與等第二下確認）：金框、金底，一眼分得出來 */
+#equip .talent-opt:is(.picked,.armed){background:linear-gradient(180deg,#5a441a,#2a1d0a)!important;color:#fff3cf!important;opacity:1}
+#equip .talent-opt:disabled:not(.picked){background:linear-gradient(180deg,#1b2130,#10141e)!important;color:#9ba1bf!important;cursor:default}
+.talent-opt:disabled:not(.picked) b{color:#aab0cc}
 #equip .level-pane .talent-note{margin:0;font-size:.82em;color:#aab2dc}
 
 /* ---------- 淬鍊：角標、說明、按鈕 ---------- */
@@ -57,3 +53,10 @@
  #equip .talent-rows li{grid-template-columns:1fr 1fr}
  #equip .talent-rows li p{grid-column:1/-1;flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:8px}
 }
+/* 石板的框有厚度：字離框遠一點 */
+#equip .talent-opt{padding:5px 12px!important}
+@media (max-height:520px){#equip .talent-opt{padding:3px 11px!important}}
+/* 筆電高度：每級加多少看左邊能力表，省下兩行讓頁籤不被捲走 */
+@media (max-height:780px){#equip .level-pane .level-gain,#equip .level-pane .talent-note{display:none}}
+/* 手機的裝備頁底部只留件數與鍛造，那句說明會折行 */
+@media (max-height:520px){.gear-foot span{display:none}}

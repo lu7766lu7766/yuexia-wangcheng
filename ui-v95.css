@@ -15,7 +15,7 @@
 /* ---------- 鐵牌與銅牌 ----------
    尖角往外伸 3px，不佔版面；只動 transform 與 filter，不重排。 */
 button:where(:not(.skill,.hud-ico,.tool-ico,.gear-ico,.key-ico,.title-back,.slot,.job-card,.key-slot,.gear-card,.gear-lack,.gear-tab,
-  .lore-chip,.room,.ls-mode-pill,.bq-card,.bq-opt,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],[data-cat],[role=tab],
+  .lore-chip,.room,.ls-mode-pill,.bq-card,.bq-opt,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],[role=tab],
   [data-main-tab],[data-tools-tab],[data-student-tab],#cmIn,#cmOut,.ui-char-nav *,.gear-lv *,.g-demo *,#ch1BoardModal [tabindex="-1"],.q-demo *)){
  border:1.5px solid transparent!important;border-radius:0!important;background:none!important;outline:0!important;
  border-image:var(--iron) 0 46 fill / 0 21px / 0 3px stretch!important;
@@ -24,7 +24,7 @@ button:where(:not(.skill,.hud-ico,.tool-ico,.gear-ico,.key-ico,.title-back,.slot
 button.primary:where(:not(.slot,.ui-char-nav *,.g-demo *,#ch1BoardModal [tabindex="-1"])){
  border-image:var(--brass) 0 44 fill / 0 21px / 0 3px stretch!important;color:#2a1703!important;font-weight:800;text-shadow:0 1px 0 #ffe9a8b0!important}
 /* 二選一目前選的那個（男版／女版、測試開關）：鍍上銅 */
-button:is(.sel-gender,.on,[aria-pressed=true]):where(:not(.slot,.gear-tab,.gear-card,.gear-lv *,.ui-char-nav *,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],[data-cat],.key-ico,.job-card)){
+button:is(.sel-gender,.on,[aria-pressed=true]):where(:not(.slot,.gear-tab,.gear-card,.gear-lv *,.ui-char-nav *,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],.key-ico,.job-card)){
  border-image:var(--brass) 0 44 fill / 0 21px / 0 3px stretch!important;color:#2a1703!important;font-weight:800;text-shadow:0 1px 0 #ffe9a8b0!important}
 /* 大牌：主選單兩顆、選角的「進入城堡」。尖端跟著牌子的高度走 */
 #scr-title .title-main button:not(.title-back){--h:clamp(54px,12.5dvh,76px);height:var(--h);padding:0 calc(var(--h)*.7)!important;
@@ -37,7 +37,7 @@ button:is(.sel-gender,.on,[aria-pressed=true]):where(:not(.slot,.gear-tab,.gear-
 .select-layout .select-actions button.big.primary{padding-inline:26px!important}
 :is(#questUi .q-foot,#bossUi .bf-foot,.story-foot,.job-foot,.teacher-row)>button{min-width:88px}
 .gender-row button,.select-layout .select-actions button{margin-inline:5px!important}
-@media(min-width:1000px){button:where(:not(.skill,.hud-ico,.tool-ico,.gear-ico,.key-ico,.title-back,.slot,.job-card,.key-slot,.gear-card,.gear-lack,.gear-tab,.lore-chip,.room,.ls-mode-pill,.bq-card,.bq-opt,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],[data-cat],[role=tab],[data-main-tab],#cmIn,#cmOut,.ui-char-nav *,.gear-lv *,.teacher-only)){padding-inline:20px!important}}
+@media(min-width:1000px){button:where(:not(.skill,.hud-ico,.tool-ico,.gear-ico,.key-ico,.title-back,.slot,.job-card,.key-slot,.gear-card,.gear-lack,.gear-tab,.lore-chip,.room,.ls-mode-pill,.bq-card,.bq-opt,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],[role=tab],[data-main-tab],#cmIn,#cmOut,.ui-char-nav *,.gear-lv *,.teacher-only)){padding-inline:20px!important}}
 /* 四態 */
 button:where(:not(.skill,.hud-ico,:disabled)):hover{filter:brightness(1.22) drop-shadow(0 3px 5px #000a)!important}
 button:where(:not(.skill,.hud-ico,.gear-card,.gear-lack,.slot,.job-card,.room)):focus-visible{outline:0!important;
@@ -74,10 +74,10 @@ button.primary:where(:not(.slot,.ui-char-nav *,.g-demo *)):disabled{border-image
 :is([data-main-tab],[data-tools-tab],[data-student-tab]):disabled{color:#6f6d7c!important}
 
 /* ---------- 石板：選項、按鍵格、裝備格、存檔格、知識卡 ---------- */
-:is(.key-slot,.gear-lv button,.bq-card,.bq-opt,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],[data-cat],.slot-list .slot,#jobPanel .job-card,#equip .gear-card,#equip .gear-lack,#loreBook .lore-chip){
+:is(.key-slot,.gear-lv button,.bq-card,.bq-opt,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],.slot-list .slot,#jobPanel .job-card,#equip .gear-card,#equip .gear-lack,#loreBook .lore-chip){
  border:1.5px solid transparent!important;border-radius:3px!important;border-image:var(--tile) 24 / 9px / 1px stretch!important}
 :is(.key-slot,.gear-lv button,.bq-card,.bq-opt,.slot-list .slot,#jobPanel .job-card,#loreBook .lore-chip),
-:is(.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],[data-cat]):not([aria-pressed=true]){
+:is(.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat]):not([aria-pressed=true]){
  background:linear-gradient(180deg,rgba(58,74,96,.62),rgba(17,23,36,.86)),url("assets/hd13/ui-stone.webp") center/260px #1a2230!important;color:#f0e8d4!important}
 #equip .gear-card{background:radial-gradient(90% 120% at 22% 50%,rgba(120,150,190,.24),transparent 60%),linear-gradient(180deg,#2b374a,#131a28)!important}
 #equip .gear-lack{background:linear-gradient(180deg,#141a27,#0c101a)!important}
@@ -86,7 +86,7 @@ button.primary:where(:not(.slot,.ui-char-nav *,.g-demo *)):disabled{border-image
 .key-slot{box-shadow:0 3px 0 #0a0d15,0 4px 7px #000a!important}
 .key-slot.empty{opacity:.6!important}
 /* 選中的石板鍍上金邊 */
-:is(.gear-lv button.on,#equip .gear-card.pick,#equip .gear-card.on,#jobPanel .job-card.pick,.slot-list .slot.is-now,.q-step-tab[aria-pressed=true],.q-step-opt[aria-pressed=true],[data-opt][aria-pressed=true],[data-cat][aria-pressed=true],.q-ord-card[aria-pressed=true]){border-image-source:var(--tile-gold)!important}
+:is(.gear-lv button.on,#equip .gear-card.pick,#equip .gear-card.on,#jobPanel .job-card.pick,.slot-list .slot.is-now,.q-step-tab[aria-pressed=true],.q-step-opt[aria-pressed=true],[data-opt][aria-pressed=true],.talent-opt:is(.picked,.armed),[data-cat][aria-pressed=true],.q-ord-card[aria-pressed=true]){border-image-source:var(--tile-gold)!important}
 .gear-lv button.on{color:#ffe3a0!important}
 
 /* ---------- 圓章：只有圖示的按鈕 ---------- */
@@ -127,4 +127,4 @@ input[type=radio]:focus-visible{outline:2px solid #ffe3a0!important;outline-offs
 #domHud{transition:opacity .2s}
 #domHud.see-through{opacity:.24}
 /* 手機窄欄：答案選項字多時換行，不要超出木牌 */
-[data-opt],[data-cat]{white-space:normal;overflow-wrap:anywhere}
+[data-opt],.talent-opt,[data-cat]{white-space:normal;overflow-wrap:anywhere}
