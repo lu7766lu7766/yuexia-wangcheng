@@ -5,7 +5,7 @@
    這份要排在 ui-v97.css、ui-v95.css 前面：層裡的 !important 是「先宣告的贏」。 */
 @layer menu97{
 #pausePanel{--u:min(100dvh/390,100vw/760,2.6px); /* 設計圖是 844×390，1u＝設計圖上的 1px */
- --row:max(calc(var(--u)*59),46px);--tile:calc(var(--u)*44);--pw:max(calc(var(--u)*214),178px);--ph:max(calc(var(--u)*300),250px);
+ --row:max(calc(var(--u)*59),46px);--tile:calc(var(--u)*44);--pw:max(calc(var(--u)*214),178px);--ph:max(calc(var(--u)*300),254px);
  --card:min(100vw,calc(var(--u)*900));
  --pl:max(calc(var(--u)*64),calc(env(safe-area-inset-left) + var(--u)*44));--pr:max(calc(var(--u)*24),calc(env(safe-area-inset-right) + 4px));
  --room:calc(var(--card) - var(--pl) - var(--pr) - var(--pw)); /* 花牌可以用的寬度 */
@@ -59,13 +59,14 @@
  color:#fbf6e6;font-family:var(--font-title);font-weight:900;text-shadow:var(--ink-edge)}
 #pausePanel .ui-sheet::before{content:"";position:absolute;z-index:-1;inset:calc(var(--p)*66) calc(var(--p)*20) calc(var(--p)*18);background:#0a1448f2}
 #pausePanel .ui-sheet::after{content:"";position:absolute;inset:0;background:var(--portrait-frame) center/100% 100% no-repeat;pointer-events:none}
-#pausePanel .ui-who{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
-#pausePanel .ui-name{font-size:calc(var(--p)*21);line-height:1.3;color:#ffe08a}
-#pausePanel .ui-lv{font-size:max(13px,calc(var(--p)*15));white-space:nowrap}
+#pausePanel .ui-who{position:relative}
+#pausePanel .ui-name{display:block;text-align:left;font-size:calc(var(--p)*21);line-height:1.3;color:#ffe08a}
+#pausePanel .ui-name .tm-title{display:block;margin:0!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;font:inherit!important;font-size:max(12px,calc(var(--p)*12))!important;line-height:1.3!important;color:#dfe3f6!important} /* 稱號：名字下面一小行 */
+#pausePanel .ui-lv{position:absolute;right:0;top:calc(var(--p)*6);line-height:1.2;font-size:max(13px,calc(var(--p)*15));white-space:nowrap}
 #pausePanel .ui-meter{position:relative;flex:none;height:calc(var(--p)*7);margin:calc(var(--p)*2) 0 calc(var(--p)*4);border:1px solid #b58a35;background:#000a;overflow:hidden}
 #pausePanel .ui-meter>i{position:absolute;inset:0;transform-origin:0 50%;background:linear-gradient(90deg,#8a620e,#f8dc82)}
 #pausePanel .ui-stats{flex:1;min-height:0;margin:0;display:flex;flex-direction:column}
-#pausePanel .ui-stats>div{flex:0 1 calc(var(--p)*25);min-height:0;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #b58a3566;font-size:max(12.5px,calc(var(--p)*14));line-height:1.2;white-space:nowrap}
+#pausePanel .ui-stats>div{flex:0 1 calc(var(--p)*25);min-height:0;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #b58a3566;font-size:max(12.5px,calc(var(--p)*14));line-height:1.5;white-space:nowrap}
 #pausePanel .ui-stats>div:last-child{border:0}
 #pausePanel .ui-stats dt{color:#cdd3f2}#pausePanel .ui-stats dt::before{content:none!important}#pausePanel .ui-stats dd{margin:0}
 
