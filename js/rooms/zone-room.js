@@ -43,14 +43,17 @@ class ZoneRoom{
     this.ambushOn=false;this.memo={};this.fails=0;this.free=false; /* 鐘樓趕不上幾次、有沒有關掉倒數（只記這一次進房） */
     this.glow=s.add.image(0,0,"dress-glow").setBlendMode(Phaser.BlendModes.ADD).setTint(0xffcf4a).setDepth(7.8).setVisible(false);
     this.arrow=s.add.text(0,0,"▼",{fontFamily:FLOAT_FONT,fontSize:"30px",color:"#ffdf6b",stroke:"#3d2410",strokeThickness:6}).setOrigin(.5).setDepth(12.4).setVisible(false);
-    if(this.phase==="explore"&&!data.earlyFight)this.spawnRoomMobs(this.availableMobs(data.mobs),false,false);
+    const fixedNow=this.phase==="explore"&&!data.earlyFight; /* 下面通路、能力牆可能把 phase 改成演出，先記著 */
+    this.calmUntil=s.time.now+ENTRY_CALM.ms;
     this.ambush();
     this.buildMap();zoneBody(true,data.safe);
     if(opts.carry&&typeof Castle!=="undefined")Castle.applyCarry(s,this,opts.carry,opts.opening);
     else if(!s.cfg.carry&&!s.cfg.walked)this.safeEntry(); /* v92 讀檔、傳送、重生：不落在能力牆裡或高台出口 */
     if(!opts.carry)Passage.settle(this); /* v93 也不落在缺口上 */
+    /* 落點定了才擺怪：太靠近走進來的口就往裡挪（js/foes/entry-calm.js） */
+    if(fixedNow)this.spawnRoomMobs(EntryCalm.place(this,this.availableMobs(data.mobs)),false,false);
     if(data.earlyFight){
-      const mobs=this.availableMobs(data.mobs);
+      const mobs=EntryCalm.place(this,this.availableMobs(data.mobs));
       const nearEntry=({m:[x]})=>Math.abs(x-this.entry[0])<300;
       this.pendingEntryMobs=mobs.filter(nearEntry);
       this.spawnRoomMobs(mobs.filter(m=>!nearEntry(m)),false,true);
@@ -173,6 +176,7 @@ class ZoneRoom{
         s.fxDust(m.x,(entries[i].m[3]?.top??GROUND_Y)+2,1.2,.7);
       }
     });
+    EntryCalm.hold(this,spawned); /* 剛進房那一下生的怪先不動手 */
   }
   /* v94 一波幾隻都行：一隻一隻找離原站位最近、彼此隔 120 的平地；這次放不下的記著，走開再補。
      有 NPC 的房先挑離 NPC 380 以上的位置；patrol 只在「解開過、再進來」時出現，而且離入口 300 以上 */
@@ -187,6 +191,7 @@ class ZoneRoom{
     for(let x=lo;x<=hi;x+=20)spots.add(x);
     const living=s.mobs.getChildren().filter(m=>m.body?.enable&&!m.getData("dead"));
     const npcs=this.things.filter(t=>/npc|keeper|mason/.test(t.type)).map(t=>t.x),crowds=x=>npcs.some(n=>Math.abs(x-n)<380)?1:0;
+    const fits=EntryCalm.filter(this);
     const allowed=[...spots].filter(x=>{
       if(Math.abs(x-xHero)<(appear?280:180)||Math.abs(x-this.entry[0])<(wave.patrol?300:160))return false;
       if(wave.avoid?.some(post=>Math.abs(x-post)<180))return false;
@@ -197,7 +202,12 @@ class ZoneRoom{
     });
     const taken=[],now=[],rest=[];
     for(const {m,idx} of entries){
-      const x=allowed.filter(a=>taken.every(t=>Math.abs(a-t)>=120)).sort((a,b)=>crowds(a)-crowds(b)||Math.abs(a-m[0])-Math.abs(b-m[0]))[0];
+      /* 出入口淨空（entry-calm.js）：離走進來的口 420，退不到就盡量遠、最少 300；同樣遠時挑離別的口遠的。
+         剛解開才驚動的怪（人已經在房裡）最後可以不管落點 */
+      const open=gap=>allowed.filter(a=>taken.every(t=>Math.abs(a-t)>=gap)).sort((a,b)=>crowds(a)-crowds(b)||Math.abs(a-m[0])-Math.abs(b-m[0]));
+      const rule=[ENTRY_CALM.near,(ENTRY_CALM.near+ENTRY_CALM.min)/2,ENTRY_CALM.min].flatMap(near=>[1,.5,0].map(k=>[near,ENTRY_CALM.home*k]));
+      if(!this.reenteringAfterMobs)rule.push([0],[0,0]);
+      let x;for(const [near,home] of rule){x=open(ENTRY_CALM.gap).find(a=>fits(a,m,near,home))??open(120).find(a=>fits(a,m,near,home));if(x!==undefined)break} /* 有位置就隔開一點，別一鎚掃光 */
       if(x===undefined){rest.push({m,idx});continue}
       taken.push(x);now.push({m:[x,...m.slice(1)],idx});
     }

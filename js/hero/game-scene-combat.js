@@ -291,6 +291,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
   },
   damageMob(m,dmg,face,crit,stage,knock=190,impact,hit){
     if(!m.body?.enable||m.getData("dead")||m.getData("untouchable"))return;
+    if(typeof EntryCalm!=="undefined")EntryCalm.release(m); /* 剛進房還沒動手的怪，挨打就醒（entry-calm.js） */
     const foe=(this.stoneFoeHit?.(m,face,hit)??1)*(this.moreFoeHit?.(m,face,hit)??1),blocked=foe<1,weak=blocked?null:this.weakFoeHit(m,hit,impact),mul=weak||!blocked&&this.weakUlt(m,hit,impact)?foe*WEAK_MUL:foe; /* v97 弱點（weakness.js） */
     if(mul!==1)dmg=Math.max(1,Math.round(dmg*mul));
     m.setData("hp",m.getData("hp")-dmg);
