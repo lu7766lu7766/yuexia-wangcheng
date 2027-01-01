@@ -950,7 +950,7 @@
       S.jobPass=true;
       s.levelQuiet=false;save(true);refreshChar();updateSkillUI();
       s.cameras.main.setBounds(0,0,r.width,540);this.setPose(this.art?.hurt);
-      s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[r.boss.pose]:null,h:r.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(reward.drop)s.spawnDrop(reward.drop,b.x,b.y)},
+      s.bossFall(b,{keep:!!this.art?.down,floor:this.floorY,fig:this.art?FOE_ART[r.boss.pose]:null,h:r.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(reward.drop)s.spawnDrop(reward.drop,b.x,b.y)},
         lines:[first?r.talk.winTitle:"守衛退下了！",...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
         done:()=>this.later(900,()=>{this.unlock();this.result(first,list)})});
     }

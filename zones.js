@@ -69,7 +69,7 @@ const ZONES={
         reason:"門上的獸印還暗著。",where:"石座在大門旁，拿到第一把鑰匙就升起來。",doneText:"獸印亮了！三道鎖加上獸印，內門機房就進得去。"},
       goal:(w,room)=>!room.gateOpen?"目標：找三把鑰匙打開城門（"+w.keys.length+"/3）":zoneEngineDone()?"目標：走進守衛廳"
         :room.routeDone("court-arch")?"目標：走進內門機房":abilityUsable("wolf")?"目標：化狼鑽過矮拱，點亮獸印":"目標：到大門旁的石座拿獸印",
-      intro:(w,room)=>S.lit.includes(ZONES.stage)?w.solved.includes("reply")?"城門通了。想再會一會石像，走進大門，從機房去守衛廳。":"舊電報機叮叮響著！過去看看。":!room.gateOpen?"城門上有三道鎖。三把鑰匙分別在水道、城樓和鐘樓。":zoneEngineDone()?"城門打開了！走進大門，機房裡的門通往守衛廳。":"城門打開了！門上的獸印還暗著，化成狼鑽過門前的矮拱。",
+      intro:(w,room)=>S.lit.includes(ZONES.stage)?w.solved.includes("reply")?"城門通了。守衛廳的石像已經倒下，往城裡走吧。":"舊電報機叮叮響著！過去看看。":!room.gateOpen?"城門上有三道鎖。三把鑰匙分別在水道、城樓和鐘樓。":zoneEngineDone()?"城門打開了！走進大門，機房裡的門通往守衛廳。":"城門打開了！門上的獸印還暗著，化成狼鑽過門前的矮拱。",
       keeperTalk:(w,room)=>S.lit.includes(ZONES.stage)?["石像認可你了。聽，電報機有回音了。"]
         :room.gateOpen?zoneEngineDone()?["內門開了！石像守衛就在後面的守衛廳。","牠會先考你一題，答對了才肯跟你過招。"]:["城門開了，裡面還有一道內門。","不過門上的獸印要亮著才進得去。大門旁的石座收著疾行獸印，化成狼鑽過矮拱就亮了。"]
         :["看到城門上的三道鎖了嗎？水滴的鑰匙在地下水道，月亮的在城樓，鐘的在鐘樓。","掀開井蓋跳下去是水道。石台往上跳：左邊是鐘樓，右邊是城樓。拿到第一把就回來看看大門旁邊。"],

@@ -45,6 +45,8 @@ for (let n = 0; n < GUARDS.length; n += 2) test(`打贏後離開再回來，守�
     await page.evaluate(() => battleScene.quest.won());
     await page.waitForFunction(() => { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } return QuestUi.mode === 'card'; }, null, { timeout: 30000 });
     assert.ok(await page.evaluate(id => S.loot.own.includes(id), relic), key + ' 第一次打贏就拿到專屬裝備');
+    /* 打贏那一刻和回來時是同一個樣子：身體留在原地 */
+    assert.deepEqual(await page.evaluate(() => { const b = battleScene.quest.boss; return [b.visible, b.alpha]; }), [true, 1], key + ' 打贏後身體留著');
     await go(page, 'court'); await go(page, key);
     const before = await bag(page);
     assert.deepEqual(await state(page), { beaten: true, retired: true, statue: false, phase: 'explore' }, key + ' 回來時倒著');
@@ -63,6 +65,7 @@ test('舊存檔：已經打贏、還沒拿到專屬裝備的，回到守衛房�
   await page.evaluate(() => { S.lit.push('pro-02'); save(true); });
   await go(page, 'hall-9');
   await page.waitForFunction(() => S.loot.own.includes('b-star'), null, { timeout: 8000 });
+  assert.deepEqual(await page.evaluate(() => HALL_NOTES.filter(n => !S.clues.some(c => c.endsWith(n)))), [], '結算前就離開的，課堂線索也補回來');
   const once = await bag(page);
   await go(page, 'hall-9'); await page.waitForTimeout(1600);
   assert.equal(await bag(page), once);

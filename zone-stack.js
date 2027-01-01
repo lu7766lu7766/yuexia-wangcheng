@@ -450,7 +450,7 @@
       const finish=()=>{this.unlock();this.result(first,list)};
       if(r.boss.settleMs&&this.settleGuard){if(reward.drop)s.spawnDrop(reward.drop,b.x,b.y);this.settleGuard(finish);return} /* 石匠像倒下時疊回正確順序，停一下再結算 */
       this.setPose(this.art?.hurt);
-      s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[r.boss.pose]:null,h:r.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(reward.drop)s.spawnDrop(reward.drop,b.x,b.y)},
+      s.bossFall(b,{keep:!!this.art?.down,floor:this.floorY,fig:this.art?FOE_ART[r.boss.pose]:null,h:r.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(reward.drop)s.spawnDrop(reward.drop,b.x,b.y)},
         lines:[first?r.talk.winTitle:"守衛退下了！",...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
         done:()=>this.later(900,finish)});
     }

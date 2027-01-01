@@ -755,7 +755,11 @@ class QuestRoom{
     const b=this.boss,q=this.q,g=guardRelic(this.id);
     if(q.pass)q.pass=false; /* 舊存檔可能停在「重打考驗已通過」 */
     this.eye?.setVisible(false);this.s.bossShadow.setVisible(false);
-    if(this.art?.down){b.setPosition(this.data.bossX,this.floorY).setDepth(6.8);this.setPose(foePose(this.art.down,0));b.setTint(0x8b90aa)}else b.setVisible(false);
+    if(this.art?.down){b.setPosition(this.data.bossX,this.floorY).setDepth(6.8);this.setPose(foePose(this.art.down,0));b.setTint(BOSS_HUSK)}else b.setVisible(false);
+    /* 背後的門維持打贏時的亮色；結算前就離開的，課堂線索在這裡補記 */
+    const lit=this.data.scene?.center?.litTint;if(lit!==undefined)this.gate?.setTint(lit);this.gateGlow?.setAlpha(.75);
+    const miss=(this.data.guard?.notes||[]).map(n=>(this.data.cluePrefix||this.data.name+"・")+n).filter(t=>!S.clues.includes(t));
+    if(miss.length){S.clues.push(...miss);save(true)}
     /* 以前要重打才會掉的專屬裝備：已經打贏、還沒拿到的，回來時補給 */
     if(g&&!S.loot.own.includes(g.id))this.later(900,()=>{
       if(S.loot.own.includes(g.id))return;
@@ -1322,7 +1326,7 @@ class QuestRoom{
       return;
     }
     this.setPose(this.art?.hurt);
-    s.bossFall(b,{floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(drop)s.spawnDrop(drop,x,b.y)},
+    s.bossFall(b,{keep:!!this.art?.down,floor:this.floorY,fig:this.art?FOE_ART[this.data.boss.pose]:null,h:this.data.boss.height,onBurst:()=>{QuestUi.bar(null);this.setPose(this.art?.down);if(drop)s.spawnDrop(drop,x,b.y)},
       lines:[...(first?[r.name+"點亮！","生命上限 +"+ROOM_HP]:["守衛退下了！"]),...(heroLv()>lv0?["升到 Lv "+heroLv()+"！"]:[])],
       done:()=>{
         playCue("prop-spark",0.9);if(r.scene?.center?.litTint!==undefined)this.gate?.setTint(r.scene.center.litTint);
