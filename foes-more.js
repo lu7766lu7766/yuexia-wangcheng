@@ -623,7 +623,7 @@ const MORE_SCENE={
       S.born=this.time.now;
     }
   },
-  moreDmg(m){const S=m.more;return S.small?5:m.elite?Math.max(m.elite.dmg,Math.round(S.def.dmg*1.2)):S.def.dmg},
+  moreDmg(m){const S=m.more;return this.foeDmg(S.small?5:m.elite?Math.max(m.elite.dmg,Math.round(S.def.dmg*1.2)):S.def.dmg)},
   /* ---- 每幀 ---- */
   stepMoreFoe(m,time,dt,slow){
     this.moreLoud=foeWarns(m); /* 紅色預警只給菁英（danger.js） */
@@ -678,7 +678,7 @@ const MORE_SCENE={
   moreReady(m,time,pad=0,cool){
     if(time<(m.getData("lastAtk")||0)||!this.moreInView(m,pad)||this.dead||cool!==undefined&&time<cool)return false;
     let n=0;for(const o of this.mobs.getChildren())if(o!==m&&this.foeWinding(o))n++;
-    return n<MORE_FOE_RULE.wind;
+    return n<this.warnMost(); /* v97 中間難度＝MORE_FOE_RULE.wind */
   },
   moreWind(m,dir,extra,pitch){
     const S=m.more;S.a={stage:"wind",age:0,dir,hit:false,...extra};
@@ -687,8 +687,8 @@ const MORE_SCENE={
     this.moreSound("foe-warn",pitch||1);
   },
   moreGo(m){const a=m.more.a;a.stage="go";a.age=0;m.setData("telegraphUntil",0)},
-  moreRest(m,len){const S=m.more,a=S.a;S.arc=null;S.a={stage:"rest",age:0,len,dir:a?.dir||1};m.setData("telegraphUntil",0);if(m.body.enable)m.setVelocityX(0)},
-  moreDone(m,time,delay){m.more.a=null;m.more.arc=null;m.setData("lastAtk",time+(m.elite?delay*.6:delay))},
+  moreRest(m,len){const S=m.more,a=S.a;S.arc=null;S.restLen=len;S.a={stage:"rest",age:0,len,dir:a?.dir||1};m.setData("telegraphUntil",0);if(m.body.enable)m.setVelocityX(0)},
+  moreDone(m,time,delay){const rest=m.more.restLen||0;m.more.restLen=0;m.more.a=null;m.more.arc=null;m.setData("lastAtk",time+this.foeCool(rest,m.elite?delay*.6:delay))},
   moreSound(name,rate){playCue(name,rate)},
   /* ---- 姿勢 ---- */
   moreFace(m,dir){if(dir)m.setFlipX(dir<0)},

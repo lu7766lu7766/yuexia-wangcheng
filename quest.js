@@ -1214,7 +1214,7 @@ class QuestRoom{
     /* 飛到高處時頭上沒位置：字改放腳下，不蓋住臉 */
     this.warn.setText(text).setColor(color).setPosition(x,top<yMin-40?b.y+r.boss.height/2+26:Math.max(top,yMin)).setVisible(true);
   }
-  hurt(dmg,x){const s=this.s;s.readDashInput();s.hurtHero(Math.round(dmg*QUEST_HARD.dmg*(this.data.boss.soft?.[S.job]||1)),x)}
+  hurt(dmg,x){const s=this.s;s.readDashInput();s.hurtHero(s.guardDmg(dmg*QUEST_HARD.dmg*(this.data.boss.soft?.[S.job]||1)),x)}
   struck(){
     const r=this.data,B=r.boss,hp=this.boss.getData("hp");QuestUi.bar(hp,this.maxhp);
     if(this.art&&(this.act?.name==="rest"||this.act?.stage==="open"))this.painUntil=this.s.time.now+150; /* 破綻與喘息時被打會縮一下；出招中不打斷 */

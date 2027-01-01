@@ -432,11 +432,24 @@ body[data-input="touch"][data-tab="equip"] #charCard .main-tabs button,body[data
 .ui-tabs button[aria-selected="true"]::after{content:"";position:absolute;left:28%;right:28%;bottom:1px;height:3px;border-radius:2px;background:var(--zone)}
 .settings-card[data-tab="sound"] [data-pane]:not([data-pane="sound"]),
 .settings-card[data-tab="control"] [data-pane]:not([data-pane="control"]),
-.settings-card[data-tab="screen"] [data-pane]:not([data-pane="screen"]){display:none!important}
+.settings-card[data-tab="screen"] [data-pane]:not([data-pane="screen"]),
+.settings-card[data-tab="difficulty"] [data-pane]:not([data-pane="difficulty"]){display:none!important}
 .settings-card[data-tab] [data-pane]{animation:ui94-rise 180ms ease-out}
 body[data-input="keyboard"] #settingsPanel #setTouch{display:none}
 body[data-input="touch"] #settingsPanel #setKeys{display:none}
 #settingsPanel .set-sec{border:1px solid rgba(var(--zone-rgb),.35);border-radius:6px;background:rgba(7,11,30,.6)}
+#settingsPanel .ui-tabs button[hidden]{display:none}
+#settingsPanel .set-diff{text-align:center}
+#settingsPanel .set-diff p{margin:2px 8px;line-height:1.35}
+@media(max-height:340px){ /* 667×320 這種矮手機：兩行說明都要看得到 */
+ #settingsPanel .set-diff p{margin:0 4px;font-size:13px}
+ #settingsPanel .set-diff{padding-top:0;padding-bottom:3px}
+ #settingsPanel .diff-row{margin:0}
+ #settingsPanel .diff-row button{min-height:44px;font-size:16px}
+}
+#settingsPanel .diff-row{display:flex;gap:8px;justify-content:center;margin:4px 0 6px}
+#settingsPanel .diff-row button{flex:1 1 0;max-width:150px;min-height:48px;margin:0;padding:0 6px;font-size:17px}
+#settingsPanel .diff-row button[aria-pressed="true"]{border-image-source:var(--art-btn-hover)!important;color:#ffe9a8;box-shadow:0 0 14px rgba(var(--zone-rgb),.5),0 3px 8px #0008!important}
 #settingsPanel .set-screen{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
 #settingsPanel .settings-card{width:min(680px,96vw)}
 #settingsPanel .set-radios input{background:none!important;border:0!important;box-shadow:none!important;padding:0;width:20px;height:20px;accent-color:#e8c562;vertical-align:-4px}

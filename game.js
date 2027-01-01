@@ -1,5 +1,5 @@
 "use strict";
-const GAME_VERSION="96";
+const GAME_VERSION="97";
 for(const el of document.querySelectorAll("[data-version]"))el.textContent="v"+GAME_VERSION; /* 主選單角落、遊戲選單標題旁 */
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
@@ -518,6 +518,7 @@ function sfxCues(kind,opts={}){
       return cues;
     }
     case "hurt":return [["hurt"]];
+    case "weak":return [["crit",.5,1.3]]; /* v97 打中弱點 */
     case "dash":return [["dash",.8]];
     case "boom":return [["boom"]];
     case "stardive":return [["cast-heavy"]]; /* 巨星下墜；獨立事件，小星命中時不會把它收掉 */
@@ -1926,6 +1927,7 @@ function exportCSV(){syncClass();const c=currentLesson();
  csv+="升級強化,"+csvCell(JSON.stringify({picks:S.hero.picks,spent:S.hero.spent}))+"\n";
  csv+="Boss結算,"+(S.bossSubmit?csvCell(JSON.stringify(S.bossSubmit)):"")+"\n";
  csv+="能力版本,"+c.abilityVersion+"\n";
+ csv+="難度,"+Difficulty.get()+"\n";
  csv+="遺物,"+ABILITY_KEYS.map(k=>k+":"+Number(abilityOwned(k))).join("|")+"\n";
  csv+="遺物等級,"+Object.keys(RELICS).map(k=>k+":"+savedRelicLevel(k)).join("|")+"\n";
  csv+="月光碎片,"+(S.moonShards||0)+"\n";
@@ -1977,7 +1979,7 @@ $("csvFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!
   rows.forEach((r,i)=>{if(r.every(cell=>!cell.trim()))return;
    if(r[0]==="日期"||/^#.*存檔（匯入可還原）$/.test(r[0]))return; /* 新舊遊戲名存檔標記都接受 */
    if(r[0]==="座號"&&r[1]==="總EXP"){section="exp";return}
-   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","Boss已見題","座號範圍","已點座號","線索","裝備","裝備庫","戰鬥等級","Boss結算","能力版本","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文","探索關卡","換職業機會","學習紀錄","升級強化"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
+   if(["班級","職業","外觀","已點亮房間","BossHP","Boss互動階段","Boss已見題","座號範圍","已點座號","線索","裝備","裝備庫","戰鬥等級","Boss結算","能力版本","遺物","遺物覆寫","遺物等級","月光碎片","已拾碎片","本堂起點","本堂日期","跳過卡","封印碎片已領","線索原文","探索關卡","換職業機會","學習紀錄","升級強化","難度"].includes(r[0])){kv[r[0]]=r.slice(1);section="meta";return}
    if(section==="exp"&&/^\d+$/.test(r[0]))exp[r[0]]=+r[1]||0;
    else if(section==="log"){
     const date=csvDay(r[0],"第 "+(i+1)+" 列的日期");
@@ -2055,6 +2057,7 @@ $("csvFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!
   if(kv["探索關卡"]&&kv["探索關卡"][0]){try{c.quest=JSON.parse(kv["探索關卡"][0])}catch{c.quest={}}}
   if(kv["學習紀錄"]&&kv["學習紀錄"][0]){try{const d=JSON.parse(kv["學習紀錄"][0]);c.study=validStudy(d);c.hallChest=d?.hallChest===true;c.told=Array.isArray(d?.told)?d.told.map(String):[]}catch{c.study=validStudy()}}
   if(kv["換職業機會"])c.jobPass=kv["換職業機會"][0]==="1";else if(kv["BossHP"]||kv["已點亮房間"])c.jobPass=c.boss===0; /* 只有課堂紀錄的檔不動它 */
+  if(kv["難度"])c.difficulty=difficultyId(kv["難度"][0]);else if(kv["已點亮房間"])delete c.difficulty; /* 舊 CSV＝中間 */
   const job=kv["職業"]?.[0];if(job==="engineer")S.job="mechanic";else if(Object.hasOwn(JOBS,job))S.job=job;
   if(kv["外觀"]&&(kv["外觀"][0]==="男版"||kv["外觀"][0]==="女版"))S.gender=kv["外觀"][0];
   const migrated=migrateAbilities(c,replaces?{...c,castle:null}:c);
@@ -4341,7 +4344,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.readDashInput();
       /* 貼地赤焰燒到身體中線才算打中：輕點小跳的躲避窗約 0.4 秒。 */
       if(letter.urgent&&Math.abs(hero.body.center.x-letter.x)>BOSS_RULE.lowCore)return;
-      const dmg=letter.eliteBolt?letter.dmg:letter.isBossLetter?BOSS_RULE.letterDamage:10,x=letter.x,before=this.hp;
+      const dmg=letter.eliteBolt?letter.dmg:this.guardDmg(letter.isBossLetter?BOSS_RULE.letterDamage:10),x=letter.x,before=this.hp;
       this.destroyLetter(letter); this.hurtHero(dmg, x);
       if(letter.isBossLetter)this.bossFight?.resolveLetter(letter,this.hp<before);
     };
@@ -4614,7 +4617,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         dead: false, lockUntil: 0, pre: kd.pre, fly: kd.fly, baseY: m.y, phase: idx*1.7,
         hpBg, hpFill, hpUntil: 0, warnTxt, telegraphUntil: 0 });
       if(elite)this.makeElite(m,kind);
-      this.initMoreFoe?.(m,opt);
+      this.initMoreFoe?.(m,opt);this.diffHp(m); /* v97 簡單難度小怪血少一點 */
       m.setVisible(!FOES.off);msh.setVisible(!FOES.off);
       m.body.enable=!FOES.off;
       m.play(kd.pre+"-walk");
@@ -8158,7 +8161,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
   }
   damageMob(m,dmg,face,crit,stage,knock=190,impact,hit){
     if(!m.body?.enable||m.getData("dead")||m.getData("untouchable"))return;
-    const mul=(this.stoneFoeHit?.(m,face,hit)??1)*(this.moreFoeHit?.(m,face,hit)??1),blocked=mul<1;
+    const foe=(this.stoneFoeHit?.(m,face,hit)??1)*(this.moreFoeHit?.(m,face,hit)??1),blocked=foe<1,weak=blocked?null:this.weakFoeHit(m,hit,impact),mul=weak?foe*WEAK_MUL:foe; /* v97 弱點（weakness.js） */
     if(mul!==1)dmg=Math.max(1,Math.round(dmg*mul));
     m.setData("hp",m.getData("hp")-dmg);
     m.setData("hpUntil",this.time.now+3000);
@@ -8187,8 +8190,9 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       this.fxHitstop(FxUtil.hitstopMs(crit,killed,false));
       this.fxShake(killed?150:100,killed?.0034:crit?.003:.0022);
     }
-    this.floatText(m.x,m.y-96,(crit?"暴擊 ":"")+dmg+(crit?"!":""),
-      crit?"#ffb84d":impact==="proc"?"#bfe8ff":"#ffe27a",crit?36:impact==="proc"?19:24);
+    const word=weak?this.weakShow(m,weak):"";
+    this.floatText(m.x,m.y-96,(crit?"暴擊 ":"")+word+dmg+(crit?"!":""),
+      crit?"#ffb84d":word?"#ffc46b":impact==="proc"?"#bfe8ff":"#ffe27a",crit?36:impact==="proc"?19:24);
     if(!blocked){
       if(impact==="proc"){if(killed)playSfx("hit",{light:true})}
       else{
@@ -8714,7 +8718,8 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
         if(hf){const pct=Math.max(0,Math.min(1,m.getData("hp")/(m.getData("maxhp")||40)));
           hf.setVisible(showHp).setAlpha(hpAlpha).setPosition(m.x-22,barY).setDisplaySize(Math.max(1,44*pct),4)}
         const showWarn=foeWarns(m)&&(m.elite.act?m.elite.act.stage==="wind":time<(m.getData("telegraphUntil")||0)); /* 驚嘆號也只給菁英 */
-        if(wt){wt.setVisible(showWarn).setPosition(m.x,barY-(m.elite?44:20))}}
+        if(wt){wt.setVisible(showWarn).setPosition(m.x,barY-(m.elite?44:20))}
+        this.weakIcon(m,showHp,hpAlpha,barY)}
       if(this.time.now<m.getData("appearUntil")){m.setVelocityX(0);return}
       const slow=time<(m.getData("slowUntil")||0)?.6:1; /* 寒霜重錘：動作慢四成，身上結一層淡藍 */
       if(slow<1){m.setData("iced",true);if(!m.isTinted)m.setTint(0x9fdcff)}
@@ -8726,7 +8731,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
       if (time < m.getData("lockUntil")) return;
       if(m.getData("kind")==="grimoire"&&this.stepCaster(m,time,slow))return; /* v94 遠距魔書（encounters.js） */
       const dx = this.hero.x - m.x, adx = Math.abs(dx);
-      const T=this.mobTune?.(m),ready=time-m.getData("lastAtk")>(T?T.gap:900)/slow; /* v94 房裡小怪的兇度（encounters.js） */
+      const T=this.mobTune?.(m),ready=time-m.getData("lastAtk")>(T?T.gap:900)*this.foeGap()/slow; /* v94 房裡小怪的兇度（encounters.js）；v97 難度與區域（difficulty.js） */
       if (m.getData("practice") && adx < 150) {
         m.setVelocityX(dx>0?-34:34); m.setFlipX(dx<0); m.play(m.getData("pre")+"-walk", true);
       } else if (adx < (T&&ready?T.strike:78) && this.heroInReach(m,7)) {
@@ -8747,7 +8752,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
             if (m.body?.enable && Math.abs(this.hero.x - m.x) < (T?T.hit:88) && this.heroInReach(m,15)){
               /* Phaser 計時器早於場景 update。命中這一幀已收到的職技要先判，仍受冷卻與攻擊鎖限制。 */
               this.readDashInput();
-              this.hurtHero(m.elite?.dmg||(T?T.dmg:8), m.x);
+              this.hurtHero(this.foeDmg(m.elite?.dmg||(T?T.dmg:8)), m.x);
             }
           });
         }

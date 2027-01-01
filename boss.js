@@ -488,7 +488,7 @@ class BossFight{
     if(!a.hit){
       const hero=s.heroHurtBox(),x=a.cols.find(x=>Math.abs(hero.x-x)<R.rainHalf+hero.width/2);
       if(x!==undefined&&y>=hero.top){
-        a.hit=true;const before=s.hp;s.hurtHero(R.rainDamage,x);
+        a.hit=true;const before=s.hp;s.hurtHero(s.guardDmg(R.rainDamage),x);
         if(s.hp<before)a.didHurt=true;
         if(this.attack!==a)return; /* 這一下打倒主角（或反傷破盾）：招式已經收掉 */
       }
@@ -567,7 +567,7 @@ class BossFight{
       if(time-(a.dustAt||0)>50){a.dustAt=time;s.fxDust(b.x-a.dir*50,GROUND_Y+2,1,.45)}
       /* 判定高度等於紅光帶：腳高過光帶（含輕點小跳）或站在浮台上就不會中。 */
       if(!a.hit&&Math.abs(s.hero.x-b.x)<64&&s.hero.body.bottom>GROUND_Y-BOSS_RULE.chargeHigh){
-        a.hit=true;const before=s.hp;s.hurtHero(BOSS_RULE.chargeDamage,b.x-a.dir*40);
+        a.hit=true;const before=s.hp;s.hurtHero(s.guardDmg(BOSS_RULE.chargeDamage),b.x-a.dir*40);
         if(this.attack!==a)return;
         if(s.hp<before)a.didHurt=true;
       }

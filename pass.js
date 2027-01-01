@@ -440,6 +440,7 @@ function passTargetClass(){return $("cls").value.trim()||"112"}
 function importPass(){
  if(!passPending||!askLose("用密語恢復"))return false;
  const {job,gender,tutorialDone,c,legacyAbilities}=passPending,cls=passTargetClass();
+ const kept=S.classes?.[cls]?.difficulty;if(kept)c.difficulty=kept; /* v97 密語不帶難度：這台裝置原本選的照舊 */
  closeSlots(false);closeMenu(false);
  if(typeof CastleRun!=="undefined")CastleRun.reset();
  adoptState({...blankState(),job,gender,cls,tutorialDone,classes:{[cls]:c},started:true,posX:300,fromPass:true,transformMode:S.transformMode},legacyAbilities);
