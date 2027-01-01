@@ -413,7 +413,7 @@ const MapRosterUI=(()=>{
   function attach(room,board,state){
     ensureDom();
     activeRoom={room,board,state};
-    btn.hidden=false;
+    btn.hidden=false;btn.dataset.board=board;
     btn.classList.toggle("mr-pulse",board===2&&!openedOnce&&!PuzzleRails.solved(state));
     overlay.hidden=true;
     didPause=false;
