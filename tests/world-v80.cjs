@@ -77,11 +77,11 @@ for (const reduced of [false, true]) test('守衛倒下：演完、接住光球�
     s.hp = 20; const t0 = performance.now(); q.won(); out.saved = [S.lit.includes('pro-01'), S.jobPass]; out.early = [];
     while (performance.now() - t0 < 3000) { out.early.push(QuestUi.open); await wait(100); }
     while (QuestUi.mode !== 'card' && performance.now() - t0 < 20000) { if (QuestUi.mode === 'say') { QuestUi.lock = 0; QuestUi.next(); } await wait(40); }
-    return { ...out, card: performance.now() - t0, hp: s.hp, max: s.maxhp, want: heroMaxHp(s.gear), gone: !s.boss.visible, got: document.querySelector('.q-got').innerText, bonus: roomHpBonus() };
+    return { ...out, card: performance.now() - t0, hp: s.hp, max: s.maxhp, want: heroMaxHp(s.gear), stays: s.boss.visible && s.boss.alpha === 1 /* v96.1 守衛打贏後身體留在原地，不再燒掉 */, got: document.querySelector('.q-got').innerText, bonus: roomHpBonus() };
   });
   assert.deepEqual(r.saved, [true, true]); assert.ok(r.early.every(v => !v), '演出時不跳出對話框');
   assert.ok(r.card > 5000 && r.card < 16000, '結算出現時間 ' + r.card);
-  assert.deepEqual([r.gone, r.hp, r.max, r.bonus], [true, r.want, r.want, 4]); assert.ok(r.max > r.hp0); assert.match(r.got, /生命上限 \+4/); assert.doesNotMatch(r.got, /轉職/);
+  assert.deepEqual([r.stays, r.hp, r.max, r.bonus], [true, r.want, r.want, 4]); assert.ok(r.max > r.hp0); assert.match(r.got, /生命上限 \+4/); assert.doesNotMatch(r.got, /轉職/);
 });
 
 test('演出途中離開：不報錯、進度不掉；回長廊鏡頭與畫面正常', { timeout: 120000 }, async t => {
