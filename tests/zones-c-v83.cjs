@@ -12,7 +12,7 @@ const HARNESS = () => {
     step(n = 1) { for (let i = 0; i < n; i++) { battleScene?.clearHitstop(); phaserGame.step(T.now += 1000 / 60, 1000 / 60); T.frames++; } return 'ok'; },
     put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); if (s.quest) s.quest.lastX = x; },
     q: () => battleScene.quest, o: id => battleScene.quest.thing(id),
-    walk(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; let i = 0; for (; i < 900 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(4); return Math.abs(h.x - x) < 60 ? 'ok' : 'stuck at ' + Math.round(h.x) + ' ' + JSON.stringify([T.q()?.phase, T.q()?.busy, QuestUi.open, QuestUi.mode, battleScene.actionLock, battleScene.sys.isPaused(), h.body.moves, h.body.velocity.x, enteringExplore, battleScene.moveAxis?.()]); },
+    walk(x) { const q = T.q(), h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; let i = 0; for (; i < 900 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(4); return Math.abs(h.x - x) < 60 || T.q() !== q /* 走過邊緣，已經換到下一間 */ ? 'ok' : 'stuck at ' + Math.round(h.x) + ' ' + JSON.stringify([T.q()?.phase, T.q()?.busy, QuestUi.open, QuestUi.mode, battleScene.actionLock, battleScene.sys.isPaused(), h.body.moves, h.body.velocity.x, enteringExplore, battleScene.moveAxis?.()]); },
     hop(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = dir; for (let i = 0; i < 120 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(30); BattleInput.jump = false; T.step(20); return 'ok'; },
     /* 單跳並在空中往目標修方向（各職跑速不同，落點一致） */
     leap(x, top) {
@@ -81,6 +81,7 @@ const T = async (page, op, arg) => {
 async function through(page, id, key) {
   /* v84：房間之間走邊緣換房；井口要先掀蓋、再跳進去；門、梯子、升降台仍按上 */
   const kind = await run(page, ([id, key]) => {
+    if (T.q().key === key) return 'edge'; /* 剛才那段路已經走過邊緣 */
     const op = Castle.openings(T.q().key).find(o => o.to === key && o.pass);
     if (T.o(id)?.def.type === 'well') return 'well';
     if (op) return op.pass === 'ride' ? 'ride' : op.pass === 'hole' && op.dir === 'down' ? 'drop' : 'jump';
@@ -444,7 +445,7 @@ test('v83 城門三支程式缺任何一支：首頁提示更新、進場與讀�
   for (const file of ['js/rooms/zones.js', 'js/zones/zones-rooms.js', 'js/zones/zones-square.js', 'js/rooms/zone-guard.js']) {
     const p = await reopen(file);
     assert.deepEqual(await run(p, () => [document.getElementById('updateNotice').open, canStartQuest('pro-01')]), [true, false], file);
-    await p.click('#updateNotice button');
+    await p.click('#updateNotice button[type=submit]');
     await p.click('#btnContinue'); await reload(p); /* 接著上次 */
     await run(p, () => loadFromSlot(0)); await p.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && !enteringExplore && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 }); /* 翻開旅誌讀第 1 格，再走進城門；缺分區程式時退回舊長廊 */
     assert.equal(await run(p, () => CASTLE.on), false, '缺分區程式：整套退回長廊');
@@ -454,7 +455,7 @@ test('v83 城門三支程式缺任何一支：首頁提示更新、進場與讀�
     await p.close({ runBeforeUnload: true });
   }
   /* 缺 zones.js 或 zone-guard.js 時，接在後面的城門程式會因為找不到它而出錯，其他錯誤不可以有 */
-  assert.deepEqual(errors.filter(e => !/^(ZONE_PARTS|ZONE_REACH|GuardRoom) is not defined$/.test(e)), []);
+  assert.deepEqual(errors.filter(e => !/^(ZONES|ZONE_[A-Z]+|zone[A-Z]\w*|ZoneRoom|GuardRoom) is not defined$/.test(e)), []);
   const p = await reopen(null);
   assert.equal(await run(p, () => document.getElementById('updateNotice').open), false);
   await p.click('#btnContinue'); await inRoom(p, 'water2');

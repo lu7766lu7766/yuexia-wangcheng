@@ -161,7 +161,7 @@ test('老師：關卡載入失敗改用教材帶課，照舊能點亮', { timeou
 
 for (const missing of ['js/foes/quest-rooms.js', 'js/foes/boss.js']) test(`實際缺少 ${missing}，探索門顯示重載提示且不記通行`, { timeout: 60000 }, async t => {
   const page = await open(t, { block: [missing] });
-  const update = page.locator('#updateNotice[open] button');
+  const update = page.locator('#updateNotice[open] button[type=submit]');
   if (await update.isVisible()) await update.click();
   await page.evaluate(() => { S.lit.push('pro-01'); openTools('map'); });
   await page.locator('#map button.room').nth(1).click();

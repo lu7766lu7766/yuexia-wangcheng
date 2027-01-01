@@ -385,9 +385,9 @@ test('v83 續玩時 quest.js 沒載到：跳「重新載入」，不當掉也不
     return url.pathname !== '/js/foes/quest.js' && fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.click('#updateNotice button'); await page.click('#btnContinue');
+  await page.click('#updateNotice button[type=submit]'); await page.click('#btnContinue');
   await page.waitForFunction(() => !document.getElementById('roomPanel').classList.contains('hidden'), null, { timeout: 30000 });
-  assert.deepEqual(await run(page, () => [typeof startQuest, $('roomPanel').dataset.failed, $('roomQuest').textContent, readAuto().data.resumeAt.id]), ['undefined', '1', '重新載入', 'pro-01']);
+  assert.deepEqual(await run(page, () => [typeof QuestRoom, $('roomPanel').dataset.failed, $('roomQuest').textContent, readAuto().data.resumeAt.id]), ['undefined', '1', '重新載入', 'pro-01']);
   assert.deepEqual(errors.filter(e => !/^QuestRoom is not defined$/.test(e)), []); /* quest.js 沒到，world.js 的歇腳間類別載入時本來就會報這一句 */
 });
 

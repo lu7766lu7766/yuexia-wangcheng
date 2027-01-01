@@ -1428,7 +1428,7 @@ test('信件銷毀後不留循環 Tween：撞到主角、倒下復活、答題�
 });
 
 test('拆出去的分檔少載一支：打開就跳「重新整理」提示；都載到就不跳', { timeout: 120000 }, async t => {
-  const all = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/src="([^"?]+)[^>]*data-part>/g)].map(m => m[1]);
+  const all = [...fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8').matchAll(/src="([^"?]+)[^>]*data-part>/g)].map(m => m[1]);
   assert.ok(all.length > 30 && all.includes('js/foes/boss-answer.js'));
   for (const file of ['js/foes/boss-answer.js', 'js/rooms/castle-save.js', null]) {
     const { page } = await open(t, { block: file ? [file] : [] });
@@ -2445,7 +2445,7 @@ test('新首頁配到 v96.1 的整包 game.js：跳出更新提示，按重新�
 });
 
 /* 上線版 v49 的真正檔案混搭（service worker 更新到一半時會發生）：黑板答對照樣扣血，一次只扣一條路、獎勵只領一次。 */
-const v49 = file => require('node:child_process').execFileSync('git', ['show', 'cdffc6d:' + path.basename(file)] /* 那時候檔案都在根目錄 */, { cwd: path.join(__dirname, '..'), maxBuffer: 64 << 20 }).toString();
+const v49 = file => require('node:child_process').execFileSync('git', ['show', 'cdffc6d:' + path.basename(file)] /* 那時候檔案都在根目錄 */, { cwd: path.join(__dirname, '..'), maxBuffer: 64 << 20 }).toString().replaceAll('url("assets/', 'url("../assets/'); /* 樣式表搬進 css/ 以後相對位置多一層 */
 for (const file of ['js/story/lesson.js', 'css/style.css']) {
   test(`新舊檔混用：只有 ${file} 還是 v49，教師黑板三階段照樣扣血、不重複、不顯示開戰鈕`, { timeout: 240000 }, async t => {
     const { page, errors } = await open(t, { rewrite: { [file]: () => v49(file) } });

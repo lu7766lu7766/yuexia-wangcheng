@@ -253,10 +253,10 @@ test('新首頁遇到無版號或不同版號的遊戲會提醒連網，關閉�
   for(script of ['/* 舊版沒有 GAME_VERSION */','const GAME_VERSION="0";']){
     await page.goto('http://localhost/');
     assert.equal(await page.isVisible('#updateNotice'),true);
-    assert.match(await page.textContent('#updateNotice'),/連網後重新開啟/);
+    assert.match(await page.textContent('#updateNotice'),/連網後按「重新整理」/);
     assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('mobileTimer')).display),'none');
     await page.evaluate(()=>{window.stillHere=true});
-    await page.click('#updateNotice button');
+    await page.click('#updateNotice button[type=submit]');
     assert.equal(await page.isVisible('#updateNotice'),false);
     assert.equal(await page.evaluate(()=>window.stillHere),true);
   }
