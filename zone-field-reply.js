@@ -85,6 +85,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-05")&&typeof ZONES!=="undefined
     goal:(w,room)=>room.done(F.flag)?"目標：到處看看，入口邊的書階可以直接回到中層":"目標：推動書梯往上爬，找到最上層的絞盤",
     intro:"書架一路疊到天花板。地上的書梯敲一下就會滑走。",
     things:[
+      {type:"run-veil",id:"veil",tint:0x04120e,alpha:.3},
       {type:"b-mood",id:"mood",tint:0xffd59a,veil:.24,shade:0x140a02,motes:"page",glows:[[250,520,0xffb45a,3,.28],[1430,540,0xffb45a,2.4,.22],[2250,520,0xffb45a,3,.28]]},
       {type:"field-shade",id:"shade",x1:730,x2:1080,y1:H+22,y2:M+2},
       {type:"run-course",id:"course",waves:[

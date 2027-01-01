@@ -7,6 +7,11 @@ const FIELD_CH1={room:"stack-field",flag:"ch1-field-winch",rocks:["ch1-field-roc
   chests:["ch1-field-mouth","ch1-field-niche","ch1-field-deep"],bg:"field-bg-ch1",low:470,levels:[-210,-40,130,300]};
 const FIELD_BONE={light:0xcfc3a8,mid:0x9c9079,dark:0x3a3229,hits:2,gone:600};
 
+/* 手繪的骨板、脊椎骨柱、骨牆（直向可接）、大石；沒載到就用下面程式畫的 */
+const BONE_ART={slab:"bone-slab",pillar:"bone-pillar",wall:"bone-wall",rock:"bone-rock"};
+const boneArt=(s,n)=>s.textures.exists(BONE_ART[n])?BONE_ART[n]:"";
+if(typeof RUN_FILES!=="undefined")for(const [type,list] of [["field-slab",["slab"]],["field-prop",["pillar","rock"]],["field-bone-wall",["wall"]]])RUN_FILES[type]=list.map(n=>[BONE_ART[n],"assets/hd97/field/"+BONE_ART[n]+".webp"]);
+
 /* 骨石：一塊淺色石頭加幾道接縫，跟一般石台分得出來 */
 function boneBlock(g,x,y,w,h){
   g.fillStyle(FIELD_BONE.dark,1).fillRoundedRect(x-2,y-2,w+4,h+4,6);
@@ -22,16 +27,18 @@ function fieldBoneLedge(room,x1,x2,top){
 /* {type:"field-slab",id,x1,x2,base} 裂開的骨板：站在上面或旁邊敲兩下就碎，人掉到下一層。離開再進來會長回來 */
 function fieldSlabPart(room,d){
   const s=room.s,run=runCtl(room),top=d.base,w=d.x2-d.x1,mid=(d.x1+d.x2)/2;
-  const ledge=fieldBoneLedge(room,d.x1,d.x2,top),g=s.add.graphics().setDepth(6.2).setPosition(d.x1,top);
+  const ledge=fieldBoneLedge(room,d.x1,d.x2,top),g=s.add.container(d.x1,top).setDepth(6.2),key=boneArt(s,"slab"),lines=s.add.graphics();
+  if(key)g.add(s.add.image(w/2,-4,key).setOrigin(.5,0).setDisplaySize(w+14,34));
+  g.add(lines);
   let hp=FIELD_BONE.hits;
   const draw=()=>{
-    g.clear();boneBlock(g,0,0,w,24);
+    lines.clear();if(!key)boneBlock(lines,0,0,w,24);
     const cracks=[[[.5,0],[.44,.45],[.56,.6],[.48,1]],[[.22,0],[.3,.5],[.2,1]],[[.78,0],[.7,.4],[.82,1]],[[.44,.45],[.3,.5]],[[.56,.6],[.7,.4]]];
     for(const line of cracks.slice(0,hp<FIELD_BONE.hits?5:3)){
-      for(const [lw,c,a] of [[5,0xffc76a,.4],[2,0x120c06,1]]){
-        g.lineStyle(lw,c,a).beginPath();
-        line.forEach(([px,py],i)=>i?g.lineTo(px*w,py*24):g.moveTo(px*w,py*24));
-        g.strokePath();
+      for(const [lw,c,a] of key?(hp<FIELD_BONE.hits?[[6,0xffc76a,.5],[2.5,0x0c0804,1]]:[[3,0xffc76a,.3],[1.5,0x0c0804,.9]]):[[5,0xffc76a,.4],[2,0x120c06,1]]){
+        lines.lineStyle(lw,c,a).beginPath();
+        line.forEach(([px,py],i)=>i?lines.lineTo(px*w,py*24):lines.moveTo(px*w,py*24));
+        lines.strokePath();
       }
     }
   };
@@ -56,17 +63,27 @@ function fieldPropPart(room,d){
   const s=room.s,run=runCtl(room),base=d.base,R=d.rock,w=R.x2-R.x1,done=()=>room.done(d.flag),fallen=done();
   const ledge=fieldBoneLedge(room,R.x1,R.x2,fallen?R.top:GROUND_Y+FIELD_BONE.gone);
   /* 大石：上面是平的（踩得住），下面缺角 */
-  const rock=s.add.graphics().setDepth(6.15).setPosition(R.x1,fallen?R.top:R.from);
-  rock.fillStyle(FIELD_BONE.dark,1).fillPoints([{x:-3,y:-3},{x:w+3,y:-3},{x:w-4,y:44},{x:w*.62,y:66},{x:w*.3,y:56},{x:6,y:38}],true);
-  rock.fillStyle(0x6f6a62,1).fillPoints([{x:0,y:0},{x:w,y:0},{x:w-7,y:41},{x:w*.62,y:61},{x:w*.3,y:52},{x:9,y:35}],true);
-  rock.fillStyle(0xaaa394,1).fillRect(2,1,w-4,8);
-  rock.lineStyle(2,0x241d16,.9).lineBetween(w*.35,10,w*.45,48).lineBetween(w*.7,8,w*.62,36);
+  let rock;const rockKey=boneArt(s,"rock"),pillarKey=boneArt(s,"pillar");
+  if(rockKey){const src=s.textures.get(rockKey).getSourceImage(),k=w/(src.width*.7);rock=s.add.image(R.x1+w/2,fallen?R.top:R.from,rockKey).setOrigin(.51,0).setScale(k).setDepth(6.15)}
+  else{
+    rock=s.add.graphics().setDepth(6.15).setPosition(R.x1,fallen?R.top:R.from);
+    rock.fillStyle(FIELD_BONE.dark,1).fillPoints([{x:-3,y:-3},{x:w+3,y:-3},{x:w-4,y:44},{x:w*.62,y:66},{x:w*.3,y:56},{x:6,y:38}],true);
+    rock.fillStyle(0x6f6a62,1).fillPoints([{x:0,y:0},{x:w,y:0},{x:w-7,y:41},{x:w*.62,y:61},{x:w*.3,y:52},{x:9,y:35}],true);
+    rock.fillStyle(0xaaa394,1).fillRect(2,1,w-4,8);
+    rock.lineStyle(2,0x241d16,.9).lineBetween(w*.35,10,w*.45,48).lineBetween(w*.7,8,w*.62,36);
+  }
   /* 吊著它的繩索 */
   const ropes=[R.x1+16,R.x2-16].map(x=>s.add.rectangle(x,R.from,4,90,0x8a734c,1).setOrigin(.5,1).setDepth(6.1).setVisible(!fallen));
-  const g=s.add.graphics().setDepth(5.7);
+  const g=s.add.graphics().setDepth(5.75),post=pillarKey?s.add.image(d.x,base+4,pillarKey).setOrigin(.5,1).setDisplaySize(64,132).setDepth(5.7):null;
   let hp=fallen?0:FIELD_BONE.hits;
   const draw=()=>{
     g.clear();
+    if(post){ /* 斷了只剩底座那一截 */
+      const src=s.textures.get(pillarKey).getSourceImage();
+      if(hp<=0)post.setCrop(0,src.height*.78,src.width,src.height*.22);
+      else for(const [lw,c,a] of [[6,0xffc76a,hp<FIELD_BONE.hits?.55:.28],[2.5,0x0c0804,1]])g.lineStyle(lw,c,a).beginPath().moveTo(d.x-15,base-62).lineTo(d.x+1,base-52).lineTo(d.x-4,base-44).lineTo(d.x+15,base-36).strokePath();
+      return;
+    }
     if(hp<=0){boneBlock(g,d.x-14,base-26,28,26);return}
     boneBlock(g,d.x-13,base-118,26,118);boneBlock(g,d.x-21,base-126,42,14);boneBlock(g,d.x-21,base-14,42,14);
     g.lineStyle(3,0x120c06,1).beginPath().moveTo(d.x-13,base-62).lineTo(d.x+1,base-52).lineTo(d.x-4,base-44).lineTo(d.x+13,base-36).strokePath();
@@ -92,8 +109,9 @@ function fieldPropPart(room,d){
 
 /* {type:"field-bone-wall",id,x,y1,y2,flag} 骨牆：y1～y2 之間走不過去（看得到的一道牆）；有 flag 的，旗標成立就倒下 */
 function fieldBoneWallPart(room,d){
-  const s=room.s,g=s.add.graphics().setDepth(6.3),open=()=>!!d.flag&&room.done(d.flag);
-  for(let y=d.y1,i=0;y<d.y2;y+=34,i++)boneBlock(g,d.x-19+(i%2)*3,y,34,Math.min(30,d.y2-y));
+  const s=room.s,key=boneArt(s,"wall"),g=key?s.add.tileSprite(d.x,d.y1-6,50,d.y2-d.y1+8,key).setOrigin(.5,0).setDepth(6.3):s.add.graphics().setDepth(6.3),open=()=>!!d.flag&&room.done(d.flag);
+  if(key)g.setTileScale(50/s.textures.get(key).getSourceImage().width);
+  else for(let y=d.y1,i=0;y<d.y2;y+=34,i++)boneBlock(g,d.x-19+(i%2)*3,y,34,Math.min(30,d.y2-y));
   room.walls.push({x:d.x,half:20,solid:true,art:{o:g,top:d.y1,bottom:d.y2},
     on:()=>{const foot=s.hero.body.bottom;return !open()&&foot>d.y1+12&&foot<=d.y2+1},
     ...(d.msg?{msg:()=>d.msg}:{})});

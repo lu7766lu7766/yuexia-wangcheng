@@ -130,6 +130,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-04")&&typeof ZONES!=="undefined
     goal:(w,room)=>room.done(F.flag)?"目標：到處看看，入口旁的貨架可以直接回到中層":"目標：往上爬，找到最上層的總閘",
     intro:"分揀室後面是一座高塔，帶子和包裹一直在跑。最上面有一座總閘。",
     things:[
+      {type:"run-veil",id:"veil",tint:0x140805,alpha:.5},
       {type:"b-mood",id:"mood",tint:0xffa862,veil:.2,shade:0x1a0602,motes:"page",glows:[[1210,560,0xff9a4a,2,.4],[2300,520,0xff9a4a,3,.24],[120,520,0xff9a4a,3,.24]]},
       {type:"field-shade",id:"shade",x1:960,x2:1560,y1:A+22,y2:M+2},
       {type:"run-course",id:"course",waves:[
