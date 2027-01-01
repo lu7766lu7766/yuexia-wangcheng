@@ -10,7 +10,7 @@ const pure = () => {
 };
 /* 從原始碼抓出怪表的名字（新增怪忘了分類就會在這裡紅） */
 const keys = (file, name, field) => {
-  const src = read(file), from = src.indexOf('const ' + name + '={'), body = src.slice(from + name.length + 7, src.indexOf('};', from));
+  const src = file === 'game.js' ? require('../tools/game-source.cjs').gameSource() : read(file), from = src.indexOf('const ' + name + '={'), body = src.slice(from + name.length + 7, src.indexOf('};', from));
   assert.ok(from >= 0, name);
   return [...body.matchAll(new RegExp('(?:^|[{,])\\s*(\\w+):\\{\\s*' + field + ':', 'gm'))].map(m => m[1]);
 };

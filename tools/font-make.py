@@ -11,7 +11,7 @@ from fontTools import subset
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 OUT = os.path.join(ROOT, 'assets/hd97/font/wangcheng-serif-900')
 html = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
-files = [f for f in re.findall(r'<script src="([^"?]+)', html) if 'phaser' not in f]
+files = [f for f in re.findall(r'<script\b[^>]*?\ssrc="([^"?]+)', html) if 'phaser' not in f]
 def body(t): return re.sub(r'/\*.*?\*/|<!--.*?-->', '', t, flags=re.S)
 text = ''.join([body(html)] + [body(open(os.path.join(ROOT, f), encoding='utf-8').read()) for f in files])
 font = TTFont(sys.argv[1]); have = font.getBestCmap()

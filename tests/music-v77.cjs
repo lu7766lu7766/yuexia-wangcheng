@@ -94,9 +94,10 @@ test('v77 音樂與音效可以分開調，記得住；靜音一次管兩種；�
 });
 
 test('v77 敵人預警、答對、答錯、領獎各有自己的聲音，不再互借', () => {
-  const src = ['game.js', 'quest.js', 'quest-foes.js', 'boss.js', 'level.js', 'gear.js', 'slots.js', 'music.js'].map(read).join('\n');
+  const game = require('../tools/game-source.cjs').gameSource();
+  const src = [game, ...['quest.js', 'quest-foes.js', 'boss.js', 'level.js', 'gear.js', 'slots.js', 'music.js'].map(read)].join('\n');
   assert.ok(!/playSfx\("reveal"\)/.test(src), '「領獎」音不再到處借用');
-  const files = JSON.parse(read('game.js').match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
+  const files = JSON.parse(game.match(/\/\*SFX\*\/(.*?)\/\*SFX\*\//)[1]);
   const used = new Set([...src.matchAll(/playCue\("([a-z-]+)"/g)].map(m => m[1]));
   for (const n of used) assert.ok(files[n], '沒有音檔：' + n);
   assert.ok(used.size >= 22, '情境音效 ' + used.size);
