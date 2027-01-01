@@ -383,7 +383,8 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await go('walk', 1330); await go('vault', 1270, 1070); await go('walk', 660); await go('vault', 590, 395); /* 大廳兩個地板缺口都用跳的過去 */
   await go('sail', 230, 'cloud-pier');
   const all = await run(page, () => Object.values(Castle.zones).filter(z => ['pro-01', 'trunk', 'cloud-pier'].includes(z.id)).flatMap(z => Object.values(z.rooms).filter(r => r.built !== false).map(r => r.id)));
-  assert.deepEqual(all.filter(k => !seen.has(k)), [], '每一房都走到了');
+  /* 城牆外壁（v96）要在棧道上往上爬進去，進得去、走得完、出得來由 field-wall-v96 驗 */
+  assert.deepEqual(all.filter(k => !seen.has(k) && k !== 'outerwall'), [], '每一房都走到了');
 });
 
 test('v84 老師只開單一區：沒開城門時進不去、其他地方照走；只開城門時兩邊都進得去出得來', { timeout: 300000 }, async t => {
