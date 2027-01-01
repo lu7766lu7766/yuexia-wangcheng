@@ -95,6 +95,8 @@ for (const [zone, key, hub] of [['ch1-stack', 'stack-9', 'to-stack'], ['ch1-fram
     await shot(page, 'win-' + zone);
     const relic = await page.evaluate(z => guardRelic(z), zone);
     assert.ok(first.own.includes(relic.id) && text.includes(relic.name), text);
+    /* 第一次打贏的結算有好幾頁，翻到有「回石骨岔路廳」的那一頁 */
+    await page.waitForFunction(() => { if ([...document.querySelectorAll('#questUi button')].some(b => b.textContent === '回石骨岔路廳')) return true; QuestUi.lock = 0; document.querySelector('#questUi .primary')?.click(); return false; }, null, { timeout: 15000, polling: 200 });
     await page.evaluate(() => { QuestUi.lock = 0; });
     await page.getByRole('button', { name: '回石骨岔路廳' }).click();
     await inRoom(page, 'ch1-fork');
