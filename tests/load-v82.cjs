@@ -71,7 +71,7 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
   assert.deepEqual(linked.filter(f => !PRECACHE.includes(f)), []);
   const srv = await serve(t), page = await open(t, srv.base);
   const used = await page.evaluate(() => {
-    const out = [...CRITICAL_ASSETS, ...Object.values(FORM_ASSETS), ...Object.values(CHARGE_ASSETS), ...Object.values(GUARD_ASSETS), ...Object.values(HAMMER_ASSETS).map(h => h.file)];
+    const out = [...CRITICAL_ASSETS, ...Object.values(FORM_ASSETS).map(f => HeroPack.file(f)), ...Object.values(CHARGE_ASSETS), ...Object.values(GUARD_ASSETS), ...Object.values(HAMMER_ASSETS).map(h => h.file)];
     for (const g of GEAR) { out.push(gearIcon(g)); if (g.slot === 'weapon') for (const s of ['hero-' + g.job + '-m', 'hero-' + g.job + '-f']) out.push(weaponFile(g.id, s)); }
     for (const k of Object.keys(FOE_ART)) out.push(...[foeFile(k, false), foeFile(k, true)].filter(Boolean));
     out.push(...Object.values(FOE_BACKUP).map(([, file]) => file));

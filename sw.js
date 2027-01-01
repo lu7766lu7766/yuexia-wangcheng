@@ -1354,12 +1354,20 @@ async function addAll(cache, urls, { missingOnly = false, onProgress } = {}) {
   return results;
 }
 
+/* 主角動作圖換了路徑、檔名沒變：舊版抓過哪幾張，更新時就一起抓新的那幾張，更新完馬上斷網也走得動、跳得起來 */
+async function renamedHeroes() {
+  const name = url => url.split("?")[0].split("/").pop(), had = new Set();
+  for (const key of await caches.keys()) if (key.startsWith(CACHE_PREFIX) && !key.startsWith(CACHE_VERSION + "-"))
+    for (const req of await (await caches.open(key)).keys()) had.add(name(req.url));
+  return OFFLINE_ASSETS.filter(f => f.startsWith("assets/hd96/hero/") && had.has(name(f)));
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CORE_CACHE);
     // 新版全部寫入成功後才接管，失敗時僅刪除此版本。
     const updating = (await caches.keys()).some(k => k.startsWith(CACHE_PREFIX) && !k.startsWith(CACHE_VERSION + "-"));
-    const results = await addAll(cache, updating ? [...PRECACHE, ...HOME_ON_UPDATE] : PRECACHE);
+    const results = await addAll(cache, updating ? [...PRECACHE, ...HOME_ON_UPDATE, ...await renamedHeroes()] : PRECACHE);
     const failure = results.find(result => result.status === "rejected");
     if (failure) {
       await caches.delete(CORE_CACHE);
