@@ -648,12 +648,14 @@
         if(PuzzleFrames.solved(state)&&!done())room.later(200,()=>room.solve(flag)); /* 上一趟剛解開就離開：進房補寫 */
         if(id==="5"&&!done()&&!zoneWorld(ZID).puzzle?.["frames-5-demo"]){ /* 開場演一次：牠用手摸牌子讀 */
           putRecord("frames-5-demo",{seen:true});
-          room.later(700,()=>{
+          const show=()=>{
+            if(QuestUi.open){room.later(200,show);return} /* 確認框開著時不開演：演出中按下的「重置」會被吃掉 */
             if(busy())return;
             const cam=s.cameras.main; /* 手機上守衛在技能鈕那一側，鏡頭帶過去看牠摸牌 */
             room.cutscene(2500,()=>{});cam.stopFollow();cam.pan(guard.home,270,400,"Sine.easeInOut");shake();
             room.later(2100,()=>{cam.pan(s.hero.x,270,350,"Sine.easeInOut",true);room.later(370,()=>cam.startFollow(s.hero,false,.08,.08))});
-          });
+          };
+          room.later(700,show);
         }
       },
       solved(f,now){

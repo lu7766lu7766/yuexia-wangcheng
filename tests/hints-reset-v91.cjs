@@ -2,6 +2,7 @@
    設 SHOTS=資料夾 會順便存截圖。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const pilot = require('./helpers/pilot.js');
 const ROOT = path.join(__dirname, '..');
 
 async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 }, touch = false } = {}) {
@@ -26,6 +27,7 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
   }, job);
   await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-hall' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
   await page.evaluate(() => { Castle.gateStatus = () => ({ open: true }); Castle.isOpen = () => true; });
+  await pilot(page);
   return page;
 }
 const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down
@@ -38,13 +40,8 @@ async function go(page, key, at = '') {
 const idle = page => page.waitForFunction(() => { const q = battleScene?.quest; return !!q && !q.puzzle?.host.running && q.phase !== 'scene' && !q.locked && !q.busy; }, null, { timeout: 20000 });
 async function walk(page, x) {
   for (let i = 0; i < 6; i++) {
-    const at = await page.evaluate(() => battleScene.hero.x);
-    if (Math.abs(at - x) < 30) return;
-    const key = at < x ? 'ArrowRight' : 'ArrowLeft';
-    await page.keyboard.down(key);
-    try { await page.waitForFunction(([k, to]) => k === 'ArrowRight' ? battleScene.hero.x >= to - 18 : battleScene.hero.x <= to + 18, [key, x], { polling: 'raf', timeout: 15000 }); }
-    finally { await page.keyboard.up(key); }
-    await page.waitForFunction(() => Math.abs(battleScene.hero.body.velocity.x) < 5);
+    if (Math.abs(await page.evaluate(() => battleScene.hero.x) - x) < 30) return;
+    await page.evaluate(to => P.walk(to), x); /* 放鍵在頁面裡做：電腦忙時從 Node 放鍵會晚到，走過頭 */
   }
   assert.fail('走不到 x=' + x);
 }
@@ -468,4 +465,17 @@ test('v91 手機橫放：重置鍵不壓到其他介面', { timeout: 600000 }, a
       if (key === 'sort-8' || key === 'map-2') await shot(page, 'phone' + viewport.width + '-' + key + '-重置鍵');
     }
   }
+});
+
+test('v97 描述對不上：確認框開著時，守衛的開場演出要等框關掉', { timeout: 300000 }, async t => {
+  const page = await open(t);
+  await page.evaluate(() => { Zones.enter('frames-5', ''); });
+  await page.waitForFunction(() => battleScene?.quest?.key === 'frames-5' && !battleScene.quest.busy);
+  await page.evaluate(() => QuestUi.card('重置這間的機關？', '', [['取消']], 'is-reset'));
+  await page.waitForTimeout(2000);
+  assert.equal(await page.evaluate(() => battleScene.quest.phase), 'puzzle', '框開著就開演，「重置」會按了沒反應');
+  await page.waitForFunction(() => performance.now() >= QuestUi.lock);
+  await page.evaluate(() => QuestUi.close());
+  await page.waitForFunction(() => battleScene.quest.phase === 'scene', null, { timeout: 5000 });
+  await page.waitForFunction(() => battleScene.quest.phase === 'puzzle', null, { timeout: 10000 });
 });

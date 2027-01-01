@@ -5,6 +5,12 @@ const { editor, frames, shot, goRoom, screen, settled, stand, drag, moves, statu
 const open = async page => { await page.click('#me-thingtoggle'); await page.waitForSelector('#me-thing-layer', { state: 'visible' }); await frames(page, 4); };
 const click = async (page, x, y) => { await page.mouse.move(...await screen(page, x, y)); await page.mouse.down(); await page.mouse.up(); await frames(page, 3); };
 const press = async (page, id) => { await page.click(id); await settled(page); };
+/* 放開點靠近畫面右緣時鏡頭會自己捲（捲多少看時間），停的位置差幾像素還會拖到右邊面板上：
+   先拖空白處把畫面往右推（推完鏡頭不動），起訖點都落在畫面中段 */
+const aside = async (page, far) => {
+  await page.mouse.move(600, 200); await page.mouse.down(); await page.mouse.move(450, 200, { steps: 4 }); await page.mouse.up(); await frames(page, 4);
+  const [x] = await screen(page, ...far); assert.ok(x > 40 && x < 860, '拖曳的點要在畫面中段：' + x);
+};
 const reds = page => page.locator('#me-issues li.red').allTextContents();
 const sum = async page => (await page.textContent('#me-mobsum')).match(/這間 (\d+) 隻怪.*菁英 (\d+) 隻/).slice(1).map(Number);
 /* 第 n 波（從 0 算）資料裡的怪，和這一波會生出來的編號 */
@@ -111,7 +117,8 @@ test('寶箱、擺設、陷阱：拖得動、加得了、藏得起來；浮在�
   const { page } = await editor(t);
   await goRoom(page, 'rampart');
   await open(page);
-  await stand(page, 1280); /* 放開的點要離畫面右緣夠遠，不然鏡頭會跟著捲 */
+  await stand(page, 1280);
+  await aside(page, [1760, 130]); /* 站在這裡寶箱剛好壓在畫布右緣（右邊是缺口，沒辦法再站過去） */
 
   /* 寶箱：沿著石台搬；代號不變 */
   await drag(page, [1740, 130], [1760, 130]);
@@ -151,6 +158,7 @@ test('寶箱、擺設、陷阱：拖得動、加得了、藏得起來；浮在�
   /* 陷阱：擺錘刀搬到落點上是紅的；點那一行選得到它 */
   await goRoom(page, 'hall-r1');
   await stand(page, 2250);
+  await aside(page, [2620, 422]);
   assert.deepEqual(await reds(page), []);
   await drag(page, [1990, 422], [2620, 422]);
   assert.deepEqual((await moves(page))[0].to, { x: 2620, y: 470 });
