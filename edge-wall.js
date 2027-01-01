@@ -33,12 +33,12 @@ const EdgeWall={
   },
   art(key){return this.sides(key).length||ZONES.rooms[key]?.pier?[[EDGE_WALL.key,EDGE_WALL.path]]:[]},
   attach(room,width){
-    const s=room.s;
+    const s=room.s,sky=-(ZONES.rooms[room.key]?.rise||0); /* 往上長的房間，高處出口的牆頂可能是負的，跟「整面」分開看 */
     for(const {right,top,bottom} of this.sides(room.key)){
       const base=bottom??GROUND_Y+4,h=base-top,x=right?width:0,art=this.build(s,x,right,top,base).setDepth(2.12);
       if(/^ch1/.test(room.zoneId))art.setTint?.(EDGE_WALL.crypt);
       room.walls?.push({x,half:EDGE_WALL.half,solid:true,edge:true,art:{o:art,top:-h,bottom:0},
-        on:()=>bottom?s.hero.body.bottom<=bottom+1:top<=0||s.hero.body.bottom>top+12}); /* 站在高處出口那一層的人照樣走得出去；上半段牆不擋地面出口 */
+        on:()=>bottom?s.hero.body.bottom<=bottom+1:top<=sky||s.hero.body.bottom>top+12}); /* 站在高處出口那一層的人照樣走得出去；上半段牆不擋地面出口 */
     }
   }
 };

@@ -10,7 +10,7 @@ const SAVE_LAMPS={
   /* 城門：前廳、伏擊房旁、守衛房前一間，另加中央前庭 */
   bridge:400,court:430,water1:1010,engine3:205,
   rampart:1110,catacomb:980,rooftops:460,clockhall:1255,
-  "sort-field":2130,"reply-field":250, /* v97 探索場地 */
+  "sort-field":2130,"reply-field":250,"stack-field":420, /* v97 探索場地；燈在高處的房間在房間資料寫 lampBase */
   /* 信使大廳、地圖室、分揀室、回信室：前廳、伏擊房前一間、守衛房前一間 */
   "hall-1":1420,"hall-r1":2340,"hall-r3":1290,"hall-5":150,"hall-8":1830,
   "map-1":455,"map-5":140,"map-8":1990,
@@ -37,7 +37,7 @@ const saveLampArt=room=>SAVE_LAMPS[room]===undefined?[]:Object.entries(SAVE_LAMP
 /* 程式畫的替身：燈座、鐵柱、燈籠與月牙頂飾，亮不亮只換玻璃和光 */
 class SaveLampPost{
   constructor(room,x){
-    const s=this.s=room.s;this.room=room;this.x=x;this.base=GROUND_Y;this.lastX=s.hero.x;
+    const s=this.s=room.s;this.room=room;this.x=x;this.base=ZONES.rooms[room.key]?.lampBase??GROUND_Y;this.lastX=s.hero.x;
     this.inside=s.cfg?.at==="rest"; /* 剛從歇腳間回來就落在燈旁：不算走到燈，免得把剛喝過泉水的存檔點蓋掉 */
     this.lit=!!Castle.world().lamps?.includes(room.key);
     const add=Phaser.BlendModes.ADD,y=this.base,top=y-SAVE_LAMP.h;
@@ -170,7 +170,7 @@ const SaveLamp={
     }
     const zone=Castle.zone(sp.zone);
     journalLocation(zone?.stageId||sp.zone);
-    Zones.enter(sp.room,"",{hp,mana,startX:SAVE_LAMPS[sp.room]+SAVE_LAMP.stand,startY:GROUND_Y}); /* 站在燈旁，不把燈整個擋住 */
+    Zones.enter(sp.room,"",{hp,mana,startX:SAVE_LAMPS[sp.room]+SAVE_LAMP.stand,startY:ZONES.rooms[sp.room]?.lampBase??GROUND_Y}); /* 站在燈旁，不把燈整個擋住 */
   },
   /* 第 1 章 Boss：倒下時正在打第幾段（那一段的題已經答對），回來直接接著打 */
   fell(room,stage){if(stage>0)Castle.world().fallen={room,stage}},
