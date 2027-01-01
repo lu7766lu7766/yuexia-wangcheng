@@ -417,6 +417,9 @@ const MapCheck={
         if(!dy)bridges.push({x1:Math.min(t.x1,t.x1+dx),x2:Math.max(t.x2,t.x2+dx),top,group:i});
       }
       if(t.type==="run-crumble")bridges.push({x1:t.x1,x2:t.x2,top:t.top??GROUND});
+      /* 星圖穹頂：星圖環每一格的星台位置都到得了（按幾下都行、隨時能再轉），算法同 zone-field-map.js */
+      if(t.type==="star-ring")for(let k=0;k<t.n;k++)for(let a=0;a<360;a+=t.step){const r=((t.phase??0)+k*360/t.n+a)*Math.PI/180,x=t.cx+t.r*Math.cos(r),w=t.w??110;bridges.push({x1:x-w/2,x2:x+w/2,top:Math.round(t.cy-t.r*Math.sin(r))})}
+      if(t.type==="bird-bell")for(const [x1,x2,top] of t.steps||[])bridges.push({x1,x2,top}); /* 信塔：敲了鈴才有的信封踏板，鈴一直可以敲 */
       if(num(t.base)&&t.base<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.base,label:nameOf(t.type),soft:!CHEST.test(t.type)&&!NEEDED.test(t.type)});
       else if(num(t.floor)&&t.floor<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.floor,label:nameOf(t.type),soft:true});
       else if(t.type==="candle"&&num(t.y)&&t.y<GROUND)floats.push({x:t.x,y:t.y,label:"蠟燭",soft:true});

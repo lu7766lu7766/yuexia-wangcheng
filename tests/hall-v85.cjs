@@ -180,8 +180,8 @@ test('v85 大廳：分區資料檢查通過、素材、音效與程式列進離�
       sfx: sfx.map(n => SFX_FILES[n] && sfxPath(n, 1)) };
   });
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms.length, 14); /* v94 加了四間跑圖房 */
-  assert.equal(r.built.length, 14);
+  assert.equal(r.rooms.length, 15); /* v94 加了四間跑圖房，v97 加了信塔 */
+  assert.equal(r.built.length, 15);
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   assert.ok(r.sfx.every(Boolean), '大廳音效都要登記在 SFX_FILES');
   r.tex.push(...r.sfx);

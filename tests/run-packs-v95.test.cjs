@@ -13,9 +13,9 @@ test('每間跑圖房 10～20 隻、一組最多 7 隻、只有一隻菁英守�
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost');
-  const rooms = await page.evaluate(() => Object.entries(ZONES.rooms).filter(([, r]) => r.things?.some(x => x.type === 'run-course')).map(([key, r]) => ({ key, packed: !!RUN_PACKS[key], width: r.width, foes: r.foes, gaps: r.gaps || [], steps: r.steps || r.platforms || [], field: !!r.rise,
+  const rooms = await page.evaluate(() => Object.entries(ZONES.rooms).filter(([, r]) => r.things?.some(x => x.type === 'run-course')).map(([key, r]) => ({ key, packed: !!RUN_PACKS[key], width: r.width, foes: r.foes, gaps: r.gaps || [], steps: [...(r.platforms || []), ...(r.steps || [])], field: !!r.rise,
     flying: Object.keys(MORE_FOES).filter(k => MORE_FOES[k].fly).concat('grimoire', 'gargoyle', 'imp', 'portrait', 'merman', 'spider'), waves: r.things.find(x => x.type === 'run-course').waves })));
-  assert.equal(rooms.length, 28); /* 27 間跑圖房＋探索場地「城牆外壁」 */
+  assert.equal(rooms.length, 30); /* 27 間跑圖房＋探索場地「城牆外壁」「信塔」「星圖穹頂」 */
   const bad = [];
   let total = 0;
   for (const r of rooms) {
