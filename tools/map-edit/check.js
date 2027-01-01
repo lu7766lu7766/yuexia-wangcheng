@@ -141,6 +141,8 @@ const MapCheck={
       const exit=(ctx.exits||[]).find(e=>Math.abs(e.y-t.y)<40&&(e.dir==="left"?t.x<EXIT_NEAR:t.x>ctx.width-EXIT_NEAR));
       if(exit)push("loot-exit","壓在"+exit.label+"上");
       if(Number.isFinite(ctx.lamp)&&near(ctx.lamp,ctx.lampY??GROUND,90))push("loot-lamp","和存檔燈擠在一起");
+      const on=(ctx.traps||[]).find(o=>reachOf(o).some(p=>near((p.x1+p.x2)/2,p.y,(p.x2-p.x1)/2+half)));
+      if(on)out.push({level:"yellow",code:"loot-trap",room:ctx.key,text:name+"和"+nameOf(on.type)+"疊在一起，拿的時候容易受傷（x="+t.x+"）。",x:t.x,top:t.y-70,box:{x1:t.x-half,x2:t.x+half,top:t.y-70,bottom:t.y},thing:t.id,tag:[t.id,t.x,t.y,"loot-trap"].join(",")});
       if(t.type==="edit-chest"&&(ctx.presses||[]).some(o=>o.id!==t.id&&near(o.x,o.y,100)))push("loot-crowd","和旁邊要按上的東西太近，會分不出按到哪一個");
     }
     return out;
@@ -245,7 +247,7 @@ const MapCheck={
     for(const f of ctx.floats||[])if(f.y<G-4&&!holds(f.x,f.y))
       out.push({level:f.soft?"yellow":"red",code:"float",room:ctx.key,text:f.label+"腳下沒有石台，會浮在半空"+at(f.x)+"。",x:f.x,top:f.y,box:{x1:f.x-24,x2:f.x+24,top:f.y-50,bottom:f.y},tag:f.label+f.x+","+f.y});
     /* 站在高處的怪（資料有給 top 的），腳下的石台搬走或刪掉就浮在半空；會飛的不算 */
-    for(const m of ctx.mobs||[])if(m.top<G-4&&!FLYERS.test(m.kind)&&m.kind!=="spider"/* 倒掛的，top 是掛的高度 */&&!holds(m.x,m.top)){const name=MOB_NAME[m.kind]||"怪";
+    for(const m of ctx.mobs||[])if(m.top<G-4&&!FLYERS.test(m.kind)&&m.kind!=="spider"/* 倒掛的，top 是掛的高度 */&&m.kind!=="portrait"/* 掛在牆上的畫 */&&!holds(m.x,m.top)){const name=MOB_NAME[m.kind]||"怪";
       out.push({level:"red",code:"float-mob",room:ctx.key,text:name+"腳下沒有石台，會浮在半空"+at(m.x)+"。",x:m.x,top:m.top,box:{x1:m.x-24,x2:m.x+24,top:m.top-60,bottom:m.top},tag:m.kind+m.x+","+m.top})}
     for(const l of ctx.landings||[])if(l.y<G-4&&!holds(l.x,l.y))
       out.push({level:"red",code:"float-landing",room:ctx.key,text:"從"+l.label+"進來的落點腳下沒有石台了"+at(l.x)+"。",x:l.x,top:l.y,box:{x1:l.x-24,x2:l.x+24,top:l.y-74,bottom:l.y},tag:l.label+l.x+","+l.y});

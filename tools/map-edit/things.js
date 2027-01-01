@@ -22,6 +22,7 @@ function thingBox(t){
   if(t.type==="run-crumble"||t.type==="run-mover")return {x1:t.x1,x2:t.x2,y1:y-4,y2:y+28};
   if(t.type==="run-blade"){const bob=y-48;return {x1:t.x-34,x2:t.x+34,y1:bob-34,y2:bob+34}}
   if(t.type==="run-lamp")return {x1:t.x-44,x2:t.x+44,y1:y-70,y2:y+6};
+  if(t.type==="edit-item")return {x1:t.x-22,x2:t.x+22,y1:y-62,y2:y};
   if(t.type==="run-decor"&&t.name==="banner")return {x1:t.x-24,x2:t.x+24,y1:y,y2:y+90};
   if(t.type==="candle")return {x1:t.x-18,x2:t.x+18,y1:y-64,y2:y};
   if(t.type==="run-decor")return {x1:t.x-30,x2:t.x+30,y1:y-84,y2:y};
@@ -30,6 +31,13 @@ function thingBox(t){
 /* 隱藏掉的擺設是哪一種：修改裡只有代號，回那間房原本的資料查 */
 function decorName(e,key){
   try{return MapEdits.original(ZONES.rooms[key]).things.find(t=>t.id===e.id&&t.type===e.type)?.name}catch(err){return undefined}
+}
+/* 清單上要講出來的設定：寶箱裡有什麼、機關調成多少 */
+const SETTING={w:"寬",off:"縮回秒數",on:"伸出秒數",dx:"終點左右",dy:"終點上下",period:"一趟秒數",arc:"擺幅",n:"數量"};
+function settings(to){
+  const out=Object.keys(SETTING).filter(k=>k in to).map(k=>SETTING[k]+" "+to[k]);
+  if("gear" in to&&typeof EditLoot!=="undefined"&&typeof GEAR!=="undefined")out.unshift("裡面："+EditLoot.words(to,GEAR,r=>GEAR_RARE[r].name));
+  return out.length?"（"+out.join("、")+"）":"";
 }
 /* 清單上的一行（key＝哪一間）；不是怪或東西就回 undefined（讓石台那一邊去講） */
 function describe(e,key){
@@ -42,10 +50,14 @@ function describe(e,key){
       const head="第 "+(e.at.wave+1)+" 波的"+mobName(e.at.kind)+"（原本 x="+e.at.x+"）";
       return e.op==="delete"?head+"不出現":head+" → "+one(e.to);
     }
-    if(e.op==="add")return "新增"+thingName(e.to.type,e.to.name)+"　x="+e.to.x+height(e.to.y);
+    if(e.op==="add"){
+      const named=e.to.type==="edit-item"&&typeof EditLoot!=="undefined"?EditLoot.ITEMS[e.to.item].name:thingName(e.to.type,e.to.name);
+      return "新增"+named+"　x="+e.to.x+height(e.to.y)+settings(e.to);
+    }
     const name=thingName(e.type,decorName(e,key));
     if(e.op==="hide")return "隱藏"+name+"　x="+e.at.x;
-    return "搬動"+name+"　x="+e.at.x+height(e.at.y)+" → x="+e.to.x+height(e.to.y);
+    const stayed=e.to.x===e.at.x&&e.to.y===e.at.y;
+    return (stayed?"調整"+name+"　x="+e.at.x+height(e.at.y):"搬動"+name+"　x="+e.at.x+height(e.at.y)+" → x="+e.to.x+height(e.to.y))+settings(e.to);
   }catch(err){return "認不得的修改"}
 }
 
@@ -337,7 +349,7 @@ root.MapThings=function(api,stage){
         names+=tag(m.x,b.y1-6,(m.elite?"★":"")+mobName(m.kind)+(item.off?"（不出）":""));
       }else{
         shape=extras(item.t)+rect("thing"+state,b);
-        if(chosen||over||/^(run-cache|chest|run-reward)$/.test(item.type))names+=tag((b.x1+b.x2)/2,b.y1-6,nameOf(item));
+        if(chosen||over||/^(run-cache|chest|run-reward|edit-chest|edit-item)$/.test(item.type))names+=tag((b.x1+b.x2)/2,b.y1-6,nameOf(item));
       }
       if(chosen||over)top+=shape;else out+=shape;
     }

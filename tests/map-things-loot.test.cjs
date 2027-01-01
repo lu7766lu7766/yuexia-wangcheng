@@ -205,3 +205,14 @@ test('地刺太寬又縮得太短是紅的', () => {
   assert.deepEqual(codes(80, .8), []); assert.deepEqual(codes(300, 2), []);
   assert.deepEqual(codes(300, 1), ['spikes-slow']); assert.deepEqual(codes(400, 1.4), ['spikes-slow']);
 });
+
+test('畫中人掛在牆上、蜘蛛倒掛：不算浮在半空', () => {
+  const ctx = kind => ({ ...blank({ mobs: [{ x: 1000, kind, top: 300, i: 0 }] }), rise: 0, posts: [], beds: [], floats: [], bridges: [], frames: [] });
+  for (const kind of ['portrait', 'spider']) assert.deepEqual(MapCheck.terrain(ctx(kind)).filter(i => i.code === 'float-mob'), [], kind);
+  assert.equal(MapCheck.terrain(ctx('skeleton')).filter(i => i.code === 'float-mob').length, 1);
+});
+
+test('寶箱道具疊在陷阱上要提醒', () => {
+  const out = MapCheck.loot(blank({ loot: [{ type: 'edit-item', id: 'edit-item-a', x: 1040, y: 470 }], traps: [{ type: 'run-spikes', id: 's', x1: 1000, x2: 1080 }] }));
+  assert.deepEqual(out.map(i => i.level + ':' + i.code), ['yellow:loot-trap']);
+});

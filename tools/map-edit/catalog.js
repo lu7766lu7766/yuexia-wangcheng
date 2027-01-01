@@ -2,8 +2,10 @@
 "use strict";
 window.MapCatalog=(()=>{
   const propsDir="assets/hd94/props/";
-  const categories=["地形","牆","怪","陷阱","裝飾"];
+  const categories=["地形","牆","怪","陷阱","寶箱","道具","裝飾"];
   const trap=(type,name,art,props)=>({type:"thing",category:"陷阱",id:type,name,image:propsDir+art+".webp",props:{type,...props}});
+  /* 只有這三種道具：能力、獸印、鑰匙和主線道具有固定的取得順序，不放進選單 */
+  const item=(kind,name,extra,n=1)=>({type:"thing",category:"道具",id:"item-"+kind,name,...extra,props:{type:"edit-item",item:kind,n}});
   const decor=(id,name)=>({type:"thing",category:"裝飾",id,name,image:propsDir+id+".webp",props:{type:"run-decor",name:id}});
   const entries=[
     {type:"step",category:"地形",id:"step",name:"石台",image:propsDir+"ledge.webp"},
@@ -15,6 +17,10 @@ window.MapCatalog=(()=>{
     trap("run-mover","移動台","lift",{w:110,dx:120,dy:0}),
     trap("run-blade","擺錘刀","pendulum",{arc:20}),
     trap("run-lamp","落下吊燈","chandelier",{}),
+    {type:"thing",category:"寶箱",id:"edit-chest",name:"寶箱",image:"assets/hd83/chest-shut.webp",props:{type:"edit-chest",scraps:5,moon:0,gear:"any:1",heal:true}},
+    item("heal","補血道具",{icon:"♥"}),
+    item("moon","月光碎片",{icon:"☾"}),
+    item("scraps","鍛造碎片",{image:"assets/hd59/fx-shard.webp"},3),
     {type:"thing",category:"裝飾",id:"candle",name:"蠟燭",image:propsDir+"candle-strip.webp",props:{type:"candle"}},
     decor("brazier","火盆"),decor("candelabra","燭台"),decor("banner","旗幟"),
     decor("books","書堆"),decor("big-gear","大齒輪"),decor("sarcophagus","石棺")
@@ -37,7 +43,16 @@ window.MapCatalog=(()=>{
     spider:"適合倒掛在有地面可降落的地方。",portrait:"放在畫廊的牆面前。",
     quill:"放在有空間閃過突刺的平地。",rubble:"放在可跳過衝擊波的寬地。"
   };
-  const kinds=room=>(room.foes||[]).filter(k=>MapEdits.MOBS.includes(k)).map(kind=>({type:"mob",category:"怪",id:kind,name:name(kind),art:art(kind)}));
+  /* 這一區原本就有的怪排前面，其他區的排後面並分開標示 */
+  function homes(key){
+    const zone=Castle.zone(Castle.zoneOf(key));
+    return new Set(Object.keys(zone?.rooms||{}).flatMap(k=>ZONES.rooms[k]?MapEdits.original(ZONES.rooms[k]).foes:[]));
+  }
+  function kinds(key){
+    const home=homes(key);
+    return [...MapEdits.MOBS].sort((a,b)=>home.has(b)-home.has(a))
+      .map(kind=>({type:"mob",category:"怪",id:kind,name:name(kind),art:art(kind),group:home.has(kind)?"這一區本來就有的":"別區的怪"}));
+  }
   function stats(kind,key,elite){
     const def=mobDefinition(kind),lv=Math.max(ELITE_FROM,heroLv()),strong=eliteStats(lv),level=battleScene.diffRoom();
     const base=mobBaseHp(def,key),hp=elite?eliteHp(base,strong):base;

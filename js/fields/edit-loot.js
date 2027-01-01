@@ -19,8 +19,10 @@ function editLootGive(s,loot,x,base){
 function editItemPart(room,d){
   const s=room.s,x=d.x,base=d.base??GROUND_Y;
   if(d.item==="heal"){ /* 跟打燭台掉的愛心同一套，只是不會掉下去 */
-    const h=s.heartsGroup.create(x,base-26,"heart",0).setDepth(9);
-    s.hdFit(h,38);h.body.setSize(30,30);h.body.setAllowGravity(false);h.setVelocity(0,0);
+    /* 用程式畫的那顆愛心（game-art.js）：assets/hd12/heart.webp 裁錯了，遊戲裡看起來是一小截法杖 */
+    if(!s.textures.exists("edit-heart"))s.textures.addCanvas("edit-heart",fbCanvas(1,48,48,FB.heart));
+    const glow=s.add.ellipse(x,base-26,52,52,0xff6a72,.22).setDepth(8.9),h=s.heartsGroup.create(x,base-26,"edit-heart").setDepth(9);
+    s.hdFit(h,34);h.once("destroy",()=>glow.destroy());h.body.setSize(30,30);h.body.setAllowGravity(false);h.setVelocity(0,0);
     s.tweens.add({targets:h,scaleX:h.scaleX*1.14,scaleY:h.scaleY*1.14,duration:520,yoyo:true,repeat:-1});
     return {heart:h};
   }
@@ -29,9 +31,9 @@ function editItemPart(room,d){
   const moon=d.item==="moon",name=moon?"月光碎片":"鍛造碎片",tint=moon?0xf3d27a:0xffb45a,y=base-40;
   const glow=s.add.ellipse(x,y,56,56,tint,.24).setDepth(6.3);
   const art=s.add.container(x,y).setDepth(6.5);
-  if(!moon&&s.textures.exists("fx-shard")){
+  if(!moon&&s.textures.exists("edit-shard")){
     for(const [dx,dy,angle,w] of [[-9,6,-34,34],[11,8,28,28],[1,-9,-76,32]])
-      art.add(s.add.image(dx,dy,"fx-shard").setDisplaySize(w,w/2).setAngle(angle).setTint(tint));
+      art.add(s.add.image(dx,dy,"edit-shard").setDisplaySize(w,w/2).setAngle(angle).setTint(tint));
   }else art.add(s.add.text(0,0,moon?"☾":"◆",{fontFamily:FLOAT_FONT,fontSize:"44px",color:moon?"#f3d27a":"#ffc36a",stroke:"#170c20",strokeThickness:4}).setOrigin(.5));
   const label=s.add.text(x,base-86,d.n>1?name+" ×"+d.n:name,{fontFamily:FLOAT_FONT,fontSize:"17px",color:moon?"#f3d27a":"#ffd9a0",stroke:"#170c20",strokeThickness:4}).setOrigin(.5).setDepth(6.6);
   if(!s.fxReduced)s.tweens.add({targets:art,y:y-6,duration:900,yoyo:true,repeat:-1,ease:"Sine.InOut"});
@@ -54,5 +56,6 @@ function editItemPart(room,d){
 if(typeof Castle!=="undefined"){
   Castle.registerPart("edit-chest",runCachePart);
   Castle.registerPart("edit-item",editItemPart);
+  RUN_FILES["edit-item"]=[["edit-shard","assets/hd59/fx-shard.webp"]]; /* 另取名字：換房收圖時不會把法術的那一張收掉 */
   RUN_FILES["edit-chest"]=[["z-chest-shut","assets/hd83/chest-shut.webp"],["z-chest-open","assets/hd83/chest-open.webp"]];
 }
