@@ -217,7 +217,7 @@ test('v94 介面：動畫途中按 Esc、連點都不卡住不吃輸入', { time
   assert.deepEqual(await state(), { open: [], paused: false });
   /* 開了馬上點裡面的按鈕：第一下就要有作用 */
   await page.keyboard.press('Escape');
-  await page.locator('#pausePanel button', { hasText: '存檔' }).click({ force: true });
+  await page.locator('#menuSave').click({ force: true });
   assert.deepEqual((await state()).open, ['slotPanel']);
   await page.locator('#slotClose').click({ force: true });
   assert.deepEqual(await state(), { open: [], paused: false });

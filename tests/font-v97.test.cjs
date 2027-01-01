@@ -8,6 +8,7 @@ test('粗明體涵蓋畫面上所有的中文字', () => {
   const css = read('css/ui-v97.css'), file = css.match(/url\("\.\.\/(assets\/[^"]+\.woff2)"\)/)[1], have = new Set(read(file.replace('.woff2', '.txt')));
   assert.ok(fs.statSync(path.join(ROOT, file)).size > 100e3);
   const html = read('index.html'), files = [...html.matchAll(/<script\b[^>]*?\ssrc="([^"?]+)/g)].map(m => m[1]).filter(f => !/phaser/.test(f));
+  files.push(...require('../tools/sw-list.cjs').lazyFiles()); /* 用到才載的那幾支，字一樣要有 */
   assert.ok(files.length > 50);
   const lost = {};
   for (const f of ['index.html', ...files]) for (const c of body(read(f))) if (/[\u3400-\u9fff\u3001-\u301f\uff01-\uff5e]/.test(c) && !have.has(c)) (lost[c] ||= new Set()).add(f);

@@ -79,7 +79,7 @@ test('v67 打開就是學生版：主選單、選角、選單、房間、線索�
   assert.deepEqual(await seen(page, '.teacher-only'), []);
   assert.deepEqual(await seen(page, '#pausePanel button'), ['繼續遊戲', '存檔', '裝備', '地圖', '線索', '系統']);
   await page.click('#menuSystem');
-  assert.deepEqual(await seen(page, '#pausePanel button'), ['讀取紀錄', '設定', '操作說明', '聲音開', '全螢幕', '回主選單', '返回']);
+  assert.deepEqual(await seen(page, '#pausePanel button'), ['讀取紀錄', '線上存檔', '設定', '操作說明', '聲音開', '全螢幕', '回主選單', '返回']);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   const r = await page.evaluate(() => {
