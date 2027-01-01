@@ -14,7 +14,8 @@ const MenuNav=(()=>{
  }
  const busy=t=>t?.matches?.('input:not([type=range]):not([type=radio]):not([type=checkbox]),select,textarea,[contenteditable]')||document.querySelector(".key-slot.capturing");
  function pick(root,from,[dx,dy]){
-  const items=[...root.querySelectorAll(ITEM)].filter(e=>e!==from&&e.tabIndex>=0&&seen(e)),a=from.getBoundingClientRect();
+  /* 教師入口要隱蔽：方向鍵不會走到，用點的或 Tab */
+  const items=[...root.querySelectorAll(ITEM)].filter(e=>e!==from&&e.id!=="btnTeacher"&&e.tabIndex>=0&&seen(e)),a=from.getBoundingClientRect();
   const ax=a.left+a.width/2,ay=a.top+a.height/2;let best=null,score=1e9,back=null,far=1e9;
   for(const e of items){
    const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
