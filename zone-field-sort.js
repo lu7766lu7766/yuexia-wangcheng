@@ -127,7 +127,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-04")&&typeof ZONES!=="undefined
       step(900,1220,T),step(180,540,T)],
     /* 總閘拉下才伸出來的貨架：從入口直接回中層 */
     steps:[step(2300,2390,360,{when:F.flag}),step(2170,2270,250,{when:F.flag})],
-    goal:(w,room)=>room.done(F.flag)?"目標：到處看看，入口旁的貨架可以直接回到中層":"目標：往上爬，找到最上層的總閘",
+    goal:textTable([(w,room)=>room.done(F.flag),"目標：到處看看，入口旁的貨架可以直接回到中層"],"目標：往上爬，找到最上層的總閘"),
     intro:"分揀室後面是一座高塔，帶子和包裹一直在跑。最上面有一座總閘。",
     things:[
       {type:"run-veil",id:"veil",tint:0x140805,alpha:.5},

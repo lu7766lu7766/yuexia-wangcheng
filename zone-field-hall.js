@@ -157,7 +157,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-02")&&typeof ZONES!=="undefined
       step(380,1340,-330), /* 中層岔路口：左邊是信道夾層（暗），右邊走外廊 */
       step(170,290,-430),step(1220,1340,-430),step(250,760,-530),
       step(0,900,T)], /* 塔頂，左端走出去接沉水迴廊 */
-    goal:(w,room)=>room.done(F.flag)?"目標：到處看看，從塔頂左邊走出去就能繞回暗管":"目標：敲鈴喚信鳥，爬到塔頂轉開絞盤",
+    goal:textTable([(w,room)=>room.done(F.flag),"目標：到處看看，從塔頂左邊走出去就能繞回暗管"],"目標：敲鈴喚信鳥，爬到塔頂轉開絞盤"),
     intro:"信塔的信鳥只聽銅鈴。敲鈴，牠們就叼著信封搭成踏板，撐不了多久。塔頂有座絞盤。",
     things:[
       {type:"run-veil",id:"veil",tint:0x0a1030,alpha:.56,fog:0x7f9ae0,fogAlpha:.22},

@@ -174,7 +174,7 @@ test('石骨兵與滾石蟲：房間抓圖、真姿勢、破綻、菁英和掉�
   });
   assert.deepEqual(r.names, ['boneguard', 'rollbug']);
   assert.deepEqual(r.feet, [470, 470]);
-  assert.deepEqual([r.front, r.back, r.breaking, r.exposed, r.shell, r.shellUltimate, r.belly], [2, 10, 10, 'rest', 2, 10, 20]);
+  assert.deepEqual([r.front, r.back, r.breaking, r.exposed, r.shell, r.shellUltimate, r.belly], [2, 10, 13, 'rest', 2, 13, 20]); /* v97 大絕打中硬殼弱點 ×1.3 */
   assert.deepEqual(r.stand.map(x => x.dmg), [12, 10], JSON.stringify(r));
   assert.deepEqual(r.dodge.map(x => x.dmg), [0, 0], JSON.stringify(r));
   assert.ok(r.stand[0].seen.includes('windup') && r.stand[0].seen.includes('bash') && r.stand[0].seen.includes('recover'));

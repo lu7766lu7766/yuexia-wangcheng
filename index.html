@@ -540,8 +540,8 @@ if ("serviceWorker" in navigator) {
 <dialog id="updateNotice" hidden aria-labelledby="updateTitle" aria-describedby="updateHelp"
  style="max-width:min(90vw,480px);padding:20px;background:#0d1530;color:#fff5df;border:2px solid #d5af61;border-radius:10px;text-align:center">
  <strong id="updateTitle" style="font-size:21px;color:#ffdc88">版本尚未更新完成</strong>
- <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後重新開啟遊戲。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
- <form method="dialog"><button type="submit">我知道了</button></form>
+ <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後按「重新整理」，進度不會不見。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
+ <form method="dialog"><button type="button" id="updateReload" onclick="location.reload()">重新整理</button> <button type="submit">我知道了</button></form>
 </dialog>
 <script src="assets/phaser.min.js?v=97"></script>
 <script src="prologue.js?v=97"></script>

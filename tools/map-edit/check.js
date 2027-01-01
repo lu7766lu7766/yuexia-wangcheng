@@ -17,6 +17,17 @@ const DECOR=/^(run-(decor|webs|stars|veil|abyss|course|peek)|zone-sign|litdeco|r
 /* 零件的位置寫在別的地方、這裡算不出來的機關 */
 const HIDDEN=/^(puzzle|fr-board|crate|pipe|chain|light|trial|bridge|c1board|c1-(mirror|works|blank)|giant-core)$/;
 const CHEST=/chest|run-reward|run-cache|niche|hallchest/;
+/* 會動、會出現的落腳處：零件種類 → 人踩得到的位置 [x1,x2,高度]。加新零件就在這裡加一筆 */
+const STANDS={
+  "star-ring":t=>Array.from({length:t.n},(_,k)=>k*360/t.n).flatMap(k=>{const out=[];for(let a=0;a<360;a+=t.step){const r=((t.phase??0)+k+a)*Math.PI/180,x=t.cx+t.r*Math.cos(r),w=t.w??110;out.push([x-w/2,x+w/2,Math.round(t.cy-t.r*Math.sin(r))])}return out}), /* 星圖環每一格（按幾下都行、隨時能再轉） */
+  "bird-bell":t=>t.steps||[], /* 敲了鈴才有的信封踏板，鈴一直可以敲 */
+  "field-belt":t=>t.top===undefined?[]:[[t.x1,t.x2,t.top]],
+  "field-chute":(t,things)=>{const b=things.find(o=>o.id===t.belt);return b?[[b.x1,b.x2,(b.top??GROUND)-FIELD_PARCEL.size]]:[]}, /* 落定的包裹跟著帶子走完全程 */
+  "field-ladder":t=>{const base=t.base??GROUND,n=t.hang?1:t.steps??2,w=FIELD_LADDER.width;
+    return [t.x,t.to].flatMap(x=>Array.from({length:n},(_,i)=>[x-w/2,x+w/2,t.hang?base:base-Math.round((t.h??220)*(i+1)/n)]))},
+  "field-slab":t=>[[t.x1,t.x2,t.base]],
+  "field-prop":t=>[[t.rock.x1,t.rock.x2,t.rock.top]]
+};
 const NEEDED=/winch|lever/; /* 不按就過不去的機關：浮在半空是紅的 */
 /* ---------- 石台與缺口的數字（map-editor-drag-v96.cjs 會真的量、真的跳） ----------
    三職業實測（60fps）：單跳腳底最高升 162.6、二段跳 243.4，三個一樣；平地單跳橫跨 攻城師 196／鑑定師 229／架構師 261
@@ -190,14 +201,14 @@ const MapCheck={
       if(p.locked)return;
       for(const [x,base,half,name] of heads)if(p.top<base&&base-p.top<T.head&&under(p,x,half))onStep("red","step-head","石台壓在"+name+"的頭上，站不直。",p,name+x);
       if(!two.has(p))onStep("red","step-unreachable","這座石台跳不上去（附近沒有夠近、夠高的地面或石台）。",p);
-      else if(!one.has(p))onStep(dj,"step-double","這座石台要有二段跳才上得去"+note+"。",p);
+      else if(!one.has(p))p.nook?onStep("yellow","step-double","能力密室：要有二段跳或蝙蝠才上得去。",p):onStep(dj,"step-double","這座石台要有二段跳才上得去"+note+"。",p);
       else if(!easy.has(p))onStep("yellow","step-high","這座石台比一般的高，跳鍵要按滿才上得去。",p);
     });
     /* 原本站在高處的東西，腳下的石台不見了 */
     for(const f of ctx.floats||[])if(f.y<G-4&&!holds(f.x,f.y))
       out.push({level:f.soft?"yellow":"red",code:"float",room:ctx.key,text:f.label+"腳下沒有石台，會浮在半空"+at(f.x)+"。",x:f.x,top:f.y,box:{x1:f.x-24,x2:f.x+24,top:f.y-50,bottom:f.y},tag:f.label+f.x+","+f.y});
     /* 站在高處的怪（資料有給 top 的），腳下的石台搬走或刪掉就浮在半空；會飛的不算 */
-    for(const m of ctx.mobs||[])if(m.top<G-4&&!FLYERS.test(m.kind)&&!holds(m.x,m.top)){const name=MOB_NAME[m.kind]||"怪";
+    for(const m of ctx.mobs||[])if(m.top<G-4&&!FLYERS.test(m.kind)&&m.kind!=="spider"/* 倒掛的，top 是掛的高度 */&&!holds(m.x,m.top)){const name=MOB_NAME[m.kind]||"怪";
       out.push({level:"red",code:"float-mob",room:ctx.key,text:name+"腳下沒有石台，會浮在半空"+at(m.x)+"。",x:m.x,top:m.top,box:{x1:m.x-24,x2:m.x+24,top:m.top-60,bottom:m.top},tag:m.kind+m.x+","+m.top})}
     for(const l of ctx.landings||[])if(l.y<G-4&&!holds(l.x,l.y))
       out.push({level:"red",code:"float-landing",room:ctx.key,text:"從"+l.label+"進來的落點腳下沒有石台了"+at(l.x)+"。",x:l.x,top:l.y,box:{x1:l.x-24,x2:l.x+24,top:l.y-74,bottom:l.y},tag:l.label+l.x+","+l.y});
@@ -417,13 +428,12 @@ const MapCheck={
         if(!dy)bridges.push({x1:Math.min(t.x1,t.x1+dx),x2:Math.max(t.x2,t.x2+dx),top,group:i});
       }
       if(t.type==="run-crumble")bridges.push({x1:t.x1,x2:t.x2,top:t.top??GROUND});
-      /* 星圖穹頂：星圖環每一格的星台位置都到得了（按幾下都行、隨時能再轉），算法同 zone-field-map.js */
-      if(t.type==="star-ring")for(let k=0;k<t.n;k++)for(let a=0;a<360;a+=t.step){const r=((t.phase??0)+k*360/t.n+a)*Math.PI/180,x=t.cx+t.r*Math.cos(r),w=t.w??110;bridges.push({x1:x-w/2,x2:x+w/2,top:Math.round(t.cy-t.r*Math.sin(r))})}
-      if(t.type==="bird-bell")for(const [x1,x2,top] of t.steps||[])bridges.push({x1,x2,top}); /* 信塔：敲了鈴才有的信封踏板，鈴一直可以敲 */
+      for(const [x1,x2,top] of STANDS[t.type]?.(t,things)||[])bridges.push({x1,x2,top,...(t.type==="field-ladder"&&{group:i})});
       if(num(t.base)&&t.base<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.base,label:nameOf(t.type),soft:!CHEST.test(t.type)&&!NEEDED.test(t.type)});
       else if(num(t.floor)&&t.floor<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.floor,label:nameOf(t.type),soft:true});
       else if(t.type==="candle"&&num(t.y)&&t.y<GROUND)floats.push({x:t.x,y:t.y,label:"蠟燭",soft:true});
       else if(NOT_PLACED.test(t.type)||CHEST.test(t.type)||t.type==="edit-wall"||num(t.y)&&t.y<GROUND||t.kind==="chain"||t.name==="banner"){}
+      else if(num(t.y2)&&t.y2<GROUND){} /* 架在高處的遮板 */
       else if(num(t.x1)&&num(t.x2)){if(!num(t.top)||t.top>=GROUND)beds.push({from:t.x1,to:t.x2,label:nameOf(t.type)})}
       else if(num(pos(t)))posts.push({x:pos(t),half:t.type==="run-wall"?36:24,label:nameOf(t.type),soft:SOFT.test(t.type)});
     });
@@ -436,7 +446,7 @@ const MapCheck={
       walls:things.filter(t=>t.type==="edit-wall").map(t=>({id:t.id,x:t.x,top:t.top||0})),
       gaps:(d.gaps||[]).map(g=>({from:g.from,to:g.to})),
       ledges:[...(d.steps||[]),...(d.platforms||[])].filter(p=>p.when===undefined).map(p=>({x1:p.x1,x2:p.x2,top:p.top})),
-      steps:[...(d.steps||[]),...(d.platforms||[])].map(p=>({x1:p.x1,x2:p.x2,top:p.top,locked:p.when!==undefined})),
+      steps:[...(d.steps||[]),...(d.platforms||[])].map(p=>({x1:p.x1,x2:p.x2,top:p.top,locked:p.when!==undefined,nook:!!p.nook})),
       posts,beds,floats,bridges,
       frames:things.filter(t=>t.type==="field-frame").flatMap(t=>(t.posts||[]).map(x=>({x,top:t.top??0}))),
       exits,holes,landings,

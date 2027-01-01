@@ -255,11 +255,11 @@ test('往上的通路：只剩從高處下來的那一邊走得到，也抓得�
 
 test('站在高處的怪：腳下的石台搬走就紅；會飛的不算', () => {
   const mob = kind => ({ mobs: [{ x: 1000, kind, top: 250 }] });
-  for (const kind of ['skeleton', 'archer', 'hound', 'mimic', 'spider', 'clockwork', 'quill', 'inkslime']) {
+  for (const kind of ['skeleton', 'archer', 'hound', 'mimic', 'clockwork', 'quill', 'inkslime']) {
     clean({ ...mob(kind), steps: [step(940, 1060, 250), step(1100, 1220, 360)] });
     has({ ...mob(kind), steps: [step(1100, 1220, 360)] }, 'red:float-mob');
   }
-  for (const kind of ['imp', 'grimoire', 'gargoyle', 'raven', 'ghost', 'snakehead']) clean(mob(kind));
+  for (const kind of ['imp', 'grimoire', 'gargoyle', 'raven', 'ghost', 'snakehead', 'spider']) clean(mob(kind)); /* 蜘蛛的 top 是倒掛的高度，不踩石台 */
   clean({ mobs: [{ x: 1000, kind: 'skeleton' }] });
   assert.ok(!found({ rise: 560, mobs: [{ x: 1000, kind: 'archer', top: 0 }], steps: [step(900, 1100, 0)] }).includes('red:float-mob'));
   assert.ok(found({ rise: 560, mobs: [{ x: 1000, kind: 'archer', top: -230 }] }).includes('red:float-mob'));

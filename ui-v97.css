@@ -52,6 +52,10 @@
 #scr-title .title-main .title-back .cap::before{content:none}
 #scr-title .title-main .title-back .cap>span{white-space:normal;padding-bottom:.25em}
 #scr-title #resumeLocation{margin-left:calc(var(--tile)*2.3);margin-top:-.4em}
+/* 直拿：大小改看寬度，兩顆錯開的按鈕才不會超出右邊 */
+@media(orientation:portrait){#scr-title .title-main{--tile:clamp(44px,15vw,112px);max-width:94vw!important}
+#scr-title .title-main b{font-size:clamp(20px,7vw,54px)!important}#scr-title .title-main #btnLoad{margin-left:calc(var(--tile)*.7)!important}
+#scr-title .title-main button small{font-size:clamp(13px,3.6vw,20px)!important}#scr-title .title-main .title-back{margin-left:0!important;font-size:clamp(15px,4.2vw,26px)!important}}
 @media(max-height:350px){#scr-title .title-moon,#scr-title .title-sub{display:none!important}#scr-title .title-main{margin-top:20px!important}}
 
 /* ---------- 暫停選單 ---------- */

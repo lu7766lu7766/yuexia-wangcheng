@@ -113,7 +113,7 @@ const FIELD_BLOCKS=[];
 const FIELD_NOOK_RISE=190;
 function addFieldNook(F,room){
   const {id,x,floor}=F.nook,top=floor-FIELD_NOOK_RISE,mat=room.platforms[0].mat;
-  F.chests.push(id);room.platforms.push({x1:x-75,x2:x+75,top,...(mat?{mat}:{})});
+  F.chests.push(id);room.platforms.push({x1:x-75,x2:x+75,top,nook:true,...(mat?{mat}:{})});
   room.things.push({type:"run-cache",id,x,base:top},
     {type:"zone-sign",id:"sign-nook",x,y:floor-150,base:floor,near:150,text:"太高了，學會新本事再來",when:()=>!abilityHeld("airJump")&&!abilityHeld("bat")});
 }

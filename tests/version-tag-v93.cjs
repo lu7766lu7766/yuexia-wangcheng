@@ -74,10 +74,10 @@ function assertTitleLayout(info, label) {
   assert.ok(info.ver.left >= info.chap.right - 6, label + ` 版號須在副標右側 ver.left=${info.ver.left.toFixed(1)} chap.right=${info.chap.right.toFixed(1)}`);
   assert.ok(Math.abs(info.ver.bottom - info.chap.bottom) <= 8, label + ` 版號須貼副標下緣 ver.bottom=${info.ver.bottom.toFixed(1)} chap.bottom=${info.chap.bottom.toFixed(1)}`);
   const mid = info.w / 2;
-  for (const [k, r] of [['btnNew', info.btnNew], ['btnLoad', info.btnLoad], ['btnCont', info.btnCont]]) {
-    if (!r) continue;
-    assert.ok(Math.abs(r.cx - mid) <= 2, label + ` ${k} 未置中 cx=${r.cx.toFixed(1)} mid=${mid}`);
-  }
+  /* v97 兩顆主按鈕左右錯開排：整組置中就好，每一顆都要在畫面裡 */
+  const list = [info.btnNew, info.btnLoad, info.btnCont].filter(Boolean), left = Math.min(...list.map(r => r.left)), right = Math.max(...list.map(r => r.right));
+  assert.ok(Math.abs((left + right) / 2 - mid) <= Math.max(12, info.w * .03), label + ` 主按鈕整組未置中 ${left.toFixed(1)}～${right.toFixed(1)} mid=${mid}`);
+  assert.ok(left >= 0 && right <= info.w, label + ' 主按鈕超出畫面');
 }
 
 for (const [w, h, touch] of [[1280, 720, false], [844, 390, true], [667, 375, true], [390, 844, true]]) {

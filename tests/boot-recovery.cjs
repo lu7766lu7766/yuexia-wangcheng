@@ -112,10 +112,10 @@ test('重新整理時網頁還沒讀完就先接回上一局：不出錯，照�
   const { page } = await open(t), errors = [];
   await enter(page); await ready(page);
   page.on('pageerror', e => errors.push(e.message));
-  /* 最後一支程式慢 6 秒才到：引擎要等網頁讀完才建畫布，續玩卻已經開始 */
+  /* 最後一支程式慢 6 秒才到：圖早就載好、續玩也開始了，要等程式都讀完才進場（boot-wait.js） */
   await page.route('**/pwa.js*', async route => { await new Promise(done => setTimeout(done, 6000)); await route.fallback(); });
   await page.reload({ waitUntil: 'commit' });
-  await page.waitForFunction(() => typeof phaserGame !== 'undefined' && !!phaserGame && !phaserGame.canvas && document.readyState === 'loading', null, { timeout: 20000 });
+  await page.waitForFunction(() => typeof preloadState !== 'undefined' && preloadState.done && document.readyState === 'loading', null, { timeout: 20000 });
   await ready(page, 'mechanic', 30000); fine(await look(page));
   assert.deepEqual(errors, []);
 });
@@ -126,7 +126,7 @@ test('網頁讀很久（超過卡住的判定時間）也只有一張畫布，�
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/pwa.js*', async route => { await new Promise(done => setTimeout(done, 16000)); await route.fallback(); });
   await page.reload({ waitUntil: 'commit' });
-  await page.waitForFunction(() => typeof phaserGame !== 'undefined' && !!phaserGame && !phaserGame.isBooted && document.readyState === 'loading', null, { timeout: 20000 });
+  await page.waitForFunction(() => typeof preloadState !== 'undefined' && preloadState.done && document.readyState === 'loading', null, { timeout: 20000 });
   await page.evaluate(() => startExplore(true)); /* 等不及又按一次 */
   await ready(page, 'mechanic', 45000); await page.waitForTimeout(1500); fine(await look(page));
   assert.deepEqual(errors, []);

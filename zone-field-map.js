@@ -93,7 +93,7 @@ function starRingPart(room,d){
 function starVaultPart(room,d){
   const s=room.s,W=room.data.width;
   /* 穹頂的肋拱 */
-  runBake(s,"field-g-ribs",W/2,d.top-150,[-W/2,0,W,420],g=>{
+  runBake(s,"field-g-ribs-"+W,W/2,d.top-150,[-W/2,0,W,420],g=>{
     g.lineStyle(10,0x1a1f3f,.9);for(const k of [.18,.34,.5,.66,.82,.98])g.strokeEllipse(0,430,W*k,800);
     g.lineStyle(3,0x8a7440,.55);for(const k of [.18,.34,.5,.66,.82,.98])g.strokeEllipse(0,430,W*k,800);
   }).setDepth(1.45).setAlpha(.45); /* 淡一點，不然像電線橫過主角 */
@@ -152,7 +152,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-03")&&typeof ZONES!=="undefined
       step(420,1700,T)], /* 穹頂 */
     steps:[ladder(1740,1860,360),ladder(1720,1840,245),ladder(1760,1880,130),ladder(1720,1840,15),ladder(1760,1880,-100),
       ladder(1720,1840,-215),ladder(1760,1880,-330),ladder(1720,1840,-450),ladder(1760,1880,-570)],
-    goal:(w,room)=>room.done(F.flag)?"目標：到處看看，右邊的星梯一路通到地面":"目標：轉動星圖環爬上穹頂，放下星梯",
+    goal:textTable([(w,room)=>room.done(F.flag),"目標：到處看看，右邊的星梯一路通到地面"],"目標：轉動星圖環爬上穹頂，放下星梯"),
     intro:"穹頂下掛著三座星圖環。站上星台按「上」，整圈就轉一格，把你帶著走。最上面有座絞盤。",
     things:[
       {type:"run-veil",id:"veil",tint:0x0b0a2c,alpha:.5,fog:0x8a86e0,fogAlpha:.22},

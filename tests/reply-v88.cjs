@@ -149,7 +149,7 @@ test('v88 回信室：全 10 房註冊、Castle.check、離線清單、無網頁
       ok: !!z && z.built,
       errs: Castle.check(),
       built: Object.entries(z.rooms).filter(([, v]) => v.built).map(([k]) => k).sort(),
-      boundsOk: Object.values(z.rooms).every(r => r.grid.x >= 1 && r.grid.x + r.grid.w - 1 <= 7 && r.grid.y >= -7 && r.grid.y + r.grid.h - 1 <= -2),
+      boundsOk: Object.values(z.rooms).every(r => r.grid.x >= 1 && r.grid.x + r.grid.w - 1 <= 9 && r.grid.y >= -7 && r.grid.y + r.grid.h - 1 <= -2),
       r9Grid: z.rooms['reply-9'].grid,
       r8GuardDir: Castle.openings('reply-8').find(o => o.id === 'to-guard')?.dir,
       r9Openings: Castle.openings('reply-9').map(o => [o.id, o.dir, o.to]),
@@ -158,7 +158,7 @@ test('v88 回信室：全 10 房註冊、Castle.check、離線清單、無網頁
   });
   assert.equal(r.ok, true);
   assert.deepEqual(r.errs, []);
-  assert.deepEqual(r.built, ['reply-1', 'reply-10', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-9', 'reply-r1', 'reply-r2', 'reply-r3', 'reply-r4']); /* v94 ＋四間跑圖房 */
+  assert.deepEqual(r.built, ['reply-1', 'reply-10', 'reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-6', 'reply-7', 'reply-8', 'reply-9', 'reply-field', 'reply-r1', 'reply-r2', 'reply-r3', 'reply-r4']); /* v94 ＋四間跑圖房 */
   assert.equal(r.boundsOk, true);
   assert.deepEqual(r.r9Grid, { x: 4, y: -7, w: 1, h: 1 }); /* v95 守衛房排在失控長廊上方（門的方向＝up） */
   assert.equal(r.r8GuardDir, 'up');

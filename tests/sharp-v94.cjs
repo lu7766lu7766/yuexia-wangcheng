@@ -47,7 +47,7 @@ test('v94 高解析：畫面跟不上就自動降級，不會一直卡', { timeo
   const ks = await page.evaluate(() => { const out = []; let now = 0; const real = performance.now; performance.now = () => now; Sharp.last = 0;
     for (let i = 0; i < 400; i++) { now += 34; Sharp.watch(); if (out.at(-1) !== Sharp.k) out.push(Sharp.k); }
     performance.now = real; return out; });
-  assert.deepEqual(ks, [2, 1.5, 1]);
+  assert.deepEqual(ks, [2, 1.5, 1.25, 1]);
   const s = await state(page); assert.deepEqual([s.w, s.h], [1170, 540]); assert.deepEqual(s.mid, [585, 270]);
 });
 test('v94 高解析：螢幕像素本來就差不多的電腦維持原樣', { timeout: 60000 }, async t => {

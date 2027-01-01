@@ -2420,13 +2420,26 @@ test('固定選最長、最短、中間長度：第一到三階段的通關率�
   assert.deepEqual(errors, []);
 });
 
+/* v97 game.js 拆成多檔：只有 game.js 還是整包舊版時新檔會重複宣告，遊戲開不起來。一定要跳更新提示，重新整理就好、進度還在 */
+test('新首頁配到 v96.1 的整包 game.js：跳出更新提示，按重新整理就恢復、進度不見不了', { timeout: 60000 }, async t => {
+  const old = require('node:child_process').execFileSync('git', ['show', '3cfb1bd:game.js'], { cwd: path.join(__dirname, '..'), maxBuffer: 64 << 20 }).toString();
+  let stale = true;
+  const { page, errors } = await open(t, { rewrite: { 'game.js': now => stale ? old : now } });
+  await page.waitForFunction(() => document.getElementById('updateNotice').open);
+  await page.evaluate(() => localStorage.setItem('mixed-update', 'kept'));
+  stale = false; await page.click('#updateReload');
+  await page.waitForFunction(() => typeof preloadState !== 'undefined' && preloadState.done && !document.getElementById('updateNotice').open);
+  assert.equal(await page.evaluate(() => localStorage.getItem('mixed-update')), 'kept'); assert.equal(await page.isVisible('#btnNew'), true);
+  errors.length = 0;
+});
+
 /* 上線版 v49 的真正檔案混搭（service worker 更新到一半時會發生）：黑板答對照樣扣血，一次只扣一條路、獎勵只領一次。 */
 const v49 = file => require('node:child_process').execFileSync('git', ['show', 'cdffc6d:' + file], { cwd: path.join(__dirname, '..'), maxBuffer: 64 << 20 }).toString();
-for (const file of ['lesson.js', 'game.js', 'style.css']) {
+for (const file of ['lesson.js', 'style.css']) {
   test(`新舊檔混用：只有 ${file} 還是 v49，教師黑板三階段照樣扣血、不重複、不顯示開戰鈕`, { timeout: 240000 }, async t => {
     const { page, errors } = await open(t, { rewrite: { [file]: () => v49(file) } });
     await page.waitForFunction(() => preloadState.done);
-    if (file !== 'game.js') await asTeacher(page); /* v49 game.js 無 S.hero 與教師鎖 */
+    await asTeacher(page);
     await page.evaluate(() => {
       $('updateNotice').close();
       S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; save(); showScreen('scr-game'); showBoss();

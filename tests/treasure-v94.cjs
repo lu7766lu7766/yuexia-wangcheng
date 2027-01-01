@@ -202,7 +202,7 @@ test('三枚印記：由旗標推算、缺的寫明在哪間、第一次湊齊�
   const r = await page.evaluate(() => {
     const z = 'pro-02', w = zoneWorld(z);
     Treasure.marks = null; Treasure.watchMarks();
-    const before = Treasure.mark(z);
+    const before = Treasure.mark(z), chests = Castle.zone(z).chests.length;
     const scraps = S.loot.scraps;
     S.lit.push(z);
     w.chests.push(...Castle.zone(z).chests);
@@ -214,10 +214,10 @@ test('三枚印記：由旗標推算、缺的寫明在哪間、第一次湊齊�
     Treasure.watchMarks(); const once = S.loot.scraps - scraps;
     Treasure.watchMarks(); const twice = S.loot.scraps - scraps;
     Treasure.marks = null; Treasure.watchMarks(); const reload = S.loot.scraps - scraps;
-    return { before, almost, none, once, twice, reload, title: Treasure.title(), count: Treasure.markCount(), html: Treasure.markHtml(z, '信使大廳') };
+    return { chests, before, almost, none, once, twice, reload, title: Treasure.title(), count: Treasure.markCount(), html: Treasure.markHtml(z, '信使大廳') };
   });
   assert.equal(r.before.guard.miss, '還沒打贏守衛');
-  assert.match(r.before.chests.miss, /還有 8 個寶箱：.+/);
+  assert.ok(r.before.chests.miss.startsWith(`還有 ${r.chests} 個寶箱：`) && r.chests >= 12, r.before.chests.miss);
   assert.match(r.before.cards.miss, /還差 6 張卡：.+/);
   assert.match(r.almost.cards.miss, /還差 1 張卡：.+/);
   assert.equal(r.almost.guard.done && r.almost.chests.done, true);

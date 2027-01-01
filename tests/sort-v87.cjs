@@ -174,8 +174,8 @@ test('v87 分揀室：分區資料檢查通過、素材、音效與程式列進�
       tex: Object.values(SORT_TEX), sfx: ['belt-run', 'belt-flap', 'seal-stamp', 'patch-in', 'repair-done'].map(n => [n, SFX_FILES[n]?.v]) };
   });
   assert.deepEqual(r.check, []);
-  assert.equal(r.rooms.length, 14); /* v94 ＋四間跑圖房 */
-  assert.equal(r.built.length, 14); /* v94 ＋四間跑圖房 */
+  assert.equal(r.rooms.length, 15); /* v94 ＋四間跑圖房、v97 ＋輸送塔 */
+  assert.equal(r.built.length, 15); /* v94 ＋四間跑圖房、v97 ＋輸送塔 */
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
   /* v88 音效改用 Neon 試聽過的檔（新資料夾），沒有連字號的名稱改名讓 sfx 測試認得到 */
   for (const [n, v] of r.sfx) { assert.equal(v, 88, n + ' 要登記在 SFX_FILES'); r.tex.push(`assets/sfx88/${n}-1.wav`); }

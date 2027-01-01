@@ -114,7 +114,7 @@ function fieldBoneWallPart(room,d){
   const s=room.s,key=boneArt(s,"wall"),g=key?s.add.tileSprite(d.x,d.y1-6,50,d.y2-d.y1+8,key).setOrigin(.5,0).setDepth(6.3):s.add.graphics().setDepth(6.3),open=()=>!!d.flag&&room.done(d.flag);
   if(key)g.setTileScale(50/s.textures.get(key).getSourceImage().width);
   else for(let y=d.y1,i=0;y<d.y2;y+=34,i++)boneBlock(g,d.x-19+(i%2)*3,y,34,Math.min(30,d.y2-y));
-  room.walls.push({x:d.x,half:20,solid:true,art:{o:g,top:d.y1,bottom:d.y2},
+  room.walls.push({x:d.x,half:20,solid:true,art:key?g:{o:g,top:d.y1,bottom:d.y2},
     on:()=>{const foot=s.hero.body.bottom;return !open()&&foot>d.y1+12&&foot<=d.y2+1},
     ...(d.msg?{msg:()=>d.msg}:{})});
   let shown=true;
@@ -137,13 +137,13 @@ if(typeof Castle!=="undefined"&&Castle.zone("ch1-stack")&&typeof ZONES!=="undefi
     platforms:[
       step(0,720,L0),step(860,1100,L0),          /* 井口這一層 */
       step(0,120,L1),step(260,600,L1),step(740,900,L1),
-      step(0,720,L2),step(860,900,L2),
+      step(0,720,L2),step(860,920,L2),
       step(0,200,L3),step(340,900,L3),
       /* 右邊的爬升道 */
       step(1250,1390,360),step(980,1140,250),step(1000,1140,30),step(1120,1280,-170)],
     /* 絞盤放出的骨階：井口直通井底 */
     steps:[when(390),when(215),when(45),when(-125)],
-    goal:(w,room)=>room.done(F.flag)?"目標：到處看看，左邊的骨階直通井口，井口的寶箱打得開了":"目標：敲開裂掉的骨板往下挖，再從右邊爬回來找絞盤",
+    goal:textTable([(w,room)=>room.done(F.flag),"目標：到處看看，左邊的骨階直通井口，井口的寶箱打得開了"],"目標：敲開裂掉的骨板往下挖，再從右邊爬回來找絞盤"),
     intro:"豎井裡一層一層都是老骨板，裂開的地方敲得碎。",
     things:[
       {type:"c1-mood",id:"mood",color:0x2a3a2a,alpha:.2},

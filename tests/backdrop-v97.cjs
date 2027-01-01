@@ -28,7 +28,7 @@ test('每一間房的整面背景都鋪滿左右兩端；探索場地在地面�
     bad.push(...await page.evaluate(() => {
       const s = battleScene, cam = s.cameras.main, b = cam._bounds, q = s.quest, out = [], say = m => out.push(q.key + ' ' + m);
       for (const o of s.children.list) {
-        if (!['Image', 'TileSprite', 'Rectangle'].includes(o.type) || !o.visible || o.depth < .9 || o.depth > 2.1) continue;
+        if (!['Image', 'TileSprite', 'Rectangle'].includes(o.type) || !o.visible || o.depth < .9 || o.depth > 2.1 || /^field-g-ribs/.test(o.texture?.key)) continue; /* 肋拱自己在房間裡收尾，不是整面背景 */
         const w = o.displayWidth; if (o.displayHeight < 300 || w < 600) continue;
         for (const [side, sx] of [['左', b.x], ['右', Math.max(b.x, b.x + b.width - cam.width)]]) {
           const left = o.x - o.originX * w - sx * o.scrollFactorX, gap = side === '左' ? left : cam.width - left - w;

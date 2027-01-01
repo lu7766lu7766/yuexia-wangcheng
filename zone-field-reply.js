@@ -83,7 +83,7 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-05")&&typeof ZONES!=="undefined
       step(640,1090,T),step(1720,2320,T)], /* 最上層中間斷開：只有吊梯過得去。離書頂 270：二段跳上不來，要推書梯 */
     /* 絞盤放下的固定書階：從入口直接回中層 */
     steps:[step(30,130,360,{when:F.flag}),step(150,250,250,{when:F.flag})],
-    goal:(w,room)=>room.done(F.flag)?"目標：到處看看，入口邊的書階可以直接回到中層":"目標：推動書梯往上爬，找到最上層的絞盤",
+    goal:textTable([(w,room)=>room.done(F.flag),"目標：到處看看，入口邊的書階可以直接回到中層"],"目標：推動書梯往上爬，找到最上層的絞盤"),
     intro:"書架一路疊到天花板。地上的書梯敲一下就會滑走。",
     things:[
       {type:"run-veil",id:"veil",tint:0x04120e,alpha:.3},

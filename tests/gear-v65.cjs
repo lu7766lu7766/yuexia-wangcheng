@@ -142,7 +142,7 @@ test('v65 每件非武器裝備、每組套裝都有效；套裝要兩件都穿�
     save(); return out;
   });
   const m = JSON.stringify(r), near = (a, b, e) => assert.ok(Math.abs(a - b) <= e, a + ' vs ' + b + ' ' + m), base = r.d[0];
-  near(r['da-forge'][0] / base, 1.3, .05); near(r.do5[1] / base, 1.5, .05); assert.equal(r.do5[0], base); near(r.do1[0] / base, 1.18, .05); near(r['dc-fire'][0] / base, 1.12, .05);
+  near(r['da-forge'][0] / base, 1.3, .05); near(r.do5[1] / r.d[1], 1.5, .05); near(r.d[1] / base, 1.3, .05) /* v97 大絕、職業魔法打中弱點 ×1.3 */; assert.equal(r.do5[0], base); near(r.do1[0] / base, 1.18, .05); near(r['dc-fire'][0] / base, 1.12, .05);
   near(r['do1,c-fire'][0] / base, 1.18 * 1.12 * 1.08, .05);
   near(r['cc-lens'] / r.c, 2.3, .1); near(r.co2 / r.c, 2, .1); near(r['co2,b-moon'] / r.c, 2, .1);
   assert.deepEqual([r.h, r.ho3, r['hb-iron'], r['hb-wind'], r['ha-frost'], r['ho3,a-tower']], [20, 13, 16, 22, 17, 12], m);
