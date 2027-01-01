@@ -12,7 +12,7 @@
  background:#050a24!important;padding:0!important;isolation:isolate;overflow:hidden}
 #pausePanel::before{content:"";position:absolute;inset:0;z-index:-1;filter:saturate(1.15);
  background:linear-gradient(90deg,#050a24b0,#0a164a66 50%,#050a2490),url("../assets/hd94/ui/menu-castle.webp") center/cover}
-#pausePanel .menu-card.ui-char{position:relative;box-sizing:border-box;width:var(--card)!important;max-width:none!important;height:min(100dvh,max(calc(var(--u)*400),320px))!important;max-height:none!important;
+#pausePanel .menu-card.ui-char{position:relative;box-sizing:border-box;width:var(--card)!important;max-width:none!important;height:min(100dvh,max(calc(var(--u)*400),375px))!important;max-height:none!important;
  margin:0!important;padding:calc(var(--u)*6) var(--pr) max(calc(var(--u)*6),env(safe-area-inset-bottom)) var(--pl)!important;
  border:0!important;border-image:none!important;border-radius:0!important;background:none!important;box-shadow:none!important;overflow:visible!important;display:block!important}
 #pausePanel .ui-char-body{height:100%}

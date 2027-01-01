@@ -54,24 +54,24 @@ if(typeof Passage!=="undefined")Object.assign(Passage,{
       return H;
     }
     if(up){
-      /* 頂口：往上漸亮的洞，兩側斷面，斜斜透下一道光 */
-      const g=s.add.graphics().setDepth(1.9),tint=op.light??0xbfd0ff;
-      g.fillStyle(0x0b1020,1).fillRect(x0,0,x1-x0,24);
-      g.fillGradientStyle(0x0b1020,0x0b1020,0x0b1020,0x0b1020,1,1,0,0).fillRect(x0,24,x1-x0,26);
-      this.lining(s,x0,x1,0,30,2);
-      const glow=s.add.graphics().setDepth(2.05).setBlendMode(Phaser.BlendModes.ADD),mid=(x0+x1)/2;
-      for(const [l,rr,from,to] of [[x0+8,mid,0,.3],[mid,x1-8,.3,0]])glow.fillGradientStyle(tint,tint,tint,tint,from,to,0,0).fillRect(l,0,rr-l,46);
+      /* 頂口：樓板開了口，看得到上面那一段石牆；洞口只有簷樑那麼高，下緣是一道石邊，不蓋到房間的背景 */
+      const tint=op.light??0xbfd0ff;
+      this.shaftWall(s,"p93-sky",x0,x1,0,PASSAGE.beam,1.9);
+      this.shade(s,x0,x1,0,PASSAGE.beam,2,{bottom:.35});
+      this.lining(s,x0,x1,0,PASSAGE.beam,2.05);
+      s.textures.exists("p93-trim")&&s.add.tileSprite((x0+x1)/2,PASSAGE.beam-3,x1-x0,6,"p93-trim").setTileScale(.5,.5).setTilePosition(0,52).setDepth(2.08);
       this.frame(s,"p93-ceil",x0,x1,0,0,2.3);
       s.textures.exists("p93-shaft")&&s.add.image(cx,0,"p93-shaft").setOrigin(125/180,0).setScale(.5).setDepth(2.4)
         .setBlendMode(Phaser.BlendModes.ADD).setAlpha(.22).setTint(tint);
       H.grate=this.grate(room,cx,26,x1-x0);
     }else{
-      if(y>=GROUND_Y-1){ /* 地板缺口：底下是深藍紫的樓板夾層，不是致命深坑的黑 */
-        const g=s.add.graphics().setDepth(1.9),tint=op.light??0x5f86c8,mid=(x0+x1)/2;
-        g.fillGradientStyle(0x05060e,0x05060e,0x101a30,0x101a30,1).fillRect(x0,GROUND_Y,x1-x0,540-GROUND_Y);
-        this.lining(s,x0,x1,GROUND_Y,70,2.1);
-        const glow=s.add.graphics().setDepth(2).setBlendMode(Phaser.BlendModes.ADD); /* 下面那一房透上來的光 */
-        for(const [l,rr,from,to] of [[x0+10,mid,0,.34],[mid,x1-10,.34,0]])glow.fillGradientStyle(tint,tint,tint,tint,0,0,from,to).fillRect(l,GROUND_Y+12,rr-l,58);
+      if(y>=GROUND_Y-1){ /* 地板缺口：看得到往下的石牆與下面透上來的光，不是致命深坑的黑 */
+        const h=540-GROUND_Y;
+        this.shaftWall(s,"p93-pit",x0,x1,GROUND_Y,h,1.9);
+        this.shade(s,x0,x1,GROUND_Y,h,2,{top:.6});
+        this.lining(s,x0,x1,GROUND_Y,h,2.1);
+        s.textures.exists("dress-glow")&&s.add.image(cx,GROUND_Y+h,"dress-glow").setDisplaySize(x1-x0,44).setDepth(2.05) /* 下面那一房透上來的光 */
+          .setBlendMode(Phaser.BlendModes.ADD).setTint(op.light??0x6f9be0).setAlpha(.34);
         const zone=s.add.zone(cx,GROUND_Y+35,x1-x0,70);
         s.physics.add.existing(zone,true);(s.grounds||(s.grounds=[])).push(zone);H.lid=zone;
       }else{
@@ -109,14 +109,29 @@ if(typeof Passage!=="undefined")Object.assign(Passage,{
     const glow=s.add.graphics().setDepth(2.2).setBlendMode(Phaser.BlendModes.ADD);
     glow.fillGradientStyle(tint,tint,tint,tint,H.up?0:.3,H.up?0:.3,H.up?.3:0,H.up?.3:0).fillRect(H.x0+10,top+6,w-20,44);
   },
+  /* 洞裡的石牆。圖照 150 寬畫，窄的洞只取中間一段，磚的大小全城一樣 */
+  shaftWall(s,key,x0,x1,y,h,depth){
+    const w=x1-x0;
+    if(!s.textures.exists(key)){s.add.rectangle((x0+x1)/2,y+h/2,w,h,0x1a2238).setDepth(depth);return}
+    const im=s.add.image((x0+x1)/2,y,key).setOrigin(.5,0).setDepth(depth),k=Math.max(w*2/im.width,1)*.5;
+    im.setScale(k,h/im.height).setCrop((im.width-w/k)/2,0,w/k,im.height);
+  },
+  /* 洞裡的陰影：樓板壓下來的暗、兩側往中間退開的暗 */
+  shade(s,x0,x1,y,h,depth,{top=0,bottom=0}={}){
+    const g=s.add.graphics().setDepth(depth),c=0x03040a,half=h/2;
+    if(top)g.fillGradientStyle(c,c,c,c,top,top,0,0).fillRect(x0,y,x1-x0,half);
+    if(bottom)g.fillGradientStyle(c,c,c,c,0,0,bottom,bottom).fillRect(x0,y+half,x1-x0,half);
+    g.fillGradientStyle(c,c,c,c,.6,0,.6,0).fillRect(x0,y,34,h);
+    g.fillGradientStyle(c,c,c,c,0,.6,0,.6).fillRect(x1-34,y,34,h);
+  },
   /* 樓板的切面：缺口左右各露一條石磚，看得出樓板有厚度 */
   lining(s,x0,x1,y,h,depth){
     const t=s.textures.exists("raw-floor");
     for(const side of [0,1]){
       const x=side?x1-7:x0+7;
-      if(t)s.add.tileSprite(x,y+h/2,14,h,"raw-floor").setTileScale(.34,.34).setTint(0x7f8aa6).setDepth(depth);
+      if(t)s.add.tileSprite(x,y+h/2,14,h,"raw-floor").setTileScale(.34,.34).setTint(0xb4bed6).setDepth(depth);
       const g=s.add.graphics().setDepth(depth+.01),L=x-7;
-      g.fillGradientStyle(0x03040a,0x03040a,0x03040a,0x03040a,side?.85:.1,side?.1:.85,side?.85:.1,side?.1:.85).fillRect(L,y,14,h);
+      g.fillGradientStyle(0x03040a,0x03040a,0x03040a,0x03040a,side?.5:0,side?0:.5,side?.5:0,side?0:.5).fillRect(L,y,14,h);
     }
   },
   /* 缺口兩側的斷面：圖中間留 150 的洞，拆成左右半張貼到實際缺口的兩邊 */

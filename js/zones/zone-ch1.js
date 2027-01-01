@@ -34,18 +34,20 @@
     c.strokeStyle="#565d7e";c.lineWidth=3;c.beginPath();c.moveTo(34,h-44);c.lineTo(52,h-66);c.lineTo(48,h-84);c.stroke();
   });
 
-  /* 地板上的裂口：small＝只有幾道縫和一個井口；大＝打贏迷途信使後整片裂開 */
+  /* 井口兩側的裂縫（洞本身由 passage-build.js 畫）：small＝兩道細縫；大＝打贏迷途信使後整片裂開，邊上堆著碎石 */
   function drawRift(s,x,big){
-    const g=s.add.graphics().setDepth(3.3),B=GROUND_Y,half=big?128:98;
-    const edge=[[-half,0],[-half*.8,18],[-half*.86,34],[-half*.55,48],[-half*.3,70],[half*.2,70],[half*.5,52],[half*.82,40],[half*.74,20],[half,0]];
-    g.fillStyle(0x07060f,.96).fillPoints(edge.map(([dx,dy])=>({x:x+dx,y:B+dy})),true);
-    g.lineStyle(3,0x8c93b8,.8);
-    for(const sign of [-1,1])for(const [from,a,b] of big?[[half,36,6],[half*.9,26,22],[half*.6,52,40]]:[[half,22,5]]){
-      g.beginPath();g.moveTo(x+sign*from,B+1);g.lineTo(x+sign*(from+a*.5),B+b+4);g.lineTo(x+sign*(from+a),B+b);g.strokePath();
+    const g=s.add.graphics().setDepth(2.6),B=GROUND_Y,half=PASSAGE.width/2;
+    const cracks=big?[[[0,8],[18,15],[30,11],[52,22],[70,19]],[[0,30],[14,38],[34,35],[46,50]],[[30,11],[40,3]]]:[[[0,10],[14,16],[26,12]]];
+    for(const [w,c,a,dy] of [[4,0x05060c,.9,0],[1.2,0xa9b3d2,.45,2.4]]){
+      g.lineStyle(w,c,a);
+      for(const sign of [-1,1])for(const line of cracks){
+        g.beginPath();line.forEach(([dx,y],i)=>g[i?"lineTo":"moveTo"](x+sign*(half+dx),B+y+dy));g.strokePath();
+      }
     }
-    if(big)for(const [dx,w,h] of [[-half-16,28,16],[-half-40,16,10],[half+20,30,18],[half+44,14,9]]){
-      g.fillStyle(0x6b7294,1).fillTriangle(x+dx-w/2,B+4,x+dx+w/2,B+4,x+dx+w*.1,B-h);
-      g.lineStyle(2,0x23273f,1).strokeTriangle(x+dx-w/2,B+4,x+dx+w/2,B+4,x+dx+w*.1,B-h);
+    if(big)for(const [dx,w,h] of [[-half-22,26,13],[-half-44,15,8],[half+26,28,15],[half+50,14,8]]){ /* 碎石：左上受光、右邊背光 */
+      const L=x+dx-w/2,R=x+dx+w/2,T=B+3-h,m=x+dx-w*.1;
+      g.fillStyle(0x2c3347,1).fillPoints([{x:L,y:B+3},{x:L+w*.12,y:T+h*.4},{x:m,y:T},{x:R-w*.18,y:T+h*.25},{x:R,y:B+3}],true);
+      g.fillStyle(0x5d6a86,1).fillPoints([{x:L+w*.12,y:T+h*.4},{x:m,y:T},{x:R-w*.18,y:T+h*.25},{x:x+dx,y:T+h*.55}],true);
     }
     return g;
   }

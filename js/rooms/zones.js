@@ -21,7 +21,7 @@ const ZONE_TEX={
   ...Object.fromEntries(["mirror-right","mirror-up","mirror-wall","mirror-window","boards","lightstone-off","lightstone-on","lift",
     "valve-gold","valve-blue","crate","grate","slot","plate-off","plate-on","bell-sun","bell-moon","farbell-off","farbell-on"].map(n=>["z-"+n,ZONE_ART+n+".webp"])),
   ...Object.fromEntries(["shutter","well-shut","well-open"].map(n=>["z-"+n,"assets/hd84/"+n+".webp"])),
-  ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open","telegraph",
+  ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open",
     ...["drop","moon","bell"].flatMap(k=>["lock-"+k,"lock-"+k+"-open","key-"+k])].map(n=>["z-"+n,(n.startsWith("chest-")?"assets/hd83/":ZONE_ART)+n+".webp"]))};
 const SQUARE_Z_TEX=new Set(["z-bg-square","z-chandelier","z-chandelier-down","z-chandelier-chain","z-lever-off","z-lever-on"]);
 
@@ -74,19 +74,17 @@ const ZONES={
         [(w,room)=>abilityUsable("wolf"),"目標：化狼鑽過矮拱，點亮獸印"],
         "目標：到大門旁的石座拿獸印"),
       intro:textTable(
-        [(w,room)=>S.lit.includes(ZONES.stage)&&w.solved.includes("reply"),"城門通了。守衛廳的石像已經倒下，往城裡走吧。"],
-        [(w,room)=>S.lit.includes(ZONES.stage),"舊電報機叮叮響著！過去看看。"],
+        [(w,room)=>S.lit.includes(ZONES.stage),"城門通了。守衛廳的石像已經倒下，往城裡走吧。"],
         [(w,room)=>!room.gateOpen,"城門上有三道鎖。三把鑰匙分別在水道、城樓和鐘樓。"],
         [(w,room)=>zoneEngineDone(),"城門打開了！走進大門，機房裡的門通往守衛廳。"],
         "城門打開了！門上的獸印還暗著，化成狼鑽過門前的矮拱。"),
-      keeperTalk:(w,room)=>S.lit.includes(ZONES.stage)?["石像認可你了。聽，電報機有回音了。"]
+      keeperTalk:(w,room)=>S.lit.includes(ZONES.stage)?["石像認可你了。往城裡走吧。"]
         :room.gateOpen?zoneEngineDone()?["內門開了！石像守衛就在後面的守衛廳。","牠會先考你一題，答對了才肯跟你過招。"]:["城門開了，裡面還有一道內門。","不過門上的獸印要亮著才進得去。大門旁的石座收著疾行獸印，化成狼鑽過矮拱就亮了。"]
         :["看到城門上的三道鎖了嗎？水滴的鑰匙在地下水道，月亮的在城樓，鐘的在鐘樓。","掀開井蓋跳下去是水道。石台往上跳：左邊是鐘樓，右邊是城樓。拿到第一把就回來看看大門旁邊。"],
       things:[
         {type:"door",id:"toBridge",x:100,to:"bridge",at:"toCourt",label:"回吊橋"},
         {type:"rest-mark",id:"rest-mark",x:1760},
         {type:"door",id:"water",x:545,to:"water1",at:"back",label:"地下水道",icon:"drop"},
-        {type:"telegraph",id:"telegraph",x:700},
         {type:"gate",id:"gate",x:965,at:"back",to:"engine1",needRoute:()=>zoneEngineDone()?"":"court-arch"},
         {type:"keeper",id:"keeper",x:1150},
         {type:"door",id:"tower",x:1325,to:"tower1",at:"back",label:"城樓",icon:"moon"},

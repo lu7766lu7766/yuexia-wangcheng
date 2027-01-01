@@ -131,7 +131,7 @@ function runCoursePart(room,d){
         if(sent.has(i)||s.dead||x<w.zone[0]||x>w.zone[1])return;
         if(w.y&&(s.hero.body.bottom<w.y[0]||s.hero.body.bottom>w.y[1]))return; /* 上下多層的房間：站在那一層才出 */
         sent.add(i);
-        const mobs=room.availableMobs(w.mobs,100*(i+1)).filter(({m})=>Math.abs(m[0]-x)>200)
+        const mobs=EntryCalm.place(room,room.availableMobs(w.mobs,100*(i+1)),w).filter(({m})=>Math.abs(m[0]-x)>200)
           .map(e=>e.m[2]&&heroLv()<ELITE_FROM?{...e,m:Object.assign([...e.m],{2:false})}:e); /* 守路的菁英：等級還低時是普通的 */
         room.spawnRoomMobs(mobs,true,false);
       });

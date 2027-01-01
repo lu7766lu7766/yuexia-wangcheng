@@ -86,7 +86,7 @@ function questLifeHtml(res){
   if(res.cards)return `<div class="q-life is-cards">${res.cards.map(c=>`<p class="is-${c.kind}">${QUEST_ICON[c.icon]||""}<b>${htmlText(c.title)}</b><span>${htmlText(c.sub)}</span></p>`).join("")}</div>`;
   return `<div class="q-life">${(res.life||[]).map(x=>`<p><b>${htmlText(x.t)}</b><span>${htmlText(x.d)}</span></p>`).join("")}</div>`;
 }
-/* 城門的結算與課堂筆記要講同一套東西：解謎版開著時，「城堡裡」的例子是閥門、鏡子、斷線的電報機那一版（zones-square），
+/* 城門的結算與課堂筆記要講同一套東西：解謎版開著時，「城堡裡」的例子是閥門、鏡子、遠方的鐘那一版（zones-square），
    關掉開關才用 quest-rooms 原本的表。分區程式沒載齊就先不列城門，免得寫出場景裡沒有的東西 */
 function questResult(id){
   const room=questRoomData(id);if(!room?.result||id!=="pro-01")return room?.result;
