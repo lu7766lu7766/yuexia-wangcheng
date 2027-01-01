@@ -84,7 +84,7 @@ textarea{width:100%;height:180px;font-family:monospace}iframe{width:100%;height:
 /* ===== 高品質版：概念圖背景（assets/bg/*.webp，缺圖時漸層底色自動接手）＋半透明面板 ===== */
 body{background-color:#070818;background-size:cover;background-position:center top;background-attachment:fixed;
  transition:background-image .5s}
-body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 75%),url("assets/hd12/select-hall.webp")}
+body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 75%),url("assets/hd97/ui/select-hall.webp")}
 body[data-bg="map"]{background-image:linear-gradient(180deg,rgba(7,8,24,.45),rgba(7,8,24,.78) 78%),url("assets/hd12/room-clean.webp")}
 body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.72),rgba(7,8,24,.9) 75%),url("assets/hd12/room-clean.webp")}
 body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.4),rgba(7,8,24,.75) 78%),url("assets/hd12/boss-clean.webp")}
@@ -863,7 +863,7 @@ main>section{height:100%;max-height:100dvh;min-height:0}
 
 /* ---- 背景：降低暗覆蓋，讓挖空透月/彩繪玻璃/城堡滿月真的看得見 ---- */
 body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.55) 82%),url("assets/hd94/ui/menu-castle.webp")}
-body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.22),rgba(7,8,24,.58) 82%),url("assets/hd12/select-hall.webp")}
+body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.22),rgba(7,8,24,.58) 82%),url("assets/hd97/ui/select-hall.webp")}
 body[data-bg="map"],body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.34),rgba(7,8,24,.68) 82%),url("assets/hd12/room-clean.webp")}
 body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.22),rgba(7,8,24,.58) 82%),url("assets/hd12/boss-clean.webp")}
 body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.42),rgba(7,8,24,.72) 82%),url("assets/hd12/corridor-mid.webp")}
@@ -1231,10 +1231,10 @@ body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 #bossFace{filter:contrast(1.06) saturate(1.07) drop-shadow(0 12px 16px rgba(0,0,0,.75))}
 /* ===== v12 高解析現代精緻哥德繪畫風（撤馬賽克/柔焦） ===== */
 body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.16),rgba(7,8,24,.52) 82%),url("assets/hd94/ui/menu-castle.webp")}
-body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.2),rgba(7,8,24,.55) 82%),url("assets/hd12/select-hall.webp")}
+body[data-bg="select"]{background-image:linear-gradient(180deg,rgba(7,8,24,.2),rgba(7,8,24,.55) 82%),url("assets/hd97/ui/select-hall.webp")}
 body[data-bg="map"],body[data-bg="room"]{background-image:linear-gradient(180deg,rgba(7,8,24,.32),rgba(7,8,24,.66) 82%),url("assets/hd12/room-clean.webp")}
 body[data-bg="boss"]{background-image:linear-gradient(180deg,rgba(10,4,20,.2),rgba(7,8,24,.55) 82%),url("assets/hd12/boss-clean.webp")}
-body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.4),rgba(7,8,24,.7) 82%),url("assets/hd12/select-hall.webp")}
+body[data-bg="battle"]{background-image:linear-gradient(180deg,rgba(7,8,24,.4),rgba(7,8,24,.7) 82%),url("assets/hd97/ui/select-hall.webp")}
 
 #bossFace{aspect-ratio:426/900;background-image:url("assets/hd12/boss-messenger.webp");background-size:contain;background-repeat:no-repeat;background-position:center bottom;filter:drop-shadow(0 12px 16px rgba(0,0,0,.75))}
 .hero-preview,.job .mini-hero{background-size:contain;background-repeat:no-repeat;background-position:center bottom;filter:drop-shadow(0 8px 12px rgba(0,0,0,.65))}
@@ -1254,7 +1254,7 @@ button.primary{
  background-image:linear-gradient(180deg,rgba(255,244,200,.32),rgba(122,86,8,.28)),url("assets/hd13/ui-stone.webp")!important;
  background-size:auto,340px 340px!important;border-color:rgba(255,244,214,.9)!important}
 input,select,textarea,header,.kbd{background-image:url("assets/hd13/ui-stone.webp")!important;background-size:340px 340px!important}
-.job .portrait,.arch-wrap{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.5)),url("assets/hd12/select-hall.webp")!important;background-size:auto,cover!important}
+.job .portrait,.arch-wrap{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.5)),url("assets/hd97/ui/select-hall.webp")!important;background-size:auto,cover!important}
 .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff4d6,#e5484d 45%,#7a0f24 100%)!important;border-radius:50%}
 .mp-bar .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff,#a87ef0 45%,#3b1d7a 100%)!important}
 .exp-bar .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff4d6,#f3d27a 45%,#7a5608 100%)!important}

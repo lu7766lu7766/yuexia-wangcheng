@@ -1193,9 +1193,9 @@ function isTyping(){return !!document.activeElement?.closest?.("input,textarea,s
 /* 標題只等選角與每一間房都用得到的素材；戰鬥貼圖由所選角色和所在場景決定。
    舊長廊的石牆與亮門、Boss 門大地圖上看不到，等真的進到用得到的場景才抓（preload）。 */
 /* 立繪：這三張的舊圖右邊夾到別張圖的碎片，用清乾淨的版本。要立繪一律問這裡。 */
-function heroPortrait(art){return /^(mechanic-[fm]|appraiser-m)$/.test(art)?"assets/story/hero-"+art+".webp":"assets/hd14/portrait-"+art+".webp"}
+function heroPortrait(art){return "assets/hd97/portrait/portrait-"+art+".webp"}
 const CRITICAL_ASSETS=[
- "assets/hd94/ui/menu-castle.webp","assets/hd12/select-hall.webp","assets/hd13/floor-hd.webp","assets/hd94/props/door.webp",
+ "assets/hd94/ui/menu-castle.webp","assets/hd97/ui/select-hall.webp","assets/hd13/floor-hd.webp","assets/hd94/props/door.webp",
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].map(g=>heroPortrait(j+"-"+g))),
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`)
 ];

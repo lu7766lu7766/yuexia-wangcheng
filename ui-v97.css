@@ -7,7 +7,7 @@
 @font-face{font-family:"Noto Serif TC";src:url("assets/hd97/font/wangcheng-serif-900.woff2") format("woff2");font-weight:400 900;font-style:normal;font-display:swap}
 @layer ui97,ui95;
 @layer ui97{
-:root{--vine:url("assets/hd97/ui/vine.webp");--initial:url("assets/hd97/ui/initial.webp");--portrait-frame:url("assets/hd97/ui/portrait-frame.webp");
+:root{--vine:url("assets/hd97/ui/vine.webp");--initial:url("assets/hd97/ui/initial.webp");--portrait-frame:url("assets/hd97/ui/frame-gold.webp");
  --ink-edge:0 0 2px #000,1px 1px 0 #05061a,-1px 1px 0 #05061a,1px -1px 0 #05061a,-1px -1px 0 #05061a,0 3px 5px #000c}
 
 /* ---------- 首字花牌 ---------- */
@@ -65,6 +65,11 @@
  #pausePanel .ui-char-nav .cap{--t:38px;font-size:20px}
  body:not([data-role="teacher"]) #pausePanel .menu-grid button{margin-left:calc(var(--n,0)*7px)!important;width:auto!important}
 }
+/* 老師的選單項目多一倍、手機上排三欄：花牌縮小、藤蔓不伸出去，字才放得下 */
+@media(max-height:620px){body[data-role="teacher"] #pausePanel .ui-char-nav .cap{--t:25px;font-size:14px;letter-spacing:0}
+ body[data-role="teacher"] #pausePanel .ui-char-nav .cap>i{margin-right:.12em}
+ body[data-role="teacher"] #pausePanel .ui-char-nav .cap::before{width:auto;right:0}
+ body[data-role="teacher"] #pausePanel .ui-char-nav button:is(:hover,:focus-visible,:active):not(:disabled){padding-left:4px!important}}
 @media(min-height:800px) and (min-width:1100px){#pausePanel .ui-char-nav .cap{--t:44px;font-size:23px}.ui-char-body{grid-template-columns:320px minmax(0,1fr)!important}}
 
 /* ---------- 牌子上的字也用粗明體；整句的選項、格子裡的說明維持黑體，好讀 ---------- */
