@@ -425,9 +425,23 @@ test('鐘樓放了鳥就走開：收不到、路不通，回來再放一次就�
   assert.deepEqual([await solved(page), await stepsOut(page)], [['belfry1'], [true]]);
   await go(page, 'belfry3');
   assert.equal(await run(page, () => { T.bird('post'); T.press('high', 3); T.put(530, 470); return T.until(() => T.o('high').bird.state === 'gone', 1500); }), true);
+  /* 在地面一直原地單跳：跳到最高也碰不到中層那封；反過來站在中層一直跳，一回來就收得到，不會先說找不到人 */
+  const hop = (x, y) => page.evaluate(([x, y]) => {
+    const post = T.o('high'), seen = []; T.until(() => post.bird.state === 'perch'); T.put(530, 295); T.press('high', 3); T.put(x, y); let top = y;
+    for (let i = 0; i < 1500 && !['gone', 'perch'].includes(seen.at(-1)); i++) {
+      if (battleScene.hero.body.blocked.down && battleScene.hero.body.velocity.y >= 0) { BattleInput.jump = false; T.step(); BattleInput.jump = BattleInput.jumpTap = true; }
+      T.step(); top = Math.min(top, battleScene.hero.body.bottom); const st = post.bird.state; if (seen.at(-1) !== st) seen.push(st);
+    }
+    BattleInput.jump = false; return { seen, top: Math.round(top), lit: T.o('mail').slotLit('high') };
+  }, [x, y]);
+  const low = await hop(530, 470);
+  assert.ok(low.top < 320, '地面那次要真的有跳起來：' + low.top);
+  assert.deepEqual([low.seen.at(-1), low.lit], ['gone', false], JSON.stringify(low));
   assert.deepEqual([await solved(page), await stepsOut(page)], [['belfry1'], [true, false]]);
   assert.equal(await run(page, () => T.press('key', 20)), 'ok');
   assert.deepEqual(await run(page, () => zoneWorld('pro-01').keys), []);
+  const high = await hop(530, 295);
+  assert.ok(high.top < 200 && high.lit && !high.seen.includes('seek'), JSON.stringify(high));
 });
 
 test('鐘樓跳不過：變身、二段跳全開也拿不到進度與鑰匙', { timeout: 200000 }, async t => {

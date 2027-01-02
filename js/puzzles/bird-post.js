@@ -102,7 +102,7 @@ function birdPostPart(room,d){
     if(block&&Math.abs(block.x-d.x-dx)<44)dx=block.x-d.x+(block.x<d.x?44:-44); /* 燈剛好在石門後面時挪到門外側，才看得到 */
     runBake(s,"bird-g-post",d.x+dx,base,[-4,-20,8,24],g=>g.fillStyle(0x0b0d18,1).fillRect(-3,-18,6,22)).setDepth(5.58);return BirdArt.orb(s,d.x+dx,base-24,tone,5.6,6)});
   const gate=()=>room.thing(d.gate),lit=()=>!!gate()?.slotLit(d.id),open=()=>!!gate()?.isOpen();
-  const near=()=>!s.dead&&Math.abs(s.hero.x-d.x)<=r&&(d.base===undefined||s.hero.body.bottom<=base+20&&s.hero.body.bottom>base-130); /* 放在高台上的：人掉下去、或從下面跳上來碰一下，都不算在旁邊 */
+  const near=()=>!s.dead&&Math.abs(s.hero.x-d.x)<=r&&(d.base===undefined||s.hero.body.bottom<=base+4&&s.hero.body.bottom>base-240); /* 放在高台上的：人掉下去、或從下面跳上來碰一下，都不算在旁邊（從地面單跳最高只差 12，所以下緣抓得很緊；上緣放寬，站在台上原地跳、二段跳都還算） */
   let batch=0,crowAt=-1,left=bird.win[0]<d.x,told=false,ghost=null;
   const crows=()=>s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")&&m.getData("kind")==="raven");
   const mine=()=>crows().filter(m=>m.getData("birdPost")===d.id);
