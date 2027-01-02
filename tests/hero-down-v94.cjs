@@ -68,7 +68,7 @@ async function standing(page) {
   const r = await page.evaluate(() => {
     const s = battleScene, v = s.heroVisual;
     return {
-      down: v.texture.key.endsWith('-down'), rotation: Math.abs(v.rotation) < .05, lean: Math.abs(s.heroLean) < .05, alpha: v.alpha, tinted: v.isTinted,
+      down: v.texture.key.endsWith('-down'), rotation: Math.abs(v.rotation) < .05, lean: Math.abs(s.heroLean) < .05, alpha: v.alpha, tinted: v.isTinted && v.tintTopLeft !== s.quest?.roomLight?.tint, /* 光影替人上的光不算殘留 */
       arms: s.children.list.filter(o => o.texture?.key === 'down-arm').length, armTexture: s.textures.exists('down-arm'),
       dark: document.body.classList.contains('hero-fallen') || !!s.fallFx || s.children.list.some(o => o.name === 'fall-veil'), depth: v.depth,
       shadow: s.heroShadow.y, gravity: s.hero.body.allowGravity, form: s.form, weapon: s.heroWeapon.visible, upright: v.y - v.displayOriginY * v.scaleY < s.hero.body.bottom - 110
