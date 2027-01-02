@@ -268,8 +268,7 @@ function hasSeal(){return roomUnlock("boss").open&&S.boss<=0}
 function renderMap(){
  if(typeof Story!=="undefined"){Story.refresh();Story.goalInto("mapStory")} /* v94 地圖頁的信封鈕、主線目標 */
  const boss=roomUnlock("boss"),tab=$("bossTab"),next=nextRoom();
- tab.disabled=!boss.open;tab.title=boss.reason;
- tab.textContent=boss.open?"Boss":"Boss · "+S.lit.length+"/5";
+ tab.hidden=tab.disabled=!boss.open||S.boss<=0; /* 進得去才出現，不放點不下去的分頁（使用者 2027-01-02） */
  $("bossMapStatus").textContent=boss.open?"":"🔒 "+boss.reason;
  if(typeof CastleMap!=="undefined"){CastleMap.render(); /* v84 開著大地圖：換成全圖，沒有舊的直達卡片 */
   if(CastleMap.active()){$("map").innerHTML="";return}}
@@ -306,6 +305,7 @@ function resumeExplore(){if(recoverIfLost())return;if(!canResumeExplore()||bossA
  if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
 function mainTab(name){
  document.body.dataset.tab=name||""; /* v64 地圖與裝備是遊戲畫面，計時、匯出、重置只留在課堂頁 */
+ if(name)$("bossTab").hidden=$("bossTab").disabled=!roomUnlock("boss").open||S.boss<=0;
  $("returnRoom").classList.toggle("hidden",!currentRoom||!name);
  document.querySelectorAll("[data-main-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.mainTab===name))}
 function toolsTab(name){name="clues";

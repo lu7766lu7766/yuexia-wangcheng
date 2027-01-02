@@ -75,3 +75,14 @@ test('方向鍵在選單裡移動遊標、到底繞回來；人不會跟著走�
   await page.keyboard.down('ArrowRight'); await page.waitForFunction(x => battleScene.hero.x > x + 20, x); await page.keyboard.up('ArrowRight');
   assert.equal(await page.evaluate(() => MenuNav.scope()), null);
 });
+
+/* 使用者 2027-01-02：「選單線索會到我的筆記頁，但是上面選單沒有這個分頁，然後有個沒辦法點的分頁」 */
+test('上面的分頁：選單到得了的頁都有對應的分頁而且亮著，沒有點不下去的', { timeout: 90000 }, async t => {
+  const page = await open(t, 'pc');
+  const out = await page.evaluate(() => {
+    const tabs = () => [...document.querySelectorAll('.main-tabs button')].filter(b => b.offsetParent), rows = [];
+    for (const q of ['map', 'equip', 'status', 'tools']) { openTools(q); rows.push([q, tabs().filter(b => b.classList.contains('sel-tab')).map(b => b.dataset.mainTab).join(), tabs().filter(b => b.disabled).length, tabs().length]); }
+    S.lit = ROOMS.map(r => r.id); S.boss = 100; openTools('equip'); rows.push(['boss', tabs().at(-1).textContent, tabs().filter(b => b.disabled).length, tabs().length]); closeTools(); return rows;
+  });
+  assert.deepEqual(out, [['map', 'map', 0, 4], ['equip', 'equip', 0, 4], ['status', 'status', 0, 4], ['tools', 'tools', 0, 4], ['boss', 'Boss', 0, 5]]);
+});

@@ -425,9 +425,10 @@ if ("serviceWorker" in navigator) {
 <nav class="main-tabs" aria-label="課程面板頁籤">
 <button class="hidden" id="returnRoom" onclick="returnToRoom()">回房間</button>
 <button data-main-tab="map" onclick="showMap()">地圖</button>
-<button id="bossTab" data-main-tab="boss" onclick="showBoss()">Boss</button>
 <button data-main-tab="equip" onclick="openTools('equip')">裝備</button>
 <button data-main-tab="status" onclick="openTools('status')">狀態</button>
+<button data-main-tab="tools" onclick="openTools('tools')">線索</button>
+<button id="bossTab" data-main-tab="boss" onclick="showBoss()" hidden>Boss</button>
 </nav>
 <p class="char-actions"><button onclick="closeTools()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.4 2.1 L2 6 L8.4 9.9 Q9 10.3 9 9.5 L9 2.5 Q9 1.7 8.4 2.1Z" fill="currentColor"/></svg> 回到城堡探索</button></p></div>
 <p id="courseMsg" role="status"></p>
