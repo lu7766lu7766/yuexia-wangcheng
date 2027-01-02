@@ -204,6 +204,8 @@ test('v48 F1 回饋條與自動提示在 1280×720、1366×650、844×390 答錯
     const p = await openApp(t, '', { width: w, height: h }, mobile);
     await p.evaluate(() => { FOES.off = true; S.tutorialDone = true; startGame(); });
     await p.waitForFunction(() => battleScene?.hero?.body.blocked.down);
+    /* 學生要照順序做完才能進下一步：這裡只看版面，直接打開每一步 */
+    await p.evaluate(() => { const E = window.LessonEngine, mount = E.mountRoom; E.mountRoom = (host, r, o) => mount.call(E, host, r, { ...o, mode: 'teacher' }); });
     await p.evaluate(() => openLesson('pro-01'));
     await p.locator('[data-step="1"]').click();
     await p.locator('[data-item="calc"]').click();

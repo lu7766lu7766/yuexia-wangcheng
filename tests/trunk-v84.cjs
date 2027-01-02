@@ -274,7 +274,8 @@ const walker = page => ({
     const at = await where(page), d = past > at.x ? 1 : -1, arrow = d > 0 ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.down(arrow);
     try {
-      await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= 0, [edge, d], { polling: 'raf', timeout: 8000 });
+      /* 起跳在頁面裡按：洞口離起跳點只有十幾 px，電腦忙時等測試這頭按會來不及 */
+      await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= 0 && !!window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', keyCode: 32, bubbles: true })), [edge, d], { polling: 'raf', timeout: 8000 });
       await page.keyboard.down('Space');
       await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= 0, [past, d], { polling: 'raf', timeout: 8000 });
     } catch (e) { throw new Error('跳不過缺口 ' + JSON.stringify(await where(page))); }

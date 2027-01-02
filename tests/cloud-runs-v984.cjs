@@ -38,6 +38,25 @@ test('讀回同一局的舊紀錄：每次都照讀的那份，線上較新的�
   assert.equal(await page.isVisible('#cloudPanel'), false); await C.clean(dev); assert.deepEqual(world.refused, []);
 });
 
+/* 上傳已經寫到線上、這台還沒收到回應的那一刻讀回紀錄格：回應在讀完當下就到（自動存檔還沒補寫），或 2 秒後才到 */
+for (const late of [0, 2000]) for (const same of [false, true])
+  test(`上傳還沒收尾就讀回紀錄格（回應${late ? '兩秒後' : '馬上'}到、${same ? '那一格和上次上傳同一版' : '那一格比較舊'}）`, { timeout: 120000 }, async t => {
+    const { world, dev, page } = await setup(t), old = same ? ['bridge', 'tower1'] : ['bridge'];
+    if (!same) await page.evaluate(() => saveToSlot(0));
+    await earn(page, 'tower1'); await push(page); await online(world, ['bridge', 'tower1']); await status(page, 'ok');
+    if (same) { await page.waitForFunction(() => S.cloud.mark === progressMark()); await page.evaluate(() => writeSlot(0)); await page.waitForTimeout(600); }
+    let answer; dev.hold = new Promise(r => { answer = r; }); await earn(page, 'gate'); await push(page); await online(world, ['bridge', 'gate', 'tower1']);
+    await page.evaluate(() => { loadFromSlot(0); }); await page.waitForTimeout(late); answer(); await C.ready(page); await online(world, old); await status(page, 'ok');
+    assert.deepEqual(await notes(page), ['讀回紀錄之前，線上的進度：bridge,gate,tower1'], '線上較新的那份要留一格');
+    assert.deepEqual((await autoKeys(page)).sort(), old, '自動存檔就是讀的那份');
+    const now = [...old, 'tower3'].sort();
+    await earn(page, 'tower3'); assert.deepEqual((await autoKeys(page)).sort(), now, '之後玩的存得進去');
+    await push(page); await online(world, now); await status(page, 'ok');
+    await page.evaluate(() => dispatchEvent(new Event('focus'))); await page.waitForTimeout(1500);
+    assert.deepEqual((await page.evaluate(() => zoneWorld('pro-01').solved)).sort(), now, '切走再回來不會被換掉');
+    await C.clean(dev); assert.deepEqual(world.refused, []);
+  });
+
 test('同一個帳號兩局不同的冒險：一定問，不會自己合；合了也能靠紀錄格退回去', { timeout: 300000 }, async t => {
   const { browser, world, dev, page } = await setup(t);
   const other = await C.device(browser, world), b = await other.open(); await signIn(b); await status(b, 'ok'); await closed(b);

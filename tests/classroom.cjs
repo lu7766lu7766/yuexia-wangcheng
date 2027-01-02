@@ -69,9 +69,10 @@ test('一鍵狼低幀也掃得到怪物（還沒到急速：受傷並中斷）�
   const p = await classroom(t);
   await p.evaluate(() => { S.tutorialDone=true;startGame() });
   await p.waitForFunction(() => battleScene?.hero?.body.blocked.down);
-  const ram = await p.evaluate(() => {
+  const ram = await p.evaluate(async () => {
     const s=battleScene;
-    for(const key of ['wolf','bat','mist'])grantAbility(key,'test');
+    window.goTo=x=>{const h=s.hero;h.setPosition(x,GROUND_Y-h.body.height/2-2);h.setVelocity(0,0);s.syncHeroBody()};
+    for(const key of ['wolf','bat','mist']){grantAbility(key,'test');await s.loadFormArt(key)} /* 變身圖拿到能力後才載：先等它到 */
     const m=s.mobs.getChildren()[0];
     m.setPosition(s.hero.x+140,GROUND_Y-64);m.body.updateFromGameObject();
     const before=m.getData('hp');
@@ -79,12 +80,12 @@ test('一鍵狼低幀也掃得到怪物（還沒到急速：受傷並中斷）�
     s.update(s.autoForm.until+1,500);
     const delta=[before-m.getData('hp'),s.maxhp-s.hp,s.form];
     s.transformCdUntilByForm['狼']=0;
-    teleportHero(3850,'');s.transform('狼');s.update(s.autoForm.until+1,500);
+    goTo(3850);s.transform('狼');s.update(s.autoForm.until+1,500);
     return [...delta,s.hero.x<DEMO.fenceX-38];
   });
   assert.deepEqual(ram,[0,8,'人',true]);
   await p.evaluate(() => {
-    teleportDemo();battleScene.transformCdUntilByForm['狼']=0;
+    goTo(DEMO.bridgeCheckpoint);battleScene.transformCdUntilByForm['狼']=0;
   });
   await p.keyboard.press('1');
   await p.waitForFunction(() => battleScene.form==='人'&&battleScene.hero.x>3780);
