@@ -10,7 +10,6 @@ const CORE_CACHE = CACHE_VERSION + "-core";
    根目錄的 js／css 不用手改：寫進 index.html 後跑 node tools/sw-list.cjs，兩份清單（預快取、網路優先）一起產生，否則更新後會新舊混用。 */
 const PRECACHE = [
   "index.html?v=98.11",
-  "update_log.md?v=98.11",
   /* sw-list:PRECACHE 開始（tools/sw-list.cjs 產生，不要手改） */
   "js/cloud/cloud-return.js?v=98.11",
   "manifest.webmanifest?v=98.11",
@@ -1576,6 +1575,9 @@ const OFFLINE_ASSETS = [
   "assets/sfx99/story-hum-1.mp3",
 ];
 
+// 缺了也不影響遊玩的：抓不到就算了，不擋安裝。
+const NICE_TO_HAVE = ["update_log.md?v=98.11"];
+
 /* 一次最多抓 6 個：上百個同時下載會和正在進場的遊戲搶網路，手機上會把遊戲的圖擠到沒有回應。 */
 async function addAll(cache, urls, { missingOnly = false, onProgress } = {}) {
   const results = [], path = url => new URL(url, self.location.href).pathname;
@@ -1616,6 +1618,7 @@ self.addEventListener("install", (event) => {
       await caches.delete(CORE_CACHE);
       throw failure.reason;
     }
+    await addAll(cache, NICE_TO_HAVE);
     await self.skipWaiting();
   })());
 });

@@ -14,7 +14,7 @@ test('最上面那一版就是現在的版號；時間由新到舊，每一版�
 });
 test('內容是寫給玩家看的：沒有檔名、信箱；README 不再放版本清單', () => {
   assert.doesNotMatch(read('update_log.md').replace(/<!--[\s\S]*?-->/g, ''), /\.(js|cjs|css|html|webp)\b|@|密碼|https?:/);
-  assert.doesNotMatch(read('README.md'), /^- v\d/m); assert.match(read('sw.js'), /"update_log\.md\?v=/);
+  assert.doesNotMatch(read('README.md'), /^- v\d/m); assert.match(read('sw.js'), /NICE_TO_HAVE = \["update_log\.md\?v=/, '日誌抓不到時不可以擋住離線版安裝');
 });
 test('粗體會變粗，其他符號照字面顯示，不會變成網頁內容', () => {
   const out = html(parse('## v2｜2027-01-02 10:00\n- **新**的 <img src=x>\n\n## v1｜2027-01-01 09:00\n- 舊'));
