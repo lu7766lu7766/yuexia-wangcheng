@@ -43,7 +43,7 @@
         if(!u.open)im.setTint(0x5c5a74);else if(boss)im.setTint(0xd8b0ff);else im.clearTint();
         lock.setVisible(!u.open);
         title.setColor(!u.open?"#9aa0bd":lit||next?"#f6d98a":"#fff4d6");
-        sub.setText(!u.open?"還沒開放":boss?(lit?"✓ 封印完成":"全班封印戰"):lit?"✓ 已點亮":next?"★ 推薦下一站":"");
+        sub.setText(!u.open?"還沒開放":boss?(lit?"✓ 封印完成":"封印戰"):lit?"✓ 已點亮":next?"★ 推薦下一站":"");
       };
       sync();
       return {r:84,update:sync,

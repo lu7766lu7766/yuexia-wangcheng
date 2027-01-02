@@ -188,7 +188,11 @@ test('新遊戲不可洩漏沒去過的房間與遠距走廊', async t => {
   assert.deepEqual(st.farCorridors, [], '沒去過目的地前不畫遠距走廊');
   assert.equal(st.secretShown, 0, '沒去過前不洩漏飛行密室通道');
   assert.equal(st.allBuilt, 130, '130 房分母不可改變'); /* v94 ＋二十六間跑圖房、城門歇腳間；v96 ＋城牆外壁；v97 ＋信塔、星圖穹頂、輸送塔、書庫天井、石骨豎井 */
-  assert.ok(st.stubs.some(s => s.id === 'ch1-lift|trunk-hall' && s.pass === 'ride'), '只畫自家牆邊的升降籠記號');
+  const ride = list => list.some(s => s.id === 'ch1-lift|trunk-hall' && s.pass === 'ride');
+  assert.ok(!ride(st.stubs), '還沒走到升降籠那個角落，地圖不先透露');
+  const after = await page.evaluate(() => { const w = zoneWorld('trunk'); delete w.trod; showMap();
+    return [...document.querySelectorAll('#cmSvg [data-kind="gap"]')].map(g => ({ id: g.dataset.link, pass: g.dataset.pass })); });
+  assert.ok(ride(after), '整間走過以後，只畫自家牆邊的升降籠記號');
 });
 
 test('全開存檔：遠距走廊不穿過任何房間格子，交會不相通有跨橋記號，文案不含樓梯／按上', async t => {
