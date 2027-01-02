@@ -18,6 +18,8 @@ test('更新日誌：主選單打開、方向鍵捲動、Esc 關閉；三項與�
     const now = await page.evaluate(() => [document.querySelector('#logList h3').textContent.includes('v' + GAME_VERSION), $('logList').scrollHeight > $('logList').clientHeight, $('logClose').getBoundingClientRect().bottom <= innerHeight]);
     assert.deepEqual(now, [true, true, true]);
     await page.keyboard.press('ArrowDown'); assert.ok(await page.evaluate(() => $('logList').scrollTop > 0), '按下可以往下捲');
+    const focus = []; for (let i = 0; i < 3; i++) { await page.keyboard.press('Tab'); focus.push(await page.evaluate(() => document.activeElement.id)); }
+    assert.deepEqual(focus, ['logClose', 'logList', 'logClose'], 'Tab 留在視窗裡');
     await page.keyboard.press('Escape'); assert.deepEqual(await page.evaluate(() => [$('logPanel').classList.contains('hidden'), document.activeElement.id]), [true, 'btnLog']);
     assert.deepEqual(errors, []); await page.close();
   }

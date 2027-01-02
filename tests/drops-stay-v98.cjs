@@ -56,13 +56,14 @@ test('紅寶石心尖端站在石面上、光跟著走；每段地面都有收�
   const r = await page.evaluate(() => {
     const s = battleScene, h = s.dropHeart(s.hero.x + 160, 380, { vx: 60 }); T.step(260);
     const g = h.getData('glow'), out = { foot: h.y + h.displayHeight / 2, size: h.displayHeight, glow: [g.x - h.x, g.y - h.y], art: s.textures.get('heart').getSourceImage().width };
-    h.destroy(); out.gone = !g.active;
+    h.destroy(); out.gone = !g.active && !s.tweens.getTweensOf(g).length;
+    const [, top, , tall] = s.floorEdges.find(e => e.depth === FLOOR_EDGE.depth.shade).commandBuffer.slice(-4); out.shade = top + tall;
     const strips = s.floorEdges.filter(e => e.type === 'TileSprite'), front = strips.filter(e => e.y === GROUND_Y), back = strips.filter(e => e.y < GROUND_Y);
     out.spans = s.floorTiles.map(f => [f.x - f.width / 2, f.x + f.width / 2]); out.front = front.map(e => [e.x, e.x + e.width]); out.back = back.map(e => [e.x, e.x + e.width]);
     out.order = back.every(e => e.depth < 1.25) && front.every(e => e.depth > 2 && e.depth < s.heroVisual.depth); return out;
   });
   assert.ok(Math.abs(r.foot - 470) <= 2, JSON.stringify(r)); assert.ok(r.size > 40 && r.art > 48); assert.deepEqual(r.glow.map(Math.round), [0, 0]); assert.ok(r.gone);
-  assert.ok(r.spans.length > 1); assert.deepEqual(r.front, r.spans); assert.deepEqual(r.back, r.spans); assert.ok(r.order);
+  assert.ok(r.spans.length > 1); assert.deepEqual(r.front, r.spans); assert.deepEqual(r.back, r.spans); assert.ok(r.order); assert.equal(r.shade, 470, '背景的影子要一路暗到站立線，不然坑口上緣會露出一條亮帶');
   await page.evaluate(() => phaserGame.loop.wake()); await page.evaluate(() => Zones.enter('hall-2', '')); await page.waitForFunction(() => battleScene?.quest?.key === 'hall-2' && !enteringExplore);
   const again = await page.evaluate(() => [battleScene.floorEdges.every(e => e.active), battleScene.children.list.filter(o => o.type === 'TileSprite' && o.displayTexture.key === 'floor-edge').length, battleScene.floorTiles.length * 2]);
   assert.ok(again[0]); assert.equal(again[1], again[2], '換房後舊的收邊要拆掉');

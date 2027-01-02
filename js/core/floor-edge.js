@@ -19,10 +19,11 @@ const FLOOR_SCENE={
       if(this.textures.exists(FLOOR_EDGE.key))this.floorEdge(x1,x2,from>0,to<this.worldW);
     }
   },
-  /* 背景往地面沉下去：整間房一整條，遇到缺口不斷開，不然牆上會留一道直線 */
+  /* 背景往地面沉下去：整間房一整條，遇到缺口不斷開，不然牆上會留一道直線；
+     一路暗到站立線為止，早停的話坑口上緣會露出一條亮帶 */
   floorShade(){
     const {h,alpha}=FLOOR_EDGE.shade,c=0x04050c,g=this.add.graphics().setDepth(FLOOR_EDGE.depth.shade);
-    g.fillGradientStyle(c,c,c,c,0,0,alpha,alpha).fillRect(-this.padL,GROUND_Y-FLOOR_EDGE.back+6-h,this.worldW+this.padL+this.padR,h);
+    g.fillGradientStyle(c,c,c,c,0,0,alpha,alpha).fillRect(-this.padL,GROUND_Y-h,this.worldW+this.padL+this.padR,h);
     this.floorEdges.push(g);
   },
   /* cutL／cutR＝那一頭是缺口：石面在斷口暗下來，看得出樓板到這裡為止 */

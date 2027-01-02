@@ -16,7 +16,7 @@ const HEART_SCENE={
     /* 呼吸的是寶石透出來的光，東西本身不縮放 */
     const glow=this.add.image(x,y,HEART_ITEM.glow).setDepth(depth-.1).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(size*2,size*2).setAlpha(.45);
     this.tweens.add({targets:glow,alpha:.85,duration:760,yoyo:true,repeat:-1,ease:"Sine.inOut"});
-    heart.setData("glow",glow);heart.once("destroy",()=>glow.destroy());
+    heart.setData("glow",glow);heart.once("destroy",()=>{this.tweens?.killTweensOf(glow);glow.destroy()});
     return heart;
   }
 };
