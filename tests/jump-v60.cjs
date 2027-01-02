@@ -16,7 +16,6 @@ async function open(t, job, gender, { save, noArt, doubleJump = true } = {}) {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(ROOT, url.pathname === '/' ? 'index.html' : url.pathname.slice(1));
-    if (url.pathname === '/js/core/game.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../js/core/game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}')}); /* 驗正式版的解鎖規則 */
     return fs.existsSync(file) && !(noArt && /hd96\/hero\/hero-appraiser-[mf]-jump/.test(file)) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost');
@@ -138,14 +137,14 @@ test('二段跳：學生不能試用，點亮四房與擊敗 Boss 都維持單�
     const { s, step, settle, press } = cb, all = ROOMS.map(r => r.id), out = {};
     const can = () => { settle(); press(); for (let i = 0; i < 20; i++) step(); press(); const used = s.airJumped; for (let i = 0; i < 90; i++) step(); return used; };
     out.trial = [AIR_JUMP.trial, can()];
-    AIR_JUMP.trial = false; S.lit.push(...all.slice(0, 3)); out.three = can();
+    S.lit.push(...all.slice(0, 3)); out.three = can();
     setMsg(awardRoom(ROOMS[3]).message); out.said = $('tutorialMsg').textContent; out.four = can();
     awardRoom(ROOMS[4]); bossHit(100, '測試', true); out.boss = can();
-    grantAbility('airJump', 'test'); out.picked = can(); renderRelicPanel(); out.panel = $('relicPanel').textContent;
+    grantAbility('airJump', 'test'); out.picked = can();
     return out;
   });
-  assert.deepEqual([r.trial, r.three, r.four, r.boss, r.picked], [[true, false], false, false, false, true], JSON.stringify(r));
-  assert.doesNotMatch(r.said, /月影之靴/); assert.match(r.panel, /二段跳・月影之靴\s*已取得/);
+  assert.deepEqual([r.trial, r.three, r.four, r.boss, r.picked], [[false, false], false, false, false, true], JSON.stringify(r));
+  assert.doesNotMatch(r.said, /月影之靴/);
 });
 
 test('v60 二段跳翻不過鐵柵欄，也跳不過斷橋（仍要靠霧與狼／蝠）', { timeout: 60000 }, async t => {

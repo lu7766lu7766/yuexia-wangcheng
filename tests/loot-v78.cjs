@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const trialMode = require('./lib/trial-mode.cjs');
 const ROOT = path.join(__dirname, '..');
 const box = { document: {}, window: {} }; vm.createContext(box);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/hero/gear.js'), 'utf8') + ';globalThis.G={GEAR,GEAR_SLOTS,WEAPON_TUNE,LOOT,LOOT_MOBS,GUARD_THEME,LEGEND_ARM,lootTable,rollLoot,gainLoot,freshLoot,forgePool,forgeCost,gearById,gearIcon,weaponFile}', box);
@@ -90,16 +91,16 @@ test('v78 收得齊：一般玩法（每輪五隻小怪一隻菁英、每十輪�
   st.own = GEAR.map(g => g.id); assert.equal(forgePool(st, 'aura', 'builder').length, 0);
 });
 
-async function open(t, { job = 'builder', role = '', width = 1280, height = 720 } = {}) {
+async function open(t, { job = 'builder', trial = false, width = 1280, height = 720 } = {}) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] }); t.after(() => browser.close());
   const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width, height }, hasTouch: width < 1200 }), errors = [];
-  if (role) await page.addInitScript(r => sessionStorage.setItem('wangcheng-role', r), role);
   page.on('pageerror', e => errors.push(e.message)); t.after(() => assert.deepEqual(errors, []));
   await page.route('**/*', route => { const url = new URL(route.request().url()); if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(ROOT, url.pathname === '/' ? 'index.html' : url.pathname.slice(1)); return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 }); });
   await page.goto('http://localhost');
   await page.evaluate(async job => { await showSelect(); S.tutorialDone = true; FOES.off = false; pickJob(job); pickGender('男版'); startGame(); }, job);
   await page.waitForFunction(j => battleScene?.sys.isActive() && battleScene.cfg?.jobKey === j && battleScene.hero?.body.blocked.down && battleScene.kbReady, job);
+  if (trial) await trialMode.set(page, true);
   /* 武器貼圖改成換上時才抓（裝備頁會等它）：這裡直接 wearGear，所以先把本職武器載好 */
   await page.evaluate(() => Promise.all(GEAR.filter(g => g.slot === 'weapon' && g.job === S.job).map(g => battleScene.prepareWeapon(g.id))));
   await page.evaluate(() => {
@@ -120,12 +121,12 @@ test('v78 裝備頁只顯示打到的：學生一開始只有基本件、撿到�
     out.start = GEAR_SLOTS.map(([k]) => { gearTabSet(k); return cards(); }); out.none = document.querySelector('.gear-detail').textContent; out.foot = foot(); out.all = $('equip').textContent.includes('雲王之冠');
     pickGear('a-crown'); out.locked = wornId('aura'); gainLoot(S.loot, gearById('a-crown')); S.loot.fresh = []; gearTabSet('aura'); out.got = [cards(), foot()]; pickGear('a-crown'); out.wear = wornId('aura');
     gearTabSet('outfit'); out.poor = document.querySelector('.gear-forge').disabled; S.loot.scraps = 9; renderEquip(); document.querySelector('.gear-forge').click(); const made = S.loot.own.at(-1); out.forge = [S.loot.scraps, gearById(made).slot, gearById(made).rare < 3, cards().includes(made), document.querySelector('.gear-forge').disabled];
-    craftGear(); out.twice = S.loot.own.length; TRIAL.on = false; renderEquip(); out.off = cards().length; TRIAL.on = true; return out;
+    craftGear(); out.twice = S.loot.own.length; renderEquip(); out.off = cards().length; return out;
   });
   const m = JSON.stringify(r);
   assert.deepEqual(r.start, [['w-builder-0'], ['o0'], ['b0'], ['c-ask'], []], m); assert.match(r.none, /還沒有打到/); assert.match(r.foot, /已收集 0／\d+ 件/); assert.equal(r.all, false);
   assert.equal(r.locked, null); assert.deepEqual(r.got[0], ['a-crown']); assert.match(r.got[1], /已收集 1／/); assert.equal(r.wear, 'a-crown'); assert.equal(r.poor, true); assert.deepEqual(r.forge, [1, 'outfit', true, true, true], m); assert.deepEqual([r.twice, r.off], [2, 2], m);
-  const tp = await open(t, { role: 'teacher' }); const n = await tp.evaluate(() => { openTools('equip'); gearTabSet('outfit'); return [document.querySelectorAll('.gear-card').length, !!document.querySelector('.gear-forge')]; });
+  const tp = await open(t, { trial: true }); const n = await tp.evaluate(() => { openTools('equip'); gearTabSet('outfit'); return [document.querySelectorAll('.gear-card').length, !!document.querySelector('.gear-forge')]; });
   assert.deepEqual(n, [GEAR.filter(g => g.slot === 'outfit').length, false]);
 });
 
@@ -191,15 +192,16 @@ test('v78 怪物復活：同一張地圖 60 秒才補、不補菁英；換地圖
   assert.equal(await page.evaluate(() => battleScene.mobs.getChildren().filter(m => !m.getData('dead')).length), 5);
 });
 
-test('v78 終審修正：雷光扳丟一次只落一次雷；進出門不能一直重抽菁英；離開教師版脫下試穿的裝備', { timeout: 120000 }, async t => {
+test('v78 終審修正：雷光扳丟一次只落一次雷；進出門不能一直重抽菁英；關閉測試模式脫下試穿的裝備', { timeout: 120000 }, async t => {
   const page = await open(t, { job: 'mechanic' });
+  await trialMode.install(page);
   const r = await page.evaluate(() => {
     const { s, step, mob, wear, ready } = w, out = {}; wear('w-mechanic-6'); const m = ready(mob(0), 420); let bolts = 0; const f = s.fxBolt; s.fxBolt = function (...a) { bolts++; return f.apply(this, a); };
     s.hero.setPosition(300, GROUND_Y); s.syncHeroBody(); s.face = 1; s.startComboStage(2, 1); let hits = 0; const hp = () => m.getData('hp'); let last = hp();
     for (let i = 0; i < 90; i++) { s.invulnUntil = 1e12; m.setVelocityX(0); m.x = 420; step(); if (hp() < last) hits++; last = hp(); } s.fxBolt = f; out.throw = [bolts, hits >= 2]; m.body.enable = false;
     S.hero.lv = 20; const rnd = Math.random; Math.random = () => 0; const elites = () => { for (const x of s.mobs.getChildren().slice()) { x.getData('shadow')?.destroy(); x.destroy(); } s.spawnCorridorMobs(); return s.mobs.getChildren().filter(x => x.elite).length; };
     eliteAgainAt = 0; out.elite = [elites(), elites()]; eliteAgainAt = performance.now() - 1; out.elite.push(elites()); Math.random = rnd; S.hero.lv = 1;
-    S.loot.own.length = 0; pruneGear(); s.applyGear(); const plain = s.maxhp; Teacher.enter(); wearGear('o11', 'outfit'); wearGear('a-crown', 'aura'); s.applyGear(); out.try = [S.loot.wear.outfit, s.maxhp > plain]; teacherLeave(); out.leave = [S.loot.wear.outfit, S.loot.wear.aura, s.maxhp === plain]; return out;
+    S.loot.own.length = 0; pruneGear(); s.applyGear(); const plain = s.maxhp; window.__testTrial(true); wearGear('o11', 'outfit'); wearGear('a-crown', 'aura'); s.applyGear(); out.try = [S.loot.wear.outfit, s.maxhp > plain]; window.__testTrial(false); out.leave = [S.loot.wear.outfit, S.loot.wear.aura, s.maxhp === plain]; return out;
   });
   assert.deepEqual(r, { throw: [1, true], elite: [1, 0, 1], try: ['o11', true], leave: ['o0', null, true] }, JSON.stringify(r));
 });

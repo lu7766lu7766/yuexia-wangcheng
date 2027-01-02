@@ -28,7 +28,7 @@ button:where(:not(.skill,.hud-ico,.tool-ico,.gear-ico,.key-ico,.title-back,.slot
 button.primary:where(:not(.slot,.ui-char-nav *,.g-demo *,#ch1BoardModal [tabindex="-1"])){
  border-image:var(--brass) 0 44 fill / 0 21px / 0 3px stretch!important;color:#2a1703!important;font-weight:800;text-shadow:0 1px 0 #ffe9a8b0!important}
 /* 二選一目前選的那個（男版／女版、測試開關）：鍍上銅 */
-button:is(.sel-gender,.on,[aria-pressed=true]):where(:not(.slot,.gear-tab,.gear-card,.gear-lv *,.ui-char-nav *,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],.key-ico,.job-card)){
+button:is(.sel-gender,.on,[aria-pressed=true]):where(:not(#btnMute,.slot,.gear-tab,.gear-card,.gear-lv *,.ui-char-nav *,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],.key-ico,.job-card)){
  border-image:var(--brass) 0 44 fill / 0 21px / 0 3px stretch!important;color:#2a1703!important;font-weight:800;text-shadow:0 1px 0 #ffe9a8b0!important}
 /* 大牌：主選單兩顆、選角的「進入城堡」。尖端跟著牌子的高度走 */
 #scr-title .title-main button:not(.title-back){--h:clamp(54px,12.5dvh,76px);height:var(--h);padding:0 calc(var(--h)*.7)!important;

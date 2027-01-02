@@ -97,7 +97,7 @@ test('v82 學生三階段實戰點選作答打通 Boss（含鍵盤 Digit 選擇�
   const items = () => page.evaluate(() => [...document.querySelectorAll('#menuNav button')].filter(b => b.getClientRects().length).map(b => b.id || b.textContent));
   assert.deepEqual(await items(), ['menuBossResume', 'menuBossLeave', 'menuSystem']);
   await page.click('#menuSystem');
-  assert.deepEqual(await items(), ['menuSettings', '操作說明', 'btnMute', '返回']);
+  assert.deepEqual(await items(), ['menuSettings', '返回']);
   await page.click('#menuSettings');
   assert.deepEqual(await page.evaluate(() => [$('settingsPanel').classList.contains('hidden'), battleScene.scene.isPaused()]), [false, true]);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/boss-settings.png' });

@@ -18,7 +18,6 @@ async function open(t, { job = 'builder', start = true } = {}) {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; });
   if (start) {
     await page.evaluate(async job => { await showSelect(); S.tutorialDone = true; FOES.off = true; Lantern.off = true; pickJob(job); startGame(); }, job);
     await inRoom(page, 'trunk-hall');
@@ -433,15 +432,15 @@ test('v84 機關沒解開：三變身、二段跳全開也過不了任何城門�
   for (const [room, x, y, arrow] of spots) for (const form of ['二段跳', '狼', '蝙蝠', '霧']) {
     await run(page, () => { zoneWorld('pro-01').solved = []; zoneWorld('pro-01').keys = []; zoneWorld('pro-01').short = []; });
     await jump(page, room).catch(async e => { throw new Error('進不了 ' + room + ' ' + form + ' ' + JSON.stringify(await run(page, () => [battleScene?.quest?.key, battleScene?.quest?.phase, battleScene?.quest?.busy, battleScene?.hero?.body?.blocked.down, battleScene?.form, Math.round(battleScene?.hero?.x), Math.round(battleScene?.hero?.y), QuestUi.open, QuestUi.mode])) + ' ' + e.message.split('\n')[0]); });
-    await run(page, async () => { AIR_JUMP.trial = true; await Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f))); });
+    await run(page, async () => { S.relics.airJump = true; await Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f))); });
     await put(page, x, y); await page.waitForTimeout(150);
     if (form !== '二段跳') await run(page, form => { const s = battleScene; s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; s.transform(form); if (s.form !== form) throw new Error('沒變成' + form); }, form);
     await page.keyboard.down(arrow);
     for (let i = 0; i < 3; i++) { await press(page, 'Space', 120); await page.waitForTimeout(160); }
     await page.waitForTimeout(500); await page.keyboard.up(arrow);
-    const at = await where(page); if (at.room !== room) bad.push(room + ' ' + form + ' → ' + at.room);
+    const at = await where(page); if (at.room !== room && !(room === 'trunk-west' && at.room === 'sort-1')) bad.push(room + ' ' + form + ' → ' + at.room); /* 西翼左上高台本來就通分揀室，不是守衛廳的近路 */
     await run(page, () => { if (battleScene.form !== '人') battleScene.revertForm('toggle'); }); await page.waitForTimeout(600); /* 變回人形再換房 */
-    await run(page, () => { AIR_JUMP.trial = false; });
+    await run(page, () => { S.relics.airJump = false; });
   }
   /* 前庭的門：大門沒解開、三條捷徑沒打開，按上都不換房 */
   await run(page, () => { zoneWorld('pro-01').solved = ['bridge']; zoneWorld('pro-01').keys = []; zoneWorld('pro-01').short = []; });

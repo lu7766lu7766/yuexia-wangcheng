@@ -539,7 +539,7 @@ function openSettings(){
  const p=$("settingsPanel");if(!p||!p.classList.contains("hidden"))return;
  settingsReturnFocus=document.activeElement;settingsKeyboardOpen=!!settingsReturnFocus?.matches?.(":focus-visible");
  const help=$("helpPanel");if(help&&!help.classList.contains("hidden"))help.classList.add("hidden");
- KeyCapture.slot=null;renderKeyRows();setKeyStatus("");refreshTouchSettings();
+ KeyCapture.slot=null;renderKeyRows();setKeyStatus("");refreshTouchSettings();refreshMuteUI();
  const desk=isDesktop();$("setKeys").open=desk;$("setTouch").open=!desk;
  p.classList.remove("hidden");
  if(battleScene)pauseExplore();

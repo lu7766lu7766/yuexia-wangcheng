@@ -21,7 +21,6 @@ async function open(t, { job = 'builder', castleOn = true, viewport = { width: 1
   await page.goto('http://localhost');
   await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async ([j, on]) => {
-    TRIAL.on = false; AIR_JUMP.trial = false;
     await showSelect(); S.tutorialDone = true; FOES.off = true;
     pickJob(j); startGame();
     ZONES.on = true; CASTLE.on = on;
@@ -71,6 +70,10 @@ test('畫面依註冊表產生：走過才填色，沒走過的開口畫缺口�
   let m = await mapState(page);
   assert.deepEqual(m.rooms, ['trunk-hall'], '沒走過的房間不畫');
   assert.equal(m.here, 'trunk-hall');
+  assert.equal(link(m, 'trunk-hall', 'trunk-east'), undefined, '沒走到東翼的口不先畫');
+  assert.equal(link(m, 'trunk-hall', 'trunk-west').kind, 'gap', '出生點在西翼口旁，看得到西翼缺口');
+  await page.evaluate(() => { delete zoneWorld('trunk').trod?.['trunk-hall']; renderMap(); });
+  m = await mapState(page);
   assert.equal(link(m, 'trunk-hall', 'trunk-east').kind, 'gap');
   assert.equal(link(m, 'trunk-hall', 'trunk-west').kind, 'gap');
   assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true, '開著地圖要暫停');
@@ -126,13 +129,13 @@ test('未開放的區蓋著霧寫「尚未開放」，開放後霧散', async t 
   await shutCity(page);
   await openMap(page);
   let m = await mapState(page);
-  assert.deepEqual(m.fog.map(f => f.zone), ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05', 'ch1-stack', 'ch1-frames', 'ch1-giant', 'ch1']); /* v85/v87 大廳、地圖室、回信室、v90 第 1 章（含疊石庭、懸門畫廊、石巨人之廳）也是已做好的區：老師表上沒開就一樣蓋霧 */
+  assert.deepEqual(m.fog.map(f => f.zone), ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05']); /* v98.4：試算表缺欄＝開放，所以只列沒打勾的序章五區 */
   assert.ok(m.fog[0].text.includes('尚未開放') && m.fog[0].text.includes('城門'));
   assert.equal(m.zones.find(z => z[0] === 'pro-01')[1], '尚未開放');
   await shot(page, 'desktop-fogzone');
   await openCity(page);
   m = await mapState(page);
-  assert.deepEqual(m.fog.map(f => f.zone), ['pro-02', 'pro-03', 'pro-04', 'pro-05', 'ch1-stack', 'ch1-frames', 'ch1-giant', 'ch1']);
+  assert.deepEqual(m.fog.map(f => f.zone), ['pro-02', 'pro-03', 'pro-04', 'pro-05']);
   assert.match(m.zones.find(z => z[0] === 'pro-01')[1], /%$/);
 });
 
@@ -223,7 +226,7 @@ test('拖曳、滾輪、按鈕與兩指縮放；回到目前位置；鍵盤可�
   await page.waitForFunction(() => !phaserGame.scene.isPaused('Explore') && document.getElementById('scr-main').classList.contains('hidden'), null, { timeout: 5000 });
 });
 
-test('學生版沒有直達卡片但看得到課堂筆記與冒險證明；老師版保留直達', async t => {
+test('地圖頁沒有直達卡片但看得到課堂筆記與冒險證明', async t => {
   const page = await open(t);
   await openMap(page);
   assert.equal(await page.locator('#map .room').count(), 0);
@@ -240,12 +243,6 @@ test('學生版沒有直達卡片但看得到課堂筆記與冒險證明；老�
   /* 畫面上沒有網頁名詞 */
   await openMap(page);
   assert.doesNotMatch(await page.locator('#view-map').innerText(), /HTML|CSS|JavaScript|API|伺服器|前端|後端|資料庫/);
-  await page.evaluate(() => { Teacher.enter(); showMap(); });
-  assert.ok(await page.locator('#map .room').count() >= 5, '老師版有直達卡片');
-  assert.equal(await page.locator('#castleMap').isVisible(), true);
-  await shot(page, 'desktop-teacher');
-  await page.evaluate(() => { Teacher.leave(); showMap(); });
-  assert.equal(await page.locator('#map .room').count(), 0);
 });
 
 test('CASTLE.on=false：地圖頁照舊，沒有大地圖、小地圖維持原樣、不載大地圖的圖', async t => {
