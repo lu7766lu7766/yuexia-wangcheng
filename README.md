@@ -5,7 +5,7 @@
 
 - 企劃全文：https://docs.google.com/document/d/1JQ-ESgLi22Xw7Dt42r3ZLoNM3NIomMegb81PBU0R6NA/edit
 - 課程與章節規劃：[docs/課程與章節規劃.md](docs/課程與章節規劃.md)（現有五關是序章）
-- 主線劇情：[docs/story/主線劇情總本.md](docs/story/主線劇情總本.md)（會劇透）
+- 劇本：見下面的 [劇本](#劇本會劇透)
 - 專案規範：[AGENTS.md](AGENTS.md)、待辦清單：[TASKS.md](TASKS.md)、程式地圖：[docs/程式地圖.md](docs/程式地圖.md)
 - 存檔 Sheets：https://docs.google.com/spreadsheets/d/13NWYtA8Q-Bs7eO6dGXVsHPcdPT3KjgS0V62-oA36uo4/edit
 
@@ -27,6 +27,16 @@
 | 支線 | 信件金庫 | 後端、資料庫、資安（三關各自獨立，可以只上一關） | 0～3 | 冒名信差 | 規劃中 | [課程](docs/課程與章節規劃.md#backend)・[劇情](docs/story/主線劇情總本.md#vault) |
 
 固定合計約 36 堂。「信件金庫」不是必修：上課有空檔再上，不玩也能破關。
+
+## 劇本（會劇透）
+
+- **[主線劇情總本](docs/story/主線劇情總本.md)**：整個故事、人物、每一章發生什麼事，開發時以這份為準。
+  - 直接跳到：[信上的九行字](docs/story/主線劇情總本.md#letter)・[支線劇情](docs/story/主線劇情總本.md#side)・[信件金庫](docs/story/主線劇情總本.md#vault)・[結局](docs/story/主線劇情總本.md#ch9)
+- [劇情推進點](docs/story/設計稿_劇情推進點.md)：已經放進遊戲的台詞，以及出現在哪一間房。
+- [序章主線：師父與提燈少女](docs/story/設計稿_序章主線_師父與提燈少女.md)：開場與序章的完整劇本。
+- [沒有人回的第一封信](docs/story/設計稿_沒有人回的第一封信.md)：故事最早的設計稿。
+
+地圖：[城堡大地圖](docs/設計稿_城堡大地圖.md)・[環形大地圖計畫](docs/設計稿_環形大地圖.md)
 
 ## 遊戲規劃
 - 職業：攻城師／架構師／鑑定師，男版女版外觀，在歇腳間隨時可換職業
