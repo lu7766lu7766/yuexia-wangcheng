@@ -195,7 +195,7 @@ test('v84 每個開口都走得過去、回得來：邊緣用方向鍵、缺口�
       const w = zoneWorld('pro-02'); w.solved = ['hall-2', 'hall-3', 'hall-4', 'hall-5', 'hall-ambush', 'hall-pipe', 'hall-7', 'hall-8', 'hall-short', 'hall-tower']; w.short = ['trunk']; delete w.puzzle;
       const m = zoneWorld('pro-03'); if (m) { m.solved = ['map-2', 'map-3', 'map-4', 'map-5', 'map-ambush', 'map-7', 'map-8', 'trunk']; m.short = ['trunk']; delete m.puzzle; }
       const sort = zoneWorld('pro-04'); sort.solved = ['sort-2', 'sort-3', 'sort-4', 'sort-5', 'sort-ambush', 'sort-7', 'sort-8', 'sort-short']; sort.short = ['trunk']; delete sort.puzzle;
-      const r = zoneWorld('pro-05'); if (r) { r.solved = ['reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-ambush', 'reply-7', 'reply-8', 'reply-short', 'reply-wall']; r.short = ['trunk']; delete r.puzzle; }
+      const r = zoneWorld('pro-05'); if (r) { r.solved = ['reply-2', 'reply-3', 'reply-4', 'reply-5', 'reply-ambush', 'reply-7', 'reply-8', 'reply-short', 'reply-wall', 'reply-hatch']; r.short = ['trunk']; delete r.puzzle; }
       S.lit = ['pro-01']; S.relics = { ...S.relics, mist: secret, wolf: secret, bat: secret, airJump: false }; save(true); /* 密室才明確給能力 */
     }, op.id === 'to-secret');
     /* 機房解完以後前庭的大門直通守衛廳、engine1 走旁邊的小門（toEngine）；要放在大廳那段之後，城門才是沒點亮的 */

@@ -28,8 +28,7 @@ test('固定的怪看得到身體、半透明、寫明何時出現；試玩時�
   await page.mouse.move(...await screen(page, bonesX, 430)); await frames(page, 4);
   assert.ok((await page.locator('#me-direct-layer text.hint').allTextContents()).includes('骷髏'), '移上去寫名字');
   await page.mouse.down(); await page.mouse.up(); await frames(page, 4);
-  const info = await page.evaluate(() => { const find = r => { for (const e of r.querySelectorAll('*')) { if (e.id === 'selection-info') return e.textContent; if (e.shadowRoot) { const t = find(e.shadowRoot); if (t) return t; } } return ''; }; return find(document); });
-  assert.match(info, /骷髏.*跟關卡流程連動/, '點下去說明為什麼不能搬，也不可以出錯');
+  await page.locator('#me-selection-info', { hasText: /骷髏.*還沒拿到鑰匙時才出現.*只能搬位置/ }).waitFor({ state: 'attached', timeout: 8000 }); /* 點下去說明何時出現、能搬什麼，也不可以出錯 */
   await shot(page, 'fixed-court');
 
   await page.click('#me-play'); await inRoom(page, 'court'); await frames(page, 12);

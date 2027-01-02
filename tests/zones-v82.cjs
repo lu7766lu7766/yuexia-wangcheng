@@ -162,8 +162,8 @@ test('提示三段：暫停與對話不計時；一句話 → 發金光 → 示�
 
 test('前庭：普通跳躍拿得到寶箱；還沒開的路、三道鎖、歇腳間往返與轉職都回到原地', { timeout: 150000 }, async t => {
   const page = await open(t); await start(page); await jump(page, 'court', 'toBridge');
-  /* v93：只有井口要按（驚嘆號）；鐘樓、城樓改用跳台與升降籠走過去，地面不出符號。城門要三把鑰匙 */
-  await page.evaluate(() => T.put(545)); await page.waitForFunction(() => battleScene.heroMark.kind === 'new');
+  /* 水道口蓋著鐵柵，要扳旁邊的拉桿（驚嘆號）；鐘樓、城樓用跳台與升降籠走過去，地面不出符號。城門要三把鑰匙 */
+  await page.evaluate(() => T.put(668)); await page.waitForFunction(() => battleScene.heroMark.kind === 'new');
   for (const x of [190, 1325]) { await page.evaluate(x => T.put(x), x); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => battleScene.heroMark.kind || null), null, x + ' 一般通路不出驚嘆號'); }
   for (const [x, text] of [[965, /還差「水滴」「月亮」「鐘」/]]) {
     await up(page, x); assert.match(await page.evaluate(() => $('tutorialMsg').textContent), text);

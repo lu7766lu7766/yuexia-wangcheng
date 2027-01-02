@@ -17,9 +17,9 @@ test('前庭的存檔燈：滑鼠拖得動、存檔重載一致、倒下後站�
   assert.deepEqual(now.data, [670, 470], await page.textContent('#me-edit-alert')); assert.deepEqual(now.shown, now.data, '畫面上的燈也在新位置');
   assert.deepEqual((await moves(page)).length, 1); assert.match(await page.textContent('#me-changes'), /搬動存檔燈/);
   await shot(page, 'lamp-搬完');
-  await page.keyboard.press('Escape'); await stand(page, 560);
+  await page.keyboard.press('Escape'); await stand(page, 300); /* 站遠一點：560 就在洞口上，會掉到水道 */
   await press(page, [670, 420]); await to(page, [545, 420]);
-  assert.match(await page.textContent('#me-edit-alert'), /存檔燈.*(蓋住|沒有東西可以站|擠)/, '壓在往下的樓梯口上'); await page.mouse.up(); await settled(page);
+  await page.locator('#me-edit-alert', { hasText: /存檔燈.*(蓋住|沒有東西可以站|擠)/ }).waitFor({ state: 'attached', timeout: 8000 }); /* 壓在往下的洞口上 */ await page.mouse.up(); await settled(page);
   assert.deepEqual((await lamp(page)).data, now.data, '擋下就留在原地');
   await page.click('#me-save'); await page.waitForFunction(() => !document.getElementById('me-save').textContent.includes('●'));
   await page.reload(); await ready(page); await goRoom(page, 'court');
