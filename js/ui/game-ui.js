@@ -50,7 +50,7 @@ function menuGo(fn,resume=false){const fight=bossArenaOn&&battleScene?.bossFight
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||e.repeat)return;
  if(typeof KeyCapture!=="undefined"&&KeyCapture.slot)return;
  if(menuPage.sub()){menuPage("main");return}
- if(overlayOpen()){closeMenu();closeSettings();closeSlots();closeRoomPanel();closeBossMissing();if(typeof closeJobPanel==="function")closeJobPanel();if(typeof closeProof==="function")closeProof();if(typeof CloudUI!=="undefined")CloudUI.dismiss();return}
+ if(overlayOpen()){closeMenu();closeSettings();closeSlots();closeRoomPanel();closeBossMissing();if(typeof closeJobPanel==="function")closeJobPanel();if(typeof closeProof==="function")closeProof();if(typeof CloudUI!=="undefined")CloudUI.dismiss();if(typeof UpdateLog!=="undefined")UpdateLog.close();return}
  if(!$("scr-game").classList.contains("hidden"))openMenu()});
 function isDesktop(){return matchMedia("(hover:hover) and (pointer:fine)").matches}
 function refreshInputMode(){document.body.dataset.input=isDesktop()?"keyboard":"touch"}
@@ -141,7 +141,7 @@ function isTyping(){return !!document.activeElement?.closest?.("input,textarea,s
 /* 立繪：這三張的舊圖右邊夾到別張圖的碎片，用清乾淨的版本。要立繪一律問這裡。 */
 function heroPortrait(art){return "assets/hd97/portrait/portrait-"+art+".webp"}
 const CRITICAL_ASSETS=[
- "assets/hd94/ui/menu-castle.webp","assets/hd97/ui/select-hall.webp","assets/hd13/floor-hd.webp","assets/hd94/props/door.webp",
+ "assets/hd94/ui/menu-castle.webp","assets/hd97/ui/select-hall.webp","assets/hd98/floor/floor-stone.webp","assets/hd94/props/door.webp",
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].map(g=>heroPortrait(j+"-"+g))),
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`)
 ];
@@ -268,8 +268,7 @@ function hasSeal(){return roomUnlock("boss").open&&S.boss<=0}
 function renderMap(){
  if(typeof Story!=="undefined"){Story.refresh();Story.goalInto("mapStory")} /* v94 地圖頁的信封鈕、主線目標 */
  const boss=roomUnlock("boss"),tab=$("bossTab"),next=nextRoom();
- tab.disabled=!boss.open;tab.title=boss.reason;
- tab.textContent=boss.open?"Boss":"Boss · "+S.lit.length+"/5";
+ tab.hidden=tab.disabled=!boss.open||S.boss<=0; /* 進得去才出現，不放點不下去的分頁（使用者 2027-01-02） */
  $("bossMapStatus").textContent=boss.open?"":"🔒 "+boss.reason;
  if(typeof CastleMap!=="undefined"){CastleMap.render(); /* v84 開著大地圖：換成全圖，沒有舊的直達卡片 */
   if(CastleMap.active()){$("map").innerHTML="";return}}
@@ -295,7 +294,7 @@ function resetSceneKeys(){KeyInput.clear();try{if(battleScene&&battleScene.input
 function pauseExplore(){resetBattleInput();resetSceneKeys();battleScene?.clearHitstop();
  if(phaserGame&&phaserGame.scene.isActive("Explore"))phaserGame.scene.pause("Explore")}
 /* 手感優化：只有遊戲畫面可見、且沒有說明面板蓋著時才恢復（Esc／回到分頁不再偷偷把背後的遊戲跑起來） */
-function overlayOpen(except){return ["cloudPanel","introLayer","settingsPanel","pausePanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","ch1BoardModal","lorePanel","letterPanel","notesPanel","storyReplay","storyScene"].some(id=>{const h=id!==except&&$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
+function overlayOpen(except){return ["cloudPanel","logPanel","introLayer","settingsPanel","pausePanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel","ch1BoardModal","lorePanel","letterPanel","notesPanel","storyReplay","storyScene"].some(id=>{const h=id!==except&&$(id);return h&&!h.classList.contains("hidden")})||!!document.body?.classList?.contains("layout-editing")}
 function canResumeExplore(){const g=$("scr-game");
  return !!g&&!g.classList.contains("hidden")&&!overlayOpen()}
 /* 背後的場面已經不是目前這份進度：角色換了，或城門裡換了進度（stale）→ 不可以沿用，要重開長廊 */
@@ -306,6 +305,7 @@ function resumeExplore(){if(recoverIfLost())return;if(!canResumeExplore()||bossA
  if(phaserGame&&phaserGame.scene.isPaused("Explore"))phaserGame.scene.resume("Explore")}
 function mainTab(name){
  document.body.dataset.tab=name||""; /* v64 地圖與裝備是遊戲畫面，計時、匯出、重置只留在課堂頁 */
+ if(name)$("bossTab").hidden=$("bossTab").disabled=!roomUnlock("boss").open||S.boss<=0;
  $("returnRoom").classList.toggle("hidden",!currentRoom||!name);
  document.querySelectorAll("[data-main-tab]").forEach(b=>b.classList.toggle("sel-tab",b.dataset.mainTab===name))}
 function toolsTab(name){name="clues";

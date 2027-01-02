@@ -163,12 +163,12 @@ test('分班存檔只計入有效且不重複的房間，練習與班級進度�
   const badLit = ['pro-05','pro-05','pro-05','pro-05','pro-05','boss','無效房間'];
   const state = () => p.evaluate(() => {
     renderMap();refreshChar();
-    return [S.lit, roomUnlock('boss').open, S.relics.wolf, $('bossTab').textContent, S.tutorialDone,
+    return [S.lit, roomUnlock('boss').open, S.relics.wolf, $('bossTab').hidden, S.tutorialDone,
       ROOMS.every(r => roomUnlock(r.id).open), $('gameHud').textContent.includes(`已點亮 ${S.lit.length}/5`)];
   });
   for(const data of [{lit:badLit}, {classes:{112:{lit:badLit}}}]){
     await p.evaluate(data => sessionStorage.setItem('wangcheng-live',JSON.stringify({cls:'112',tutorialDone:true,...data})),data);
     await p.reload();
-    assert.deepEqual(await state(),[['pro-05'],false,true,'Boss · 1/5',true,true,true]);
+    assert.deepEqual(await state(),[['pro-05'],false,true,true,true,true,true]);
   }
 });

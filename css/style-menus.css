@@ -147,7 +147,6 @@
 /* 地圖與裝備頁也是遊戲畫面：老師用的計時、匯出、重置、命運骰只留在「課堂工具」頁 */
 body:is([data-tab="map"],[data-tab="equip"],[data-tab="status"]) #topbar,
 body:is([data-tab="map"],[data-tab="equip"],[data-tab="status"]) #mobileTimer,
-body:is([data-tab="map"],[data-tab="equip"],[data-tab="status"]) #charCard [data-main-tab="tools"],
 body:is([data-tab="map"],[data-tab="equip"],[data-tab="status"]) #charCard .char-actions button:nth-child(n+2){display:none!important}
 body:is([data-tab="map"],[data-tab="equip"],[data-tab="status"]) #charCard{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
 body:is([data-tab="map"],[data-tab="equip"],[data-tab="status"]) #charCard #charTitle{display:block;margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

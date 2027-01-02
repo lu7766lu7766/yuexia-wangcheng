@@ -1,0 +1,27 @@
+/* 主選單的更新日誌：一條金線串起每一版，左邊是菱形節點。內容由 js/ui/update-log.js 畫；面板材質沿用 ui-v94／ui-v95 */
+#logPanel .ulog-card{display:flex;flex-direction:column;width:min(860px,94vw);height:min(720px,92dvh);max-height:92dvh;padding:16px 26px 16px;overflow:hidden}
+#logPanel .ulog-card>h2{flex:none;margin-bottom:10px}
+.ulog-list{flex:1;min-height:0;margin:0;padding:4px 14px 10px 0;overflow-y:auto;list-style:none;overscroll-behavior:contain;text-align:left;scrollbar-width:thin;scrollbar-color:#b98f45 #0c1130}
+.ulog-list:focus{outline:0}
+.ulog-list>li{position:relative;margin:0;padding:0 0 20px 34px}
+.ulog-list>li::before{content:"";position:absolute;left:10px;top:18px;bottom:-10px;width:2px;background:linear-gradient(#b98f45,#6d552b)}
+.ulog-list>li:last-child::before{display:none}
+.ulog-list>li::after{content:"";position:absolute;left:5px;top:10px;width:11px;height:11px;transform:rotate(45deg);background:#1a2150;border:1.5px solid #d9ab52}
+.ulog-list>li.is-now::after{background:#c8202f;border-color:#ffd97a;box-shadow:0 0 10px #ff6a5a99}
+.ulog-list h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;margin:0 0 6px;font:900 25px/1.3 var(--font-title);letter-spacing:.02em;color:#ffe3a0;text-shadow:0 2px 3px #000}
+.ulog-list h3 i{padding:1px 9px;font:700 14px/1.5 var(--font-body,sans-serif);font-style:normal;letter-spacing:.04em;color:#2b0d0a;background:#f0c46a;border-radius:2px;text-shadow:none}
+.ulog-list h3 time{margin-left:auto;font:500 16px/1.4 var(--font-body,sans-serif);font-variant-numeric:tabular-nums;letter-spacing:.02em;color:#b9c1e4}
+.ulog-list ul{margin:0;padding:0;list-style:none}
+.ulog-list ul li{position:relative;margin:0 0 5px;padding-left:16px;font-size:18px;line-height:1.6;color:#e2e6f7}
+.ulog-list ul li::before{content:"";position:absolute;left:1px;top:.72em;width:6px;height:2px;background:#c99a3e}
+.ulog-list ul b{color:#fff3cf}
+.ulog-list>.ulog-note{padding:30px 0;text-align:center;font-size:18px;color:#d5daf0}.ulog-list>.ulog-note::before,.ulog-list>.ulog-note::after{display:none}
+#logPanel #logClose{flex:none;align-self:center;min-width:220px;min-height:48px;margin:10px 0 0;font-size:19px}
+@media(max-height:480px),(max-width:600px){
+ #logPanel .ulog-card{padding:8px 16px 8px;height:94dvh;max-height:94dvh}
+ #logPanel .ulog-card>h2{margin-bottom:4px}
+ .ulog-list{padding-right:8px}.ulog-list>li{padding:0 0 14px 28px}
+ .ulog-list h3{font-size:20px;margin-bottom:3px}.ulog-list>li::after{top:7px}.ulog-list>li::before{top:14px}
+ .ulog-list h3 time{font-size:14px}.ulog-list ul li{font-size:16px;line-height:1.5;margin-bottom:3px}
+ #logPanel #logClose{min-height:44px;margin-top:6px;font-size:17px}
+}

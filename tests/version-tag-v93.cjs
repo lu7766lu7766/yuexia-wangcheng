@@ -31,6 +31,7 @@ async function inspectTitle(page) {
     const badge = null;
     const btnNew = document.getElementById('btnNew');
     const btnLoad = document.getElementById('btnLoad');
+    const btnLog = document.getElementById('btnLog');
     const btnCont = document.getElementById('btnContinue');
     const rect = el => {
       if (!el || !el.offsetParent && getComputedStyle(el).position !== 'fixed' || el.hidden) return null;
@@ -54,7 +55,7 @@ async function inspectTitle(page) {
       chap: { left: cr.left, right: cr.right, top: cr.top, bottom: cr.bottom },
       badge: br ? { left: br.left, right: br.right, top: br.top, bottom: br.bottom } : null,
       btnNew: nr,
-      btnLoad: rect(btnLoad),
+      btnLoad: rect(btnLoad), btnLog: rect(btnLog),
       btnCont: rect(btnCont),
       inside: vr.width > 0 && vr.left >= 0 && vr.right <= innerWidth && vr.top >= 0 && vr.bottom <= innerHeight,
       overButtons: buttons,
@@ -75,7 +76,7 @@ function assertTitleLayout(info, label) {
   assert.ok(Math.abs(info.ver.bottom - info.chap.bottom) <= 8, label + ` 版號須貼副標下緣 ver.bottom=${info.ver.bottom.toFixed(1)} chap.bottom=${info.chap.bottom.toFixed(1)}`);
   const mid = info.w / 2;
   /* v97 兩顆主按鈕左右錯開排：整組置中就好，每一顆都要在畫面裡 */
-  const list = [info.btnNew, info.btnLoad, info.btnCont].filter(Boolean), left = Math.min(...list.map(r => r.left)), right = Math.max(...list.map(r => r.right));
+  const list = [info.btnNew, info.btnLoad, info.btnLog, info.btnCont].filter(Boolean), left = Math.min(...list.map(r => r.left)), right = Math.max(...list.map(r => r.right));
   assert.ok(Math.abs((left + right) / 2 - mid) <= Math.max(12, info.w * .03), label + ` 主按鈕整組未置中 ${left.toFixed(1)}～${right.toFixed(1)} mid=${mid}`);
   assert.ok(left >= 0 && right <= info.w, label + ' 主按鈕超出畫面');
 }

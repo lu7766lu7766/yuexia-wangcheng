@@ -405,17 +405,6 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
     this.motion.atk3={key:a.key,sheets:list.map(([m])=>m.key),isNew:true,frame:i=>list[i][0].frame(list[i][1]),n:list.length,stature:300,
       statures:list.map(([m,i])=>m.statures?.[i]??m.stature),pivot:join("pivot",2),grounded:join("grounded"),tip:join("tip"),hand:a.hand&&b.hand&&join("hand"),ms:[...ms,...b.ms],events:{},order:list.map(([m,i])=>m.frame(i)),slash:a.slash&&[a.slash,b.slash]};
   },
-  /* 地面 tileset：頂邊對齊 GROUND_Y，角色腳底站進場景；缺口處斷開。同場景換房寬度和缺口都會變，要整排重鋪 */
-  buildFloor(spans){
-    for(const t of this.floorTiles||[])t.destroy();
-    this.floorTiles=[];
-    if(!this.textures.exists("raw-floor"))return;
-    for(const [from,to] of spans){
-      const x1=from===0?from-this.padL:from,x2=to===this.worldW?to+this.padR:to;
-      const ft=this.add.tileSprite((x1+x2)/2,GROUND_Y+35,x2-x1,70,"raw-floor").setDepth(2);
-      ft.tileScaleX=0.21;ft.tileScaleY=0.21;this.floorTiles.push(ft);
-    }
-  },
   motionAnim(key,sheet,rate,repeat){
     if(!this.anims.exists(key)&&this.textures.exists(sheet)){
       const n=this.textures.get(sheet).frameTotal-1;

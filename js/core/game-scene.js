@@ -60,7 +60,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     if(!this.textures.exists("skeleton")&&this.textures.exists("enemy-gargoyle"))
       this.textures.addImage("skeleton",this.textures.get("enemy-gargoyle").getSourceImage());
     this.ensureSheet("candle", 2, 128, FB.candle);
-    this.ensureSheet("heart", 1, 48, FB.heart); /* 補血的愛心一律用程式畫的（舊圖檔裁錯，看起來是一截法杖） */
+    this.ensureSheet("heart", 1, 48, FB.heart); /* 圖在 heart-item.js；沒載到才用程式畫的 */
     /* v21 怪物/Boss/變身真多幀（程序化 motion sheet）。小怪只建這一場會出場的；之後換房才出現的在 mobArt 現建 */
     this.mobSheets={};
     if(typeof FOE_ART!=="undefined")this.readyFoes(sceneFoes(this.cfg));

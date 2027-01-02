@@ -53,7 +53,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
   },
   floatText(x, y, txt, color, size, heartIcon, bg) {
     if (heartIcon) {
-      const im = this.add.image(x - 34, y - 12, "heart", 0).setDepth(60).setDisplaySize(26, 26);
+      const im = this.add.image(x - 34, y - 12, "heart", 0).setDepth(60);this.hdFit(im,32);
       this.tweens.add({ targets: im, y: y - 70, alpha: 0, duration: 900, onComplete: () => im.destroy() });
     }
     const crit=String(txt).includes("暴擊")||(size||0)>=34;

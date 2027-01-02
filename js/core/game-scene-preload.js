@@ -48,7 +48,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
       for(const k of this.textures.getTextureKeys())if(/^(door-(lit|boss|lock|gate|hall|map|sort|reply|rest)(-on)?|sign-stone|deco-.*|chest-(shut|open)|fence-iron)$/.test(k))this.dropTexture(k);
     }
     if(!S.tutorialDone&&!this.textures.exists(LESSON_STONE))loadImg(LESSON_STONE,LESSON_STONE_URL);
-    loadImg("raw-floor", "assets/hd13/floor-hd.webp");
+    loadImg("raw-floor", "assets/hd98/floor/floor-stone.webp");loadImg(FLOOR_EDGE.key,FLOOR_EDGE.url);loadImg("heart",HEART_ITEM.url);
     if(this.cfg.jobKey==="builder")for(const [k,w,h] of [["rock",256,320],["chunk",128,128],["dust",384,256]]) /* v75 大地之鎚：手繪岩柱、碎石、塵土（缺檔時退回程式畫的碎石） */
       if(!this.textures.exists("fx-quake-"+k))this.load.spritesheet("fx-quake-"+k,"assets/hd75/fx-quake-"+k+".webp",{frameWidth:w,frameHeight:h});
     if(this.cfg.jobKey==="appraiser"){
