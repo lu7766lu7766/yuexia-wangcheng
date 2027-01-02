@@ -352,14 +352,14 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await climb('rooftops', 'tower2'); await go('exit', 'ArrowLeft', 'rooftops');
   await climb('rooftops', 'tower2'); await go('exit', 'ArrowRight', 'tower3'); await go('exit', 'ArrowRight', 'court');
   await go('vault', 1865, 1655); await toTower(); /* 落點在歇腳口右邊，往回要跳過去 */ await go('exit', 'ArrowLeft', 'court'); /* 地板缺口落回前庭 */
-  /* 鐘樓：左邊石台跳上去 → 大鐘機房 → 回聲橋 → 支線雙升降台兩頭 → 回聲橋地板口掉回前庭 */
+  /* 鐘樓：左邊石台跳上去 → 大鐘機房 → 回聲橋 → 支線雙信窗兩頭 → 回聲橋地板口掉回前庭 */
   const toBelfry = async () => { await go('walk', 420); await go('leap', 330, 360); await go('leap', 200, 250); await go('leap', 190, 140); await go('jumpUp', 'belfry1'); };
-  const liftUp = async () => { await go('walk', 384); await go('height', 295); await go('walk', 425); await go('leap', 660, 212); };
+  const mailUp = async () => { await go('walk', 360); await go('leap', 460, 384); await go('leap', 550, 298); await go('leap', 670, 212); }; /* 收過回信：石階一直都在 */
   await go('vault', 650, 440); await toBelfry();
-  await go('walk', 588); await go('height', 285); await go('exit', 'ArrowRight', 'clockhall'); await go('course', CLOCKHALL, 'belfry3', true);
+  await go('walk', 480); await go('leap', 590, 378); await go('leap', 700, 285); await go('exit', 'ArrowRight', 'clockhall'); await go('course', CLOCKHALL, 'belfry3', true);
   await go('exit', 'ArrowLeft', 'clockhall');
   await climb('clockhall', 'belfry2'); await go('exit', 'ArrowLeft', 'clockhall');
-  await climb('clockhall', 'belfry2'); await liftUp(); await go('exit', 'ArrowRight', 'belfry3');
+  await climb('clockhall', 'belfry2'); await mailUp(); await go('exit', 'ArrowRight', 'belfry3');
   await go('exit', 'ArrowRight', 'court'); await go('walk', 640); await go('leap', 420, 470); /* 貼著井口起跳，跳過井口 */
   await toBelfry(); await go('exit', 'ArrowLeft', 'court');
   await go('walk', 420); await go('height', 470); await go('walk', 330); /* 會落在最高那階石台：往右走下來、踩到地面，再退回去助跑 */ await go('vault', 440, 650); await go('vault', 1655, 1865); /* 往側廊要跳過兩個地板口 */

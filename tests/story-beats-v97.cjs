@@ -50,6 +50,7 @@ test('資料：每區至少四點、每次最多三句、每句短、沒有網�
   assert.deepEqual([...lines, STORY_GOAL_AFTER_CH1].filter(l => !doc.includes(l)), []);
   assert.doesNotMatch(lines.join(''), /HTML|CSS|JavaScript|Git\b|DNS|HTTP|伺服器|網站|網頁|網址|瀏覽器|標籤|<|AI/i);
   assert.equal(new Set(STORY_BEATS.map(b => b.id)).size, STORY_BEATS.length);
+  for (const area of new Set(STORY_BEATS.map(b => b.area))) assert.ok(STORY_BEATS.filter(b => b.area === area && b.kind === 'note').length <= 1, area + ' 字條一區最多一張');
   /* 序章五區：進區＋守衛兩點是原本就有的 */
   for (const area of Object.keys(PRO)) assert.ok(STORY_BEATS.filter(b => b.area === area).length + 2 >= 4, area);
   assert.deepEqual(STORY_BEATS.filter(b => b.lamp).map(b => b.lamp), [1, 2, 3, 4]);
@@ -173,7 +174,7 @@ test('怪在旁邊時不播，打掉了才播', { timeout: 100000 }, async t => 
   await caption(page); assert.equal(await captionText(page), beat('ch1-voice').lines[0]);
 });
 
-test('字條與牆上的字：沒讀不擋路；按上讀得到；讀過變暗還能再讀', { timeout: 150000 }, async t => {
+test('字條與牆上的字：沒讀不擋路；按上讀得到；字條撿了就收走，牆上的字讀過變暗還能再讀', { timeout: 150000 }, async t => {
   const page = await open(t);
   for (const [room, id, name] of [['hall-5', 'hall-note', '師父的字條'], ['stack-5', 'stack-writing', '牆上的字'], ['sort-8', 'sort-note', '師父的字條']]) {
     const b = beat(id);
@@ -186,7 +187,15 @@ test('字條與牆上的字：沒讀不擋路；按上讀得到；讀過變暗�
     await page.keyboard.press('ArrowUp'); await wait(page, () => QuestUi.mode === 'say');
     const rows = await page.evaluate(() => { const out = []; while (QuestUi.mode === 'say') { out.push([document.querySelector('.q-line b').textContent, $('questLine').textContent]); QuestUi.lock = 0; QuestUi.next(); } return out; });
     assert.deepEqual(rows, b.lines.map(l => [typeof l === 'string' ? name : '', textOf(l)]), room);
-    assert.equal(await mark(), 'seen'); assert.ok(await told(page, 'beat:' + id));
+    assert.ok(await told(page, 'beat:' + id));
+    if (b.kind === 'note') {
+      await page.waitForTimeout(100); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(200);
+      assert.notEqual(await page.evaluate(() => QuestUi.mode), 'say', '撿走了，原地按不出東西');
+      await enter(page, 'rest'); await enter(page, room);
+      assert.equal(await page.evaluate(id => battleScene.quest.things.some(t => t.id === id), 'beat-' + id), false, '回來不會再出現');
+      continue;
+    }
+    assert.equal(await mark(), 'seen');
     await page.waitForTimeout(100); /* 同一格裡的第二次「上」不算，讓遊戲走過一格 */
     await page.keyboard.press('ArrowUp'); await wait(page, () => QuestUi.mode === 'say');
     await page.evaluate(() => { QuestUi.lock = 0; }); await page.locator('.q-skip').tap(); assert.equal(await page.evaluate(() => QuestUi.mode), '');
@@ -266,9 +275,20 @@ test('重看劇情只列看過的；存檔不洗掉紀錄；打贏過的區不�
   await page.evaluate(() => { FOES.off = true; Gates.closed = () => ''; continueGame(); });
   await wait(page, () => battleScene?.sys.isActive() && battleScene.hero?.body?.blocked.down && !enteringExplore, null, 60000);
   assert.deepEqual(await page.evaluate(keys => keys.filter(k => !S.told.includes(k)), keys), []);
-  /* 城門已經點亮：白影不補播，字條照樣在 */
+  /* 城門已經點亮：白影不補播；撿過的字條不再出現，沒撿的還在 */
   await enter(page, 'engine1'); await staysQuiet(page);
-  await enter(page, 'court'); assert.ok(await page.evaluate(() => battleScene.quest.things.some(t => t.id === 'beat-gate-note')));
+  await enter(page, 'court'); 
+  const hasNote = () => page.evaluate(() => battleScene.quest.things.some(t => t.id === 'beat-gate-note'));
+  assert.equal(await hasNote(), false);
+  /* 「信紙」裡：撿到的看得到全文，沒撿到的只有地名 */
+  await page.evaluate(() => Story.open());
+  await page.locator('#letterPanel [data-act="notes"]').tap();
+  const list = await page.evaluate(() => [...document.querySelectorAll('#notesPanel section')].map(x => [x.querySelector('h3').textContent, x.querySelectorAll('p').length, x.classList.contains('is-missing')]));
+  assert.deepEqual(list, [['城門', 3, false], ['信使大廳', 1, true], ['地圖室', 1, true], ['分揀室', 1, true], ['回信室', 1, true]]);
+  assert.equal(await page.evaluate(() => overlayOpen()), true, '字條面板開著要算有面板開著'); await shot(page, 'notes');
+  await page.locator('#notesPanel button').tap(); assert.equal(await page.locator('#letterPanel').count(), 1);
+  await page.evaluate(() => { Story.close(); S.told = S.told.filter(k => k !== 'beat:gate-note'); });
+  await enter(page, 'engine1'); await enter(page, 'court'); assert.equal(await hasNote(), true);
 });
 
 test('字幕：按攻擊不會被刷掉；一開打就讓開', { timeout: 120000 }, async t => {

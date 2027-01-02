@@ -174,10 +174,11 @@ const Story={
     el.innerHTML='<div class="story-box ui-frame" role="dialog" aria-modal="true" aria-label="那封信"><h2 class="ui-title">口袋裡的信</h2>'+
       this.paper(new Map(got.map(i=>[i,fresh.has(i)?"is-new":""])))+
       '<div class="story-foot"><span class="letter-count">浮出 '+got.length+' / '+STORY.letter.length+' 行</span>'+
-      '<button type="button" class="ui-btn" data-act="replay">重看劇情</button><button type="button" class="ui-btn primary" data-act="close">收起來</button></div></div>';
+      '<button type="button" class="ui-btn" data-act="notes">師父的字條</button><button type="button" class="ui-btn" data-act="replay">重看劇情</button><button type="button" class="ui-btn primary" data-act="close">收起來</button></div></div>';
     el.addEventListener("click",e=>{
       const act=e.target.closest("button")?.dataset.act;
       if(act==="close"||e.target===el)this.close();
+      else if(act==="notes"){this.close();MasterNotes.open()}
       else if(act==="replay"){this.close();this.replay()}
     });
     this.lastFocus=document.activeElement;document.body.appendChild(el);

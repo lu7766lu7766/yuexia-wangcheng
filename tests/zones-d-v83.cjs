@@ -400,7 +400,7 @@ test('v83 提示分階段：解完的那一段不再重播，守門人也只講�
     ['tower3', 'T.o("lift").lock(345)', /先照右邊那顆光石/],
     ['water2', 'T.o("crate").slot=2', /浮起來就能踩|敲到發亮的卡槽/],
     ['water3', 'T.o("crate").slot=2', /水閘關著|兩個水池都排空/],
-    ['belfry3', 'T.o("lift").lock(295)', /上到中層|搭上升降台以後/],
+    ['belfry3', 'T.o("mail").receive("post",215,340,"white")', /先放地上那隻/],
   ]) {
     await run(page, () => { zoneWorld('pro-01').solved = ['bridge', 'gate']; });
     await go(page, key);

@@ -1,0 +1,13 @@
+/* 倒下的那一刻（使用者 2027-01-02：原本太花）。整個畫面只留三樣：倒下的人、一行字、一句提醒。
+   管：body.hero-fallen 期間的字與介面。不管：場景暗下來與照在身上的光（js/hero/herodown.js 的 HERO_FALL）、起身後縮回去的小卡片（style-quest.css 的 #treasureFall）。 */
+.hero-fallen #scr-game>:not(#phaser-wrap):not(#treasureFall),.hero-fallen #journalSaved{opacity:0!important;pointer-events:none;transition:opacity .35s}
+/* 電腦與平板：場景上下的石磚邊條一起暗 */
+.hero-fallen #scr-game{background:#04050d!important;border-color:transparent!important}
+body.hero-fallen #scr-game #phaser-wrap{box-shadow:none!important}
+.hero-fallen #treasureFall{top:30%;gap:.7em;width:auto;max-width:min(80vw,30em);padding:0;border:0!important;border-image:none!important;border-radius:0;box-shadow:none!important;background:none!important;
+ font-size:clamp(14px,2.5vh,19px);animation:fallTitle .7s .25s ease-out both}
+.hero-fallen #treasureFall::before,.hero-fallen #treasureFall::after{content:none}
+.hero-fallen #treasureFall b{font:700 clamp(25px,6vh,46px)/1.3 var(--font-title);letter-spacing:.2em;text-indent:.2em;color:#e9e4d8;text-shadow:none}
+.hero-fallen #treasureFall span{color:#a3a7b8;letter-spacing:.04em;text-shadow:none;text-wrap:balance}
+@keyframes fallTitle{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.hero-fallen #treasureFall{animation:none}}

@@ -108,10 +108,10 @@ test('彩蛋：變狼找守門人、解完了還在敲鐘', { timeout: 150000 },
   const keeper = () => page.evaluate(() => { const q = battleScene.quest; battleScene.form = '狼'; q.things.find(o => o.r === 66 && o.im).use(); battleScene.form = '人'; });
   await keeper(); assert.deepEqual(await readTalk(page), [await page.evaluate(() => STORY.eggs.wolf)]);
   await keeper(); assert.notDeepEqual(await readTalk(page), [await page.evaluate(() => STORY.eggs.wolf)], '一次就好，之後照常給提示');
-  await go('belfry1');
+  await go('engine1'); /* 鐘樓的鐘改成信鳥以後，吊鐘在內門機房 */
   const ring = () => page.evaluate(() => { $('tutorialMsg').textContent = ''; battleScene.quest.thing('bell').act(); return $('tutorialMsg').textContent; });
   assert.doesNotMatch(await ring(), /別再幫它上發條/);
-  await page.evaluate(() => { battleScene.quest.solve('belfry1'); });
+  await page.evaluate(() => { battleScene.quest.solve('engine1'); });
   await page.waitForTimeout(300);
   assert.match(await ring(), /守門人：它自己就會響，別再幫它上發條了。/);
 });

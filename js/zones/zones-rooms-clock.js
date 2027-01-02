@@ -1,16 +1,8 @@
-/* 城門・鐘樓三房與大鐘機房：吊鐘、鐵鍊、齒輪的機關與房間資料。 */
+/* 城門・內門機房三間：吊鐘、沙漏、鐵鍊、齒輪的機關與房間資料。鐘樓三房在 zones-rooms-belfry.js。 */
 "use strict";
 
-/* ===== 鐘樓：升降台與時間 =====
+/* ===== 吊鐘與時間 =====
    敲鐘以後平台只動一陣子，鐘上的光圈就是剩下的時間；趕不上兩次自動延長，三次以後可以翻沙漏不倒數。 */
-const zoneBellSecs=room=>room.free?null:room.fails>=2?16:12;
-/* 這塊平台是不是「還沒升到頂就踩上去、搭著上來」的：直接二段跳到頂上那塊不算；在台上跳一下還算，落到別的地方就歸零 */
-function zoneAboard(room,L,rider,key){
-  const b=room.s.hero.body,m=room.memo;
-  if(rider===L){if(L.ledge.top>=L.high+30)m[key]=true}
-  else if(b.blocked.down)m[key]=false;
-}
-const BELFRY_MEET=45; /* 鐘樓二「碰頭附近」的高度容許值 */
 function zoneLate(room,key,part){ /* 這樣東西的倒數又走完一次（沒趕上） */
   if(part.expired===(room.memo[key]||0))return false;room.memo[key]=part.expired;return true;
 }
@@ -58,51 +50,6 @@ Object.assign(ZONE_PARTS,{
       }};
     return t;
   },
-  /* 伸縮橋：伸出來才踩得到，時間到收回去；站在上面就退回 back */
-  span(room,d){
-    const s=room.s,full=d.x2-d.x1,ledge={x1:d.x1,x2:d.x1,top:9999,lift:true},ghost=s.add.graphics().setDepth(2.8);
-    /* 收起來的樣子：橋板縮在側邊露出一截，下面一道很淡的影子，看得出它會伸出來 */
-    for(let i=0;i<4;i++)ghost.fillStyle(0x0a0712,.13-i*.025).fillRect(d.x1,d.top+2+i*7,full,22-i*3);
-    const gear=(x,width)=>(s.textures.exists("z-bridge-gear")?s.add.tileSprite(x,d.top-4,width,32,"z-bridge-gear").setTileScale(.5,.5):s.add.rectangle(x,d.top-4,width,22,0xb8892e)).setOrigin(0,0);
-    const stub=gear(d.x1-6,46).setDepth(6.1);
-    for(const x of [d.x1,d.x2])zoneBracket(s,x,d.top+27);
-    const im=gear(d.x1,full).setDepth(6).setVisible(false);
-    let w=0;
-    const t={ledge,left:null,total:null,on:false,locked:false,expired:0,ticket:0,full,demoFrom:d.top,demoTo:d.top,
-      extend:secs=>{if(t.locked)return;t.on=true;t.left=t.total=secs;playCue("door")},
-      lock:()=>{t.locked=t.on=true;t.left=null;w=full},
-      dirty:()=>t.on&&!t.locked,
-      reset:()=>{t.ticket++;if(!t.locked){t.on=false;t.left=null}}, /* ticket：還沒伸出來的那一次一起作廢 */
-      solved:flag=>{if(flag===room.data.solve)t.lock()},
-      step:dt=>{
-        if(t.left!==null&&(t.left-=dt)<=0){
-          t.left=null;t.on=false;t.expired++;
-          if(room.rider===t){room.place(d.back,d.top);room.say0("橋收回去了！退回中層，再敲一次乙鐘。")}
-        }
-        w=Phaser.Math.Clamp(w+(t.on?dt:-dt)*560,0,full);ledge.x2=d.x1+w;ledge.top=t.on&&w>6?d.top:9999;
-      },
-      update:time=>{im.setVisible(w>2).setSize(Math.max(1,w),im.height).setAlpha(t.left!==null&&t.left<3&&Math.sin(time/60)<0?.55:1);if(im.setTileScale)im.tilePositionX=(full-w)*2; /* 花紋跟著前端滑出來 */ghost.setVisible(!t.locked);stub.setVisible(w<full)}};
-    room.lifts.push(t);s.ledges.push(ledge);
-    return t;
-  },
-  /* 窗外遠方鐘塔的鐘：聽到這邊的鐘聲會亮起來回敲 */
-  far(room,d){
-    const s=room.s,x=d.x,y=d.y;
-    s.add.image(x,y,zoneWindow(room,"z-cv-farbell",100,128,[52,172,104,170],[13,11,74,109],(ctx,fade,px,py,pw,ph)=>{
-      ctx.fillStyle=fade(px+14,0,px+pw-14,0,[[0,"#2c3660"],[1,"#141b38"]]);ctx.fillRect(px+16,py+52,pw-32,ph); /* 遠方鐘塔 */
-      ctx.beginPath();ctx.moveTo(px+8,py+53);ctx.lineTo(px+pw/2,py+22);ctx.lineTo(px+pw-8,py+53);ctx.fill();
-      ctx.fillStyle="rgba(5,8,22,.85)";zoneArch(ctx,px+23,py+58,pw-46,46,16);ctx.fill();
-    })).setScale(.5).setDepth(2.4);
-    const im=s.add.image(x,y+10,s.textures.exists("z-farbell-off")?"z-farbell-off":zoneStandIn(s,40,52)).setDepth(2.5);
-    const fit=key=>{if(s.textures.exists(key)){im.setTexture(key);im.setScale(52/im.height)}};
-    fit("z-farbell-off");room.plate(x,y-76,"遠方的鐘");
-    const lit=on=>{fit(on?"z-farbell-on":"z-farbell-off")};
-    return {
-      ring:()=>room.later(450,()=>{lit(true);playCue("prop-bell",1.7);s.fxRing(x,y+8,0xffd24a,1.7);
-        s.tweens.add({targets:im,angle:{from:-16,to:16},duration:120,yoyo:true,repeat:3,onComplete:()=>im.setAngle(0)});
-        room.later(2200,()=>{if(!room.done(room.data.solve))lit(false)})}),
-      solved:flag=>{if(flag===room.data.solve)lit(true)}};
-  },
   /* 沙漏：趕不上三次以後才出現，翻過來鐘就不倒數 */
   hourglass(room,d){
     const s=room.s,x=d.x,B=d.base,g=s.add.graphics().setDepth(6.4);
@@ -115,118 +62,6 @@ Object.assign(ZONE_PARTS,{
     const t={r:50,glowAt:[x,B-36],mark:()=>room.puzzleOpen&&!room.free?"new":"seen",update:()=>{t.use=room.fails>=3?use:null;draw()}};
     return t;
   }
-});
-
-Object.assign(ZONES.rooms,{
-  /* ---------- 鐘樓一：認識計時 ---------- */
-  belfry1:{name:"鐘樓・鐘梯",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:222,x2:322,top:345},{x1:662,x2:1170,top:285}],solve:"belfry1",show:"bell",
-    goal:"目標：搭升降台到上層",doneGoal:"目標：走進下一間",
-    intro:"上層的門太高了。旁邊有一口鐘，和一塊掛著鐵鍊的升降台。",doneText:"上來了！高處的門打開了。",
-    keeperTalk:["鐘聲只能讓平台動一陣子。下一間有兩塊。"],
-    hints:[{at:40,text:"敲敲看那口鐘，注意哪裡在動。"},
-      {at:80,text:"鐘響完，升降台才會動。趁這一下站上去。",glow:"bell"},
-      {at:120,text:"看淡淡的影子：鐘響以後平台往上走，你要在上面。",glow:"bell",demo:"bell"}],
-    ring:room=>{const L=room.thing("lift");if(room.free&&L.target===L.high&&room.rider!==L)L.go(L.low);else L.start(zoneBellSecs(room))},
-    rule:(room,rider)=>{const L=room.thing("lift"),m=room.memo;
-      zoneAboard(room,L,rider,"aboard"); /* v92 要從下面搭上來；二段跳或飛上去踩到頂的不算 */
-      if(rider===L&&L.ledge.top<=L.high+.5){
-        if(m.aboard){room.solve("belfry1");L.lock(L.high);return}
-        if(!m.told){m.told=true;room.say0("要從下面搭升降台上來才算。")}
-      }else m.told=false;
-      if(rider!==L)m.riding=false;else if(!m.riding&&L.ledge.top>L.high+.5){m.riding=true;room.say0("站到頂再離開！")} /* 半路跳去門口不算 */
-      if(zoneLate(room,"lift",L))zoneFail(room)},
-    things:[
-      {type:"door",id:"back",x:90,to:"court",at:"belfry",label:"回前庭"},
-      {type:"lamp",id:"lamp",x:1040},
-      {type:"chest",id:"belfry-chest",x:272,base:345},
-      {type:"bell",id:"bell",x:420,art:"sun",label:"日鐘",watch:"lift"},
-      {type:"lift",id:"lift",x1:520,x2:655,low:GROUND_Y,high:285,speed:92,delay:1.8,call:true,answer:285},
-      {type:"hourglass",id:"glass",x:800},
-      zoneNext(862,"belfry2","belfry1",{base:285,needMsg:"門還鎖著：要搭升降台，站到頂再離開。"})]},
-  /* ---------- 鐘樓二：兩台一起動，在中間換乘 ---------- */
-  belfry2:{name:"鐘樓・雙升降台",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:150,x2:250,top:235},{x1:610,x2:1170,top:212}],solve:"belfry2",show:"bell",
-    goal:"目標：換乘到右邊的升降台上去",doneGoal:"目標：走進下一間",
-    intro:"一口鐘，兩塊升降台。一塊往上、一塊往下，會在中間碰頭停一下。",doneText:"接上了！機關扣住了。",
-    keeperTalk:["兩塊平台碰頭的時候，可以從這塊走到那塊。"],
-    hints:[{at:40,text:"敲鐘以後，看兩塊平台在哪裡碰頭。"},
-      {at:80,text:"敲完鐘，趁升降台還沒動，站上左邊那塊。",glow:"bell"},
-      {at:120,text:"兩塊停在一起的時候，往右走過去。",glow:"bell",demo:"bell"}],
-    ambush:{flag:"belfry2-fight",mobs:[[360,"gargoyle"],[460,"imp"],[550,"skeleton"]]},
-    ring:room=>{
-      const A=room.thing("liftA"),B=room.thing("liftB");
-      room.memo.rung=true;
-      if(room.free&&A.target===A.high&&room.rider!==B){A.go(A.low);B.go(B.high);return}
-      const secs=room.free?null:1.8+2.5+(room.fails>=2?3:1.5); /* 敲完等 1.8 秒、走 2.5 秒碰頭，停一下就各自回去 */
-      A.start(secs);B.start(secs);
-    },
-    rule:(room,rider)=>{
-      const A=room.thing("liftA"),B=room.thing("liftB"),b=room.s.hero.body,m=room.memo;
-      /* 一定要敲過鐘、左邊那塊真的載著人升起來，再換到右邊才算（二段跳、蝙蝠直接上右台不算） */
-      /* 兩台都要在交會高度附近（前後各約一秒，走早走晚一點都算）：剛起飛就飛過去、或右台還高高在上就跳上去，都不算 */
-      zoneAboard(room,A,rider,"aboard"); /* v92 左台要從下面搭起：二段跳直接踩到上面那截不算 */
-      if(rider===A){if(m.rung&&m.aboard&&A.ledge.top<=A.high+BELFRY_MEET)m.chain="A"}
-      else if(rider===B){if(m.chain==="A")m.chain=B.ledge.top>=B.low-BELFRY_MEET?"AB":""}
-      else if(b.blocked.down&&Math.abs(b.bottom-GROUND_Y)<3||m.chain==="A"&&A.ledge.top>=A.low-1)m.chain="";
-      const level=rider===A&&m.chain==="A"&&Math.abs(A.ledge.top-B.ledge.top)<4;
-      if(level&&!m.level){const s=room.s,x=(A.ledge.x2+B.ledge.x1)/2,y=A.ledge.top; /* 兩台齊平那一刻：喊一聲、兩塊亮一下 */
-        s.floatText(x,y-150,"現在往右走！","#ffe694",32,false,"rgba(10,12,28,.86)");room.say0("兩台齊平了，現在往右走！");playCue("quiz-ok",1.3);
-        for(const L of [A,B])s.fxRing((L.ledge.x1+L.ledge.x2)/2,y,0xffe694,1.3)}
-      m.level=level;
-      if(rider===B&&B.ledge.top<=B.high+.5){
-        if(m.chain==="AB"){room.solve("belfry2");A.lock(A.high);B.lock(B.high);return}
-        if(!m.told){m.told=true;room.say0("門沒有反應。要先搭左邊那塊，碰頭時走過來，機關才接得上。")}
-      }else m.told=false;
-      if(room.free&&rider===B&&B.ledge.top>=B.low-.5&&!m.leaving){m.leaving=true;room.later(600,()=>{m.leaving=false;if(room.rider===B){A.go(A.low);B.go(B.high)}})}
-      if(zoneLate(room,"lift",B)&&m.chain!=="AB")zoneFail(room);
-    },
-    things:[
-      {type:"door",id:"back",x:90,to:"belfry1",at:"next",label:"回上一間"},
-      {type:"bell",id:"bell",x:235,art:"moon",label:"月鐘",watch:"liftA",urgent:.8},
-      {type:"chest",id:"belfry-sky",x:200,base:235},
-      {type:"lift",id:"liftA",x1:318,x2:450,low:GROUND_Y,high:295,speed:70,delay:1.8,call:true,answer:295},
-      {type:"lift",id:"liftB",x1:462,x2:594,low:295,high:212,home:"high",speed:34,delay:1.8,answer:212},
-      {type:"hourglass",id:"glass",x:760},
-      {type:"lamp",id:"lamp",x:880},
-      zoneNext(830,"belfry3","belfry2",{base:212,needMsg:"門還鎖著：要從左邊的升降台換到右邊，機關才接得上。",...zoneGuarded("belfry2-fight")})]},
-  /* ---------- 鐘樓三：兩段計時，等遠方回敲 ---------- */
-  belfry3:{name:"鐘樓・回聲橋",node:"belfry",width:1170,bg:"z-bg-belfry",ledge:"brass",gaps:[],platforms:[{x1:436,x2:622,top:295},{x1:778,x2:1050,top:295}],solve:"belfry3",show:"bellA",
-    goal:"目標：走到右邊高台",
-    doneGoal:textTable(
-      [w=>w.keys.includes("bell"),"目標：從右邊的地板口跳回前庭"],
-      "目標：拿走鐘的鑰匙"),
-    intro:"左邊一塊升降台，右邊的橋收著。中層還掛著另一口鐘。",doneText:"走過來了！橋扣住了，不會再收回去。",
-    keeperTalk:["這裡的鐘聲要等遠方回敲。沒有回音，橋就不會動。"],
-    hints:[{at:40,text:"先想辦法上到中層。下面那口鐘管哪一塊？",when:room=>room.thing("lift").locked===null},
-      {at:80,text:"搭上升降台以後，敲中層那口鐘。",glow:"bellB",when:room=>room.thing("lift").locked===null},
-      {at:120,text:"遠方的鐘回敲，橋就會伸出來。趁它沒收回去走過去。",glow:"bellB",demo:"bellB"}],
-    /* 現在敲了不會有新結果：日鐘在升降台扣住以後、月鐘在升降台還沒停到上面時 */
-    dull:(room,id)=>{const L=room.thing("lift");return id==="bellA"?L.locked!==null:L.locked===null&&Math.abs(L.ledge.top-L.high)>1},
-    ring:(room,id)=>{
-      const L=room.thing("lift");
-      if(id==="bellA"){if(L.locked!==null)room.say0("升降台已經扣住了。站到它下面，它會下來接你。");else L.start(zoneBellSecs(room));return}
-      if(L.locked===null&&Math.abs(L.ledge.top-L.high)>1){room.say0("月鐘還沒接上：要趁升降台停在上面的時候敲。");room.s.floatText(545,150,"月鐘還沒接上","#ffd0a0",26,false,"rgba(10,12,28,.86)");return}
-      if(L.locked===null){L.lock(L.high);room.say0("月鐘接上了！升降台扣在中層。聽，遠方的鐘……")}
-      room.thing("far").ring();const secs=zoneBellSecs(room);
-      const span=room.thing("span"),ticket=span.ticket;
-      room.later(900,()=>{if(span.ticket===ticket)span.extend(secs)});
-    },
-    rule:(room,rider)=>{
-      const P=room.thing("span"),h=room.s.hero,m=room.memo;
-      if(rider===P)m.crossed=true;else if(!P.on)m.crossed=false;
-      if(m.crossed&&h.body.blocked.down&&Math.abs(h.body.bottom-P.demoTo)<4&&h.x>P.ledge.x1+P.full){room.solve("belfry3");return}
-      const lift=zoneLate(room,"lift",room.thing("lift")),span=zoneLate(room,"span",P);if(lift||span)zoneFail(room);
-    },
-    things:[
-      {type:"door",id:"back",x:90,to:"belfry2",at:"next",label:"回上一間"},
-      {type:"bell",id:"bellA",x:205,art:"sun",label:"日鐘",watch:"lift"},
-      {type:"lift",id:"lift",x1:296,x2:428,low:GROUND_Y,high:295,speed:90,delay:1.8,call:true,answer:295},
-      {type:"bell",id:"bellB",x:545,base:295,art:"moon",label:"月鐘",watch:"span"},
-      {type:"far",id:"far",x:700,y:190},
-      {type:"span",id:"span",x1:622,x2:778,top:295,back:560},
-      {type:"hourglass",id:"glass",x:740},
-      {type:"lamp",id:"lamp",x:1010},
-      {type:"key",id:"key",x:835,base:295,key:"bell",short:"belfry",need:"belfry3",needMsg:"鑰匙被扣著。要讓橋接上、走過來才行。",way:"右邊地板的鐵柵打開了，跳下去就是前庭。"},
-      {type:"door",id:"home",x:920,base:295,to:"court",at:"belfry",label:"回前庭",ready:room=>zoneWorld().keys.includes("bell"),needMsg:"台座上的鑰匙還沒拿。"}]}
 });
 
 /* ===== 內門機房：城門後面、守衛廳前面的三間房，把鏡子（光）、水池（水）、鐘混在一起用 =====
