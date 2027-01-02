@@ -1,4 +1,4 @@
-/* 主選單的更新日誌：一條金線串起每一版，左邊是菱形節點。內容由 js/ui/update-log.js 畫；面板材質沿用 ui-v94／ui-v95 */
+/* 主選單右上角的更新日誌：一條金線串起每一版，左邊是菱形節點。內容由 js/ui/update-log.js 畫；面板材質沿用 ui-v94／ui-v95 */
 #logPanel .ulog-card{display:flex;flex-direction:column;width:min(860px,94vw);height:min(720px,92dvh);max-height:92dvh;padding:16px 26px 16px;overflow:hidden}
 #logPanel .ulog-card>h2{flex:none;margin-bottom:10px}
 .ulog-list{flex:1;min-height:0;margin:0;padding:4px 14px 10px 0;overflow-y:auto;list-style:none;overscroll-behavior:contain;text-align:left;scrollbar-width:thin;scrollbar-color:#b98f45 #0c1130}
