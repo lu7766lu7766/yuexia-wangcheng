@@ -66,7 +66,7 @@ test('沒登入與學生帳號看不到三樣工具；老師帳號看得到；�
   // 3. 老師帳號：三樣工具＋關卡開關都在；測試模式預設關
   dev.who = teacher;
   await loginViaGoogle(page);
-  await C.status(page, 'teacher');
+  await C.teacher(page);
   await openCloud(page);
   for (const sel of ['#btnTeacherCloud', '#btnTrial', '#btnClearDevice', '.gate-box a[href*="docs.google.com"]', '#btnGates']) {
     assert.equal(await page.locator(sel).isVisible(), true, sel + ' 要顯示');
@@ -93,12 +93,13 @@ test('沒登入與學生帳號看不到三樣工具；老師帳號看得到；�
   // 同一個老師帳號重整頁面後仍保留測試模式
   await page.reload();
   await C.settle(page);
-  await C.status(page, 'teacher');
+  await C.teacher(page);
   assert.equal(await page.evaluate(() => Teacher.trial()), true);
 
   // 登出後失效（清掉 wangcheng-trial）
   await openCloud(page);
   await page.locator('#cloudBody button[data-act="logout"]').click();
+  await page.locator('#cloudBody button[data-act="clear"]').click();
   await page.locator('#cloudBody button[data-act="ok"]').click();
   await C.status(page, 'out');
   assert.deepEqual(await page.evaluate(() => [
@@ -111,7 +112,7 @@ test('沒登入與學生帳號看不到三樣工具；老師帳號看得到；�
   await page.evaluate(() => localStorage.setItem('wangcheng-trial', JSON.stringify({ uid: 'teacher-fixture', on: true })));
   dev.who = teacher2;
   await loginViaGoogle(page);
-  await C.status(page, 'teacher');
+  await C.teacher(page);
   assert.deepEqual(await page.evaluate(() => [Teacher.is(), Teacher.trial(), localStorage.getItem('wangcheng-trial')]),
     [true, false, null]);
 

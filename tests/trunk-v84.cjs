@@ -238,7 +238,17 @@ const walker = page => ({
   async walk(x) {
     const at = await where(page), arrow = x > at.x ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.down(arrow);
-    try { await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= 0, [x, x > at.x ? 1 : -1], { timeout: 20000, polling: 'raf' }); }
+    try {
+      for (let hops = 0; ; hops++) { /* 水池升起來的擋水石牆：走到牆邊就像玩家一樣跳過去 */
+        const got = await (await page.waitForFunction(([x, d]) => {
+          const h = battleScene.hero; if ((h.x - x) * d >= 0) return 'there';
+          return h.body.blocked.down && battleScene.ledges.some(l => { const m = (l.x1 + l.x2) / 2; return l.lift && l.x2 - l.x1 < 40 && l.top < h.body.bottom - 14 && l.top > h.body.bottom - 125 && (m - h.x) * d > 0 && Math.abs(m - h.x) < 34; }) && 'weir';
+        }, [x, x > at.x ? 1 : -1], { timeout: 20000, polling: 'raf' })).jsonValue();
+        if (got === 'there') break;
+        if (hops > 4) throw new Error('weir');
+        await press(page, 'Space', 260); await page.waitForTimeout(250);
+      }
+    }
     catch (e) { throw new Error('走不到 x=' + x + ' ' + JSON.stringify(await where(page))); }
     finally { await page.keyboard.up(arrow); }
     await page.waitForTimeout(150);

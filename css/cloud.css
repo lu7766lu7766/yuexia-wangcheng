@@ -14,7 +14,6 @@
 .cloud-saves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .cloud-save{display:flex;flex-direction:column;align-items:center;padding:8px 10px;border:1.5px solid #8a683a;border-radius:4px;background:linear-gradient(180deg,#1b2356,#0d1130);font-size:14.5px}
 .cloud-save h3{margin:0 0 3px;font-size:16px;color:#ffe3a0}
-.cloud-save button{margin-top:auto!important}
 .cloud-new{margin-left:8px;padding:0 7px;border-radius:9px;background:#d9b14a;color:#1a1230;font-style:normal;font-size:12.5px;font-weight:700}
 .cloud-form{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px}
 .cloud-form label{display:flex;align-items:center;gap:8px}
@@ -22,7 +21,8 @@
 .cloud-form p{width:100%;min-height:1.4em;margin:0;color:#ffb4a6;font-size:14px}
 #cloudPanel button.danger{color:#ffb4a6!important}
 .cloud-note{margin:0;width:min(340px,100%);font-size:13.5px;line-height:1.45;color:#cfd6ee;text-align:left}
-.cloud-teacher-info{display:flex;flex-direction:column;gap:8px;min-width:0}
+.cloud-teacher-info{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.cloud-teacher-info>:not(button){width:100%;box-sizing:border-box}
 #cloudPanel #btnTrial[aria-pressed="true"]{color:#ffe9a8;box-shadow:0 0 0 2px #d9b14a inset}
 #cloudPanel #teacherStatus{margin:0;min-height:1.2em;color:#ffd08a;font-size:14.5px;text-align:left}
 #cloudPanel #teacherStatus:empty{display:none}
@@ -36,16 +36,22 @@
 #cloudPanel .gate-box li span.is-open{border-color:#d9b14a;color:#1a1230;background:#e9c766}
 #cloudPanel .gate-box a{color:#f3e3b8}
 #cloudPanel .gate-box .is-error{color:#ff9ca8;font-weight:700}
+/* 一欄的版面：刪掉線上資料排到最後，不擋在常用的按鈕前面 */
+@media(min-height:521px),(orientation:portrait){
+ .cloud-body[data-view=teacher] .cloud-teacher-info{display:contents}
+ .cloud-teacher-info>[data-act=erase]{align-self:center;order:2}
+}
 /* 矮的橫向手機：左說明、右按鈕 */
 @media(orientation:landscape) and (max-height:520px){
- .cloud-body:is([data-view=login],[data-view=home],[data-view=teacher],[data-view=claim],[data-view=foreign],[data-view=logout]){display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:8px 16px}
+ .cloud-body:is([data-view=login],[data-view=home],[data-view=teacher],[data-view=claim],[data-view=choose],[data-view=foreign],[data-view=logout]){display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:8px 16px}
  .cloud-body[data-view=teacher]{align-items:start}
- .cloud-body[data-view=teacher] .gate-box ul{max-height:118px}
+ .cloud-body[data-view=teacher] .gate-box ul{max-height:84px}
  .cloud-body[data-view=teacher] .cloud-note{font-size:12.5px;line-height:1.35}
  #cloudPanel .cloud-body[data-view=teacher] button{min-height:40px}
  .cloud-body[data-view=claim]>.cloud-text{grid-column:1}
  .cloud-body[data-view=claim]>.cloud-save{grid-column:1}
- .cloud-body[data-view=claim]>.cloud-acts{grid-column:2;grid-row:1/3}
+ .cloud-body[data-view=claim]>.cloud-acts,.cloud-body[data-view=choose]>.cloud-acts{grid-column:2;grid-row:1/3}
+ .cloud-body[data-view=choose]{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
  .cloud-body{gap:8px}
  .cloud-body .cloud-acts{gap:4px}
  .cloud-text,.cloud-check{font-size:14.5px}

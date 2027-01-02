@@ -35,14 +35,14 @@ async function second(device) {
 }
 const push = page => page.evaluate(() => Cloud.saved());
 
-const later = dev => dev.local.filter(p => /\/(cloud-config|cloud-plan|cloud|cloud-ui)\.js$/.test(p)); /* 用到才載的那四支 */
+const later = dev => dev.local.filter(p => /\/(cloud-config|cloud-plan|save-merge|cloud|cloud-ui)\.js$/.test(p)); /* 用到才載的那五支 */
 test('沒登入的人：一個外部網路要求都沒有、線上存檔那幾支也不載，畫面和存檔照舊', { timeout: 150000 }, async t => {
   const { device, clean } = await setup(t), dev = await device(), page = await dev.open();
   const mark = () => page.evaluate(() => { const b = $('btnCloudIco'); return [b.title, b.className.includes(' on')]; });
   assert.deepEqual(await mark(), ['用 Google 登入，換一台也能接著玩', false]);
   assert.deepEqual(later(dev), []);
   await page.click('#btnCloudIco'); await view(page, 'login'); await press(page, 'close'); await closed(page);
-  assert.equal(later(dev).length, 4, '按下去才載');
+  assert.equal(later(dev).length, 5, '按下去才載');
   await play(page); await earn(page, 'bridge');
   assert.equal(await page.locator('#menuCloud,#slotCloud').count(), 0, '入口只有主選單右上角那一顆');
   await page.waitForFunction(() => phaserGame.scene.isActive('Explore'));
@@ -105,41 +105,79 @@ test('兩台裝置接續：第二台直接接上、不用再填班級座號；�
   await clean();
 });
 
-test('兩邊都變了：讓玩家選，沒選的那份在紀錄格找得到；先不選就誰都不動', { timeout: 300000 }, async t => {
+test('兩邊都變了：自己合在一起，不問人；正在玩的那台留在原地，另一台下次打開就拿到合好的', { timeout: 300000 }, async t => {
   const { world, device, clean } = await setup(t), a = await started(world, device), b = await second(device);
-  const split = async (mine, theirs) => {
-    await a.dev.ctx.setOffline(true);
-    await earn(a.page, mine); await push(a.page); await status(a.page, 'offline');
-    const before = n(world);
-    await earn(b.page, theirs); await push(b.page);
-    await until(() => n(world) === before + 1, '另一台傳上去');
-    await a.dev.ctx.setOffline(false);
-    await view(a.page, 'choose');
-    return before + 1;
-  };
-  let at = await split('gate', 'tower1');
-  assert.equal(await a.page.locator('.cloud-save').count(), 2);
-  assert.equal(await a.page.locator('.cloud-new').count(), 1);
-  await press(a.page, 'later'); await closed(a.page); await status(a.page, 'held');
-  await earn(a.page, 'tower2'); await push(a.page); await a.page.waitForTimeout(6000);
-  assert.equal(n(world), at, '還沒選之前不可以傳');
-  assert.deepEqual(await slotKeys(a.page), []);
-
-  world.docs['saves/stu-a'].data.sum.place = '<img src=x onerror="window.__xss=1">';
-  await a.page.evaluate(() => { Cloud.syncNow(); }); await view(a.page, 'choose');
-  assert.match(await a.page.textContent('.cloud-saves'), /<img src=x/);
-  assert.equal(await a.page.evaluate(() => [window.__xss, document.querySelectorAll('.cloud-saves img').length].join()), ',0');
-  await press(a.page, 'cloud'); await status(a.page, 'ok'); await closed(a.page);
-  assert.deepEqual(await autoKeys(a.page), ['bridge', 'tower1']);
-  assert.deepEqual(await slotKeys(a.page), [{ note: '這台原本的進度', keys: ['bridge', 'gate', 'tower2'] }]);
-  assert.equal(n(world), at);
-
+  await a.dev.ctx.setOffline(true);
+  await earn(a.page, 'gate'); await a.page.evaluate(() => { S.loot.own.push('o1'); S.loot.wear.outfit = 'o1'; S.loot.scraps = 4; flushAuto(); });
+  await push(a.page); await status(a.page, 'offline');
+  await earn(b.page, 'tower1'); await b.page.evaluate(() => { S.loot.own.push('o2'); S.loot.scraps = 9; flushAuto(); }); await push(b.page);
+  await until(() => n(world) === 2, '另一台傳上去');
+  const room = await a.page.evaluate(() => battleScene.quest.key);
+  await a.dev.ctx.setOffline(false);
+  await until(() => n(world) === 3, '合好的傳上去');
+  assert.deepEqual(cloudKeys(world).sort(), ['bridge', 'gate', 'tower1']);
+  await status(a.page, 'ok'); assert.equal(await a.page.isVisible('#cloudPanel'), false, '不用玩家選');
   await C.ready(a.page);
-  at = await split('tower3', 'water1');
-  await press(a.page, 'local');
-  await until(() => n(world) === at + 1, '選這台的就傳上去');
-  assert.deepEqual(cloudKeys(world), ['bridge', 'tower1', 'tower3']);
-  assert.deepEqual((await slotKeys(a.page)).find(s => s.note === '線上那份進度').keys, ['bridge', 'tower1', 'water1']);
+  assert.deepEqual(await a.page.evaluate(() => [battleScene.quest.key, S.loot.own.slice().sort(), S.loot.wear.outfit, S.loot.scraps]), [room, ['o1', 'o2'], 'o1', 9]);
+  assert.deepEqual(await slotKeys(a.page), [], '同一局分開玩的：不佔紀錄格');
+  await b.page.reload(); await C.settle(b.page); await status(b.page, 'ok');
+  assert.deepEqual((await autoKeys(b.page)).sort(), ['bridge', 'gate', 'tower1']);
+  await a.page.waitForTimeout(6000); const calm = n(world); /* 進房時整理欄位順序，可能再補傳一次 */
+  await a.page.waitForTimeout(6000); assert.equal(n(world), calm, '合好之後兩台不會互相一直傳'); assert.deepEqual(cloudKeys(world).sort(), ['bridge', 'gate', 'tower1']);
+  await clean();
+});
+
+/* 另一台自己玩了一局、登入同一個帳號：那一局還沒有主人 */
+async function stranger(device, name) {
+  const dev = await device(), page = await dev.open();
+  await play(page); await earn(page, name); await signIn(page); await view(page, 'choose');
+  return { dev, page };
+}
+test('兩台各玩各的、登入同一個帳號：問一次是不是自己的，合在一起、兩份原檔各留一格', { timeout: 300000 }, async t => {
+  const { world, device, clean } = await setup(t); await started(world, device);
+  world.docs['saves/stu-a'].data.sum.place = '<img src=x onerror="window.__xss=1">';
+  const { page } = await stranger(device, 'water1');
+  assert.equal(await page.locator('.cloud-save').count(), 2); assert.equal(await page.locator('.cloud-new').count(), 1);
+  assert.match(await page.textContent('.cloud-saves'), /<img src=x/);
+  assert.equal(await page.evaluate(() => [window.__xss, document.querySelectorAll('.cloud-saves img').length].join()), ',0');
+  await press(page, 'later'); await closed(page); await status(page, 'held');
+  await push(page); await page.waitForTimeout(6000);
+  assert.equal(n(world), 1, '還沒選之前不可以傳'); assert.deepEqual(await slotKeys(page), []);
+  await page.evaluate(() => { Cloud.syncNow(); }); await view(page, 'choose'); await press(page, 'both');
+  await until(() => n(world) === 2, '合好的傳上去'); await status(page, 'ok');
+  assert.deepEqual(cloudKeys(world).sort(), ['bridge', 'water1']); assert.deepEqual((await autoKeys(page)).sort(), ['bridge', 'water1']);
+  assert.deepEqual((await slotKeys(page)).sort((a, b) => a.note < b.note ? -1 : 1), [{ note: '合在一起之前，線上的進度', keys: ['bridge'] }, { note: '合在一起之前，這台的進度', keys: ['water1'] }].sort((a, b) => a.note < b.note ? -1 : 1));
+  await clean();
+});
+
+test('不想合：只用線上那份、或只用這台那份，沒用的那份在紀錄格找得到', { timeout: 300000 }, async t => {
+  const { world, device, clean } = await setup(t), first = await started(world, device); await first.page.close(); /* 免得第一台又傳自己的 */
+  const one = await stranger(device, 'water1');
+  await press(one.page, 'cloud'); await status(one.page, 'ok'); await closed(one.page);
+  assert.deepEqual(await autoKeys(one.page), ['bridge']); assert.deepEqual(await slotKeys(one.page), [{ note: '這台原本的進度', keys: ['water1'] }]);
+  await one.page.close(); const at = n(world);
+  const two = await stranger(device, 'tower3');
+  await press(two.page, 'local'); await until(() => n(world) > at, '選這台的就傳上去');
+  assert.deepEqual(cloudKeys(world), ['tower3']); assert.deepEqual(await slotKeys(two.page), [{ note: '線上那份進度', keys: ['bridge'] }]);
+  await clean();
+});
+
+test('老師帳號：進度一樣存線上、換一台接得上，兩邊都有新的也會合；不問班級座號、不算進學生名單', { timeout: 300000 }, async t => {
+  const { world, device, clean } = await setup(t); world.docs['admins/stu-a'] = { v: 1, data: {} };
+  const dev = await device(), page = await dev.open();
+  await play(page); await earn(page, 'bridge'); await signIn(page);
+  await view(page, 'claim'); await press(page, 'yes'); await until(() => n(world) === 1, '老師的進度傳上去'); await status(page, 'ok'); await closed(page);
+  assert.equal(await page.evaluate(() => Teacher.is()), true);
+  const b = await second(device);
+  assert.deepEqual(await autoKeys(b.page), ['bridge']);
+  await dev.ctx.setOffline(true); await earn(page, 'gate'); await push(page); await status(page, 'offline');
+  await earn(b.page, 'tower1'); await push(b.page); await until(() => n(world) === 2, '第二台傳上去');
+  await dev.ctx.setOffline(false); await until(() => n(world) === 3, '合好的傳上去');
+  assert.deepEqual(cloudKeys(world).sort(), ['bridge', 'gate', 'tower1']); await status(page, 'ok');
+  await page.evaluate(() => CloudUI.open()); await view(page, 'teacher'); assert.match(await page.textContent('.cloud-status'), /已存到線上/);
+  assert.equal(world.player('stu-a'), null);
+  await press(page, 'logout'); await view(page, 'logout'); await press(page, 'clear'); await view(page, 'notice'); await press(page, 'ok');
+  assert.equal(await autoKeys(page), null); assert.equal(n(world), 3, '線上的還在');
   await clean();
 });
 

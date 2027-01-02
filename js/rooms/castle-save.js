@@ -91,7 +91,10 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
   /* 兩份進度都在時取聯集（相容退回舊快取分頁玩過再回新版不掉進度） */
   mergeZoneSave(castleRaw,legacyRaw,zoneId){
     const a=this.validZoneSave(castleRaw,zoneId),b=this.validZoneSave(legacyRaw,zoneId);
-    const z=this.zone(zoneId);
+    const z=this.zone(zoneId),puzzle={...b.puzzle,...a.puzzle};
+    /* 盤面：同一間兩邊都有時以前面那份為準；只有後面那份解開（或打贏）就用後面的，不然旗標是開的、盤面卻還沒解 */
+    const finished=(w,k)=>w.solved.includes(k)||w.puzzle?.[k]?.pass===true;
+    for(const k of Object.keys(puzzle))if(!finished(a,k)&&finished(b,k)){if(b.puzzle?.[k])puzzle[k]=b.puzzle[k];else delete puzzle[k]}
     const union=(x,y,allow)=>castleList([...(x||[]),...(y||[])],allow);
     const log={...b.log};
     for(const [k,v] of Object.entries(a.log)){
@@ -113,7 +116,7 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
       short:union(a.short,b.short,shortAllow),
       seen:union(a.seen,b.seen,seenAllow),
       log
-    },{...b.puzzle,...a.puzzle}),castleTrodMerge(a,b)); /* 同一間兩邊都有時以大地圖那份為準 */
+    },puzzle),castleTrodMerge(a,b));
   },
   /* 唯一來源：S.castle.zones[zoneId] */
   zoneSave(zoneId){

@@ -21,15 +21,15 @@ test('表：是本人的、沒有新進度、線上較新 → 直接用線上的
 test('表：是本人的、有新進度、線上沒變 → 上傳', () => {
   assert.equal(Plan.decide(ME, dirty(), remote()), 'upload');
 });
-test('表：是本人的、有新進度、線上也變了 → 讓玩家選', () => {
-  assert.equal(Plan.decide(ME, dirty(), newer()), 'choose');
-  assert.equal(Plan.decide(ME, dirty(), remote({ rev: 'x', mark: 'C' })), 'choose', '版次數字一樣、記號不同（刪掉重建過）也要選');
-  assert.equal(Plan.decide(ME, local(), remote({ n: 1, rev: 'x', mark: 'C' })), 'choose', '線上版次比較小：不默默蓋掉任何一邊');
+test('表：是本人的、有新進度、線上也變了 → 合在一起', () => {
+  assert.equal(Plan.decide(ME, dirty(), newer()), 'merge');
+  assert.equal(Plan.decide(ME, dirty(), remote({ rev: 'x', mark: 'C' })), 'merge', '版次數字一樣、記號不同（刪掉重建過）也要合');
+  assert.equal(Plan.decide(ME, local(), remote({ n: 1, rev: 'x', mark: 'C' })), 'merge', '線上版次比較小：不默默蓋掉任何一邊');
 });
 test('表：沒有主人、線上沒有 → 問「這是你的進度嗎」', () => {
   assert.equal(Plan.decide(ME, local({ owner: '', n: 0, rev: '', base: '' }), null), 'claim');
 });
-test('表：沒有主人、線上有 → 讓玩家選；內容完全一樣只要記下版次', () => {
+test('表：沒有主人、線上有 → 先問是不是自己的，再合或選；內容完全一樣只要記下版次', () => {
   assert.equal(Plan.decide(ME, local({ owner: '', n: 0, rev: '', base: '' }), newer()), 'choose');
   assert.equal(Plan.decide(ME, local({ owner: '', n: 0, rev: '', base: '' }), remote()), 'link');
   assert.equal(Plan.decide(ME, local({ owner: '', n: 0, rev: '', base: '' }), remote({ run: 'r2' })), 'choose', '記號一樣但不是同一局，不當成同一份');
@@ -45,14 +45,14 @@ test('線上那份被刪掉（在別台刪的）：傳過的本機進度要再�
   assert.equal(Plan.decide(ME, local(), null), 'claim');
   assert.equal(Plan.decide(ME, local({ n: 0, rev: '', base: '' }), null), 'upload');
 });
-test('傳到一半關頁：線上那版是自己傳的就認回來，不叫玩家選', () => {
+test('傳到一半關頁：線上那版是自己傳的就認回來，不用再合一次', () => {
   const sent = { uid: ME, run: 'r1', from: 3, rev: 'v4', mark: 'B' }, cloud = newer({ mark: 'B' });
   const back = Plan.adoptPending(ME, dirty(), cloud, [sent]);
   assert.deepEqual([back.n, back.rev, back.base], [4, 'v4', 'B']);
   assert.equal(Plan.decide(ME, back, cloud), 'same');
   assert.equal(Plan.decide(ME, Plan.adoptPending(ME, dirty({ mark: 'D' }), cloud, [sent]), cloud), 'upload', '之後又玩了：接著傳');
   for (const other of [{ ...sent, uid: OTHER }, { ...sent, run: 'r9' }, { ...sent, from: 2 }, { ...sent, rev: 'zz' }])
-    assert.equal(Plan.decide(ME, Plan.adoptPending(ME, dirty(), newer(), [other]), newer()), 'choose', '認不出是自己傳的：讓玩家選');
+    assert.equal(Plan.decide(ME, Plan.adoptPending(ME, dirty(), newer(), [other]), newer()), 'merge', '認不出是自己傳的：合在一起');
   assert.equal(Plan.adoptPending(ME, null, cloud, [sent]), null);
   assert.equal(Plan.adoptPending(ME, dirty(), cloud, 'junk').n, 3);
 });

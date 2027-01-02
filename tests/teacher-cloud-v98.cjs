@@ -88,12 +88,12 @@ test('沒登入與學生帳號看不到投入狀況入口，也不載教師檔�
   await C.clean(dev);
 });
 
-test('教師進到表格、排序、看同座號與壞資料、下載 CSV、封存雙檔；試玩不寫入玩家資料', { timeout: 160000 }, async t => {
+test('教師進到表格、排序、看同座號與壞資料、下載 CSV、封存雙檔；老師自己的進度也存線上、不算進學生名單', { timeout: 160000 }, async t => {
   const browser = await browserFor(t), world = C.fakeCloud();
   seed(world);
   const dev = await C.device(browser, world), page = await dev.open();
   dev.who = admin;
-  await loginCloud(page); await C.status(page, 'teacher');
+  await loginCloud(page); await C.teacher(page);
   assert.equal(adminCount(world), 1);
   assert.deepEqual(world.reads.sort(), ['get:admins', 'get:saves'], '教師登入只確認身分與自己存檔');
   assert.equal(listCount(world), 0);
@@ -152,11 +152,12 @@ test('教師進到表格、排序、看同座號與壞資料、下載 CSV、封�
   assert.equal(listCount(world), 2);
   await page.keyboard.press('Escape');
   await C.play(page); await C.earn(page, 'bridge');
-  await page.evaluate(async () => { saveToSlot(0); await Cloud.syncNow(); await Cloud.editProfile(); });
-  assert.equal(await page.isVisible('#cloudPanel'), false);
-  assert.equal(world.player(admin.sub), null);
-  assert.equal(world.save(admin.sub), null);
-  assert.deepEqual(world.writes, [], '試玩和封存不寫資料庫');
+  assert.deepEqual(world.writes, [], '看表格和封存不寫資料庫');
+  await page.evaluate(() => { saveToSlot(0); Cloud.syncNow(); }); await C.view(page, 'claim'); await C.press(page, 'yes'); await C.status(page, 'ok');
+  await page.evaluate(() => Cloud.editProfile());
+  assert.equal(await page.isVisible('#cloudPanel'), false, '老師不用填班級座號');
+  assert.deepEqual(C.keys(world.record(admin.sub).data), ['bridge'], '老師的進度也存線上');
+  assert.equal(world.player(admin.sub), null, '不算進學生名單');
   await C.clean(dev);
 });
 
@@ -171,9 +172,9 @@ test('權限確認暫時讀不到時不問班座，斷線、額度與登入過�
   assert.deepEqual(world.writes, []);
   world.adminError = '';
   await page.evaluate(() => Cloud.syncNow());
-  await C.status(page, 'teacher');
+  await C.teacher(page);
   await openPanel(page); await page.locator('#tcClass').waitFor();
-  assert.equal(await page.evaluate(() => Cloud.status()), 'teacher');
+  assert.equal(await page.evaluate(() => Cloud.info().role), 'teacher');
   await dev.ctx.setOffline(true);
   await click(page, 'refresh'); await waitText(page, '請確認網路再試');
   assert.equal(listCount(world), 1);
@@ -206,7 +207,7 @@ test('四種畫面尺寸：安全區、固定座號名字欄、橫向捲動與�
     }, admin);
     const page = await dev.open();
     if (safe) await (await dev.ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: safe });
-    await C.status(page, 'teacher');
+    await C.teacher(page);
     assert.equal(await page.evaluate(() => Cloud.info().cls), undefined, '曾填過班座的舊帳號也認成老師');
     await openPanel(page); await page.locator('#tcClass').waitFor();
     await page.selectOption('#tcClass', '101');
@@ -248,7 +249,7 @@ test('剛在主控台設好老師：重新登入就看得到學生投入狀況',
   assert.equal(await page.locator('#btnTeacherCloud').count(), 0);
   world.docs['admins/' + admin.sub] = { data: {} };
   await page.evaluate(async () => { CloudUI.dismiss(); await Cloud.logout(true); });
-  await loginCloud(page); await C.status(page, 'teacher');
+  await loginCloud(page); await C.teacher(page);
   await openPanel(page);
   await page.locator('.tc-scroll').waitFor(); assert.ok((await cells(page)).includes('小雨'));
   await C.clean(dev);

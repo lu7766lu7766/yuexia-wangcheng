@@ -12,7 +12,14 @@ const HARNESS = () => {
     step(n = 1) { for (let i = 0; i < n; i++) { battleScene?.clearHitstop(); if (battleScene?.physics?.world) battleScene.physics.world.timeScale = 1; /* 稀有裝備落地的慢動作照真實時間結束，推格時不算 */ phaserGame.step(T.now += 1000 / 60, 1000 / 60); T.frames++; } return 'ok'; },
     put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); if (s.quest) s.quest.lastX = x; },
     q: () => battleScene.quest, o: id => battleScene.quest.thing(id),
-    walk(x) { const q = T.q(), h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; let i = 0; for (; i < 900 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(4); return Math.abs(h.x - x) < 60 || T.q() !== q /* 走過邊緣，已經換到下一間 */ ? 'ok' : 'stuck at ' + Math.round(h.x) + ' ' + JSON.stringify([T.q()?.phase, T.q()?.busy, QuestUi.open, QuestUi.mode, battleScene.actionLock, battleScene.sys.isPaused(), h.body.moves, h.body.velocity.x, enteringExplore, battleScene.moveAxis?.()]); },
+    /* 水池升起來的擋水石牆：走到牆邊就像玩家一樣跳過去 */
+    weir(dir) {
+      const s = battleScene, h = s.hero, on = h.body.blocked.down; if (T.hopUntil > T.frames) { BattleInput.axisX = T.hopDir; return true; } BattleInput.jump = false;
+      if (!on || !dir || !s.quest.walls?.length && !s.ledges.some(l => l.lift)) return false;
+      if (!s.ledges.some(l => l.lift && l.top < h.body.bottom - 14 && l.top > h.body.bottom - 125 && Math.abs((l.x1 + l.x2) / 2 - h.x) < 48 && ((l.x1 + l.x2) / 2 - h.x) * dir > 0 && l.x2 - l.x1 < 40)) return false;
+      BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = T.hopDir = dir; T.hopUntil = T.frames + 34; return true;
+    },
+    walk(x) { const q = T.q(), h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; let i = 0; for (; i < 900 && (x - h.x) * dir > 0; i++) { T.weir(dir); T.step(); } BattleInput.axisX = 0; BattleInput.jump = false; if (T.hopUntil > 0) for (let k = 0; k < 90 && T.q() === q && !h.body.blocked.down; k++) T.step(); T.hopUntil = 0; T.step(4); return Math.abs(h.x - x) < 60 || T.q() !== q /* 走過邊緣，已經換到下一間 */ ? 'ok' : 'stuck at ' + Math.round(h.x) + ' ' + JSON.stringify([T.q()?.phase, T.q()?.busy, QuestUi.open, QuestUi.mode, battleScene.actionLock, battleScene.sys.isPaused(), h.body.moves, h.body.velocity.x, enteringExplore, battleScene.moveAxis?.()]); },
     hop(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = dir; for (let i = 0; i < 120 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(30); BattleInput.jump = false; T.step(20); return 'ok'; },
     /* 單跳並在空中往目標修方向（各職跑速不同，落點一致） */
     leap(x, top) {
@@ -27,8 +34,8 @@ const HARNESS = () => {
     clear() {
       const s = battleScene, alive = () => s.mobs.getChildren().filter(m => !m.getData('dead') && m.body?.enable);
       /* v94 伏擊有第二波：伏擊旗標沒解就繼續等、繼續打 */
-      let i = 0; for (; i < 7200 && (alive().length || T.q().ambushOn); i++) { s.invulnUntil = 1e12; if (!alive().length) { BattleInput.axisX = 0; T.step(); continue; } const m = alive().sort((a, b) => Math.abs(a.x - s.hero.x) - Math.abs(b.x - s.hero.x))[0]; T.strikeAt(m.x, i, true); T.step(); }
-      BattleInput.axisX = 0; T.step(30); return alive().length ? 'mobs left ' + alive().length : 'ok';
+      let i = 0; for (; i < 7200 && (alive().length || T.q().ambushOn); i++) { s.invulnUntil = 1e12; if (!alive().length) { BattleInput.axisX = 0; T.step(); continue; } const m = alive().sort((a, b) => Math.abs(a.x - s.hero.x) - Math.abs(b.x - s.hero.x))[0]; if (!T.weir(Math.sign(m.x - s.hero.x))) T.strikeAt(m.x, i, true); T.step(); }
+      BattleInput.axisX = 0; BattleInput.jump = false; T.hopUntil = 0; T.step(30); return alive().length ? 'mobs left ' + alive().length : 'ok';
     },
     fight() {
       const s = battleScene, q = T.q(); s.hurtHero = () => {};

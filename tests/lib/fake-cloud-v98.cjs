@@ -160,6 +160,8 @@ async function play(page) {
 const view = (page, name) => page.waitForSelector(`#cloudPanel:not(.hidden) #cloudBody[data-view="${name}"]`, { timeout: 20000 });
 const press = (page, act) => page.click(`#cloudBody button[data-act="${act}"]`);
 const status = (page, want) => page.waitForFunction(w => typeof Cloud !== 'undefined' && Cloud.status() === w, want, { timeout: 20000 });
+/* 認出是老師帳號，而且這次同步做完了 */
+const teacher = page => page.waitForFunction(() => typeof Teacher !== 'undefined' && Teacher.is() && !['wait', 'load'].includes(Cloud.status()), null, { timeout: 20000 });
 const closed = page => page.waitForSelector('#cloudPanel', { state: 'hidden' });
 /* 按下登入（從主選單右上角的 Google 圖示進去），走完假的 Google 再回來 */
 async function signIn(page, { shared = false } = {}) {
@@ -194,4 +196,4 @@ async function clean(dev) {
   assert.deepEqual(dev.outside.filter(u => !/^https:\/\/(www\.gstatic\.com\/firebasejs\/13\.5\.1\/|accounts\.google\.com\/)/.test(u)), []);
 }
 
-module.exports = { ORIGIN, fakeCloud, allowed, device, settle, ready, play, view, press, status, closed, signIn, fillProfile, earn, keys, autoKeys, slotKeys, clean };
+module.exports = { ORIGIN, fakeCloud, allowed, device, settle, ready, play, view, press, status, teacher, closed, signIn, fillProfile, earn, keys, autoKeys, slotKeys, clean };

@@ -3,10 +3,10 @@
    管：畫面與玩家按了什麼。不管：網路與搬運（cloud/cloud.js）、該怎麼做（cloud/cloud-plan.js）。
    打守衛、打王、答題、看劇情時不跳出來：問題先排著，等結束。 */
 const CloudUI=(()=>{
- const TEXT={out:"還沒登入",wait:"連線中…",ok:"已存到線上",new:"已登入・還沒有可以存的進度",teacher:"教師帳號・進度存在這台",offline:"沒有網路，先存在這台",
+ const TEXT={out:"還沒登入",wait:"連線中…",ok:"已存到線上",new:"已登入・還沒有可以存的進度",offline:"沒有網路，先存在這台",
   quota:"今天的線上存檔額度用完，進度先存在這台",expired:"登入過期了，請再登入一次",denied:"線上存檔暫時不能用，進度先存在這台",
   load:"線上存檔這次連不上，進度先存在這台",error:"這次沒存到線上，進度先存在這台",big:"進度太大，沒辦法存到線上，只存在這台",
-  held:"兩份進度不一樣，還沒選",foreign:"這台的進度是別的帳號的，不會傳上線","mine-no":"這一局沒有存到線上",broken:"線上那份讀不出來，先不動它"};
+  held:"線上還有另一份進度，還沒選",foreign:"這台的進度是別的帳號的，不會傳上線","mine-no":"這一局沒有存到線上",broken:"線上那份讀不出來，先不動它"};
  let asking=null,home=false,queue=Promise.resolve();
  const panel=()=>$("cloudPanel"),body=()=>$("cloudBody"),shown=()=>!panel().classList.contains("hidden");
 
@@ -58,9 +58,9 @@ const CloudUI=(()=>{
   acts([button("yes","是我的，存到線上","primary"),button("no","不是我的"),button("later","先不要")]),{answer:act=>act==="later"?null:act});
  function choose(local,remote){
   const newer=local.at>remote.at?"local":"cloud",tag=k=>k===newer?`<i class="cloud-new">比較新</i>`:"";
-  return ask("choose",words("兩份進度不一樣，要用哪一份？沒選的那份會放進紀錄格。")+
-   `<div class="cloud-saves">${card(remote,"線上那份"+tag("cloud"),button("cloud","用線上這份",newer==="cloud"?"primary":""))}${card(local,"這台這份"+tag("local"),button("local","用這台這份",newer==="local"?"primary":""))}</div>`+
-   acts([button("later","先不選")]),{answer:act=>act==="later"?null:act});
+  return ask("choose",words("這台的進度也是你的嗎？合在一起，兩邊打到的東西、解開的機關都會留著。","只用一份的話，另一份會放進紀錄格。")+
+   `<div class="cloud-saves">${card(remote,"線上那份"+tag("cloud"))}${card(local,"這台這份"+tag("local"))}</div>`+
+   acts([button("both","是我的，合在一起","primary"),button("cloud","只用線上那份"),button("local","只用這台這份"),button("later","先不選")]),{answer:act=>act==="later"?null:act});
  }
  const foreign=hasCloud=>ask("foreign",words("這台的進度是另一個帳號的，不會傳到你的線上存檔。",hasCloud?"換進度之前，原本那份會放進紀錄格。":"開新的一局之前，原本那份會放進紀錄格。")+
   acts([hasCloud?button("cloud","接上我線上的進度","primary"):"",button("new","開新的一局",hasCloud?"":"primary"),button("later","先照現在這樣玩")]),{answer:act=>act==="later"?null:act});
@@ -91,43 +91,34 @@ const CloudUI=(()=>{
      ${button("login","用 Google 登入","primary")}${info?button("logout","登出"):""}${button("close","關閉")}</div>`);
    return;
   }
-  if(info.signedIn&&(info.role==="teacher"||info.dashboard)){
-   const teacher=info.role==="teacher"&&typeof Teacher!=="undefined"&&Teacher.is();
-   if(!teacher){
-    draw("home",words("已登入 Google，進度存在這台。")+
-     acts([info.role==="member"?button("sync","設定線上存檔","primary"):"",button("logout","登出"),button("close","關閉")]));
-    return;
-   }
+  const again={held:"選要用哪一份",foreign:"看看怎麼辦","mine-no":"把這一局存到線上"}[state]||"現在存到線上";
+  if(info.signedIn&&info.role==="teacher"&&typeof Teacher!=="undefined"&&Teacher.is()){
    const trialOn=Teacher.trial();
-   draw("teacher",`<div class="cloud-teacher-info">${words(`<b class="cloud-status">${TEXT.teacher}</b>`,info.email?"登入中："+htmlText(info.email):"")}
+   draw("teacher",`<div class="cloud-teacher-info">${words(`<b class="cloud-status">${statusText()}</b>`,info.email?"老師帳號："+htmlText(info.email):"")}
     <section class="gate-box"><p><a href="https://docs.google.com/spreadsheets/d/${GATE_SHEET}/edit" target="_blank" rel="noopener">到試算表打勾</a>決定哪一班開放哪一關，學生不用重開遊戲。<span id="gateInfo"></span></p>
      <button type="button" id="btnGates" data-act="gates">更新關卡開關</button>
      <ul id="gateList"></ul></section>
-    <p id="teacherStatus" role="status" aria-live="polite"></p></div>
+    <p id="teacherStatus" role="status" aria-live="polite"></p>${button("erase","刪掉線上資料")}</div>
     <div class="cloud-acts">
+     ${["ok","new","wait"].includes(state)?"":button("sync",again,"primary")}
      <button type="button" id="btnTeacherCloud" data-lazy="css/teacher-cloud.css js/cloud/teacher-cloud-plan.js js/cloud/teacher-cloud.js" data-act="teacher-cloud">學生投入狀況</button>
      <button type="button" id="btnTrial" aria-pressed="${trialOn}" data-act="trial">測試模式：${trialOn?"開":"關"}</button>
-     <p class="cloud-note">打開後裝備、變身、二段跳全可試，也能試等級、不受關卡開關限制、隨時換職業。預設關閉，登出或換帳號就失效。</p>
+     <p class="cloud-note">打開後裝備、變身、二段跳、等級全可試，也能進關著的關卡、換職業。登出就關掉。</p>
      <button type="button" id="btnClearDevice" class="danger" data-act="clear-device">清除本機紀錄</button>
      ${button("logout","登出")}${button("close","關閉","primary")}
     </div>`);
    if(typeof renderGates==="function")renderGates();
    return;
   }
-  const again={held:"選要用哪一份",foreign:"看看怎麼辦","mine-no":"把這一局存到線上"}[state];
   draw("home",words(`<b class="cloud-status">${statusText()}</b>`,info.email?"登入中："+htmlText(info.email):"",
     info.cls?htmlText(info.cls)+" 班・"+Number(info.seat)+" 號":"還沒填班級座號")+
-   acts(info.signedIn?[button("sync",again||"現在存到線上","primary"),button("profile","改班級座號"),button("logout","登出"),button("erase","刪掉線上資料"),button("close","關閉")]
+   acts(info.signedIn?[button("sync",again,"primary"),button("profile","改班級座號"),button("logout","登出"),button("erase","刪掉線上資料"),button("close","關閉")]
     :[button("logout","登出"),button("close","關閉","primary")]));
  }
  function open(){if(asking){show();return}home=true;renderHome();show()}
 
  async function signOut(){
   const info=Cloud.info();
-  if(info?.role==="teacher"||info?.dashboard){
-   if(await Cloud.logout(true))await notice("已經登出。");
-   return;
-  }
   const shared=!!info?.shared;
   const how=await ask("logout",words(shared?"登出後，這台的這一局會清掉，線上的那份還在。":"登出後，這台的這一局要清掉，還是留著？線上的那份都還在。")+
    acts(shared?[button("clear","登出","primary"),button("later","取消")]:[button("clear","登出，這台的進度清掉","primary"),button("keep","登出，進度留在這台"),button("later","取消")]),{answer:act=>act==="later"?null:act});
@@ -158,7 +149,7 @@ const CloudUI=(()=>{
   "clear-device":()=>{if(typeof clearDevice==="function")clearDevice()}};
 
  /* 要玩家處理、或這次沒存上去的狀態 */
- const trouble=()=>!["out","wait","ok","new","teacher"].includes(Cloud.status());
+ const trouble=()=>!["out","wait","ok","new"].includes(Cloud.status());
  function refresh(){
   CloudEntry.mark();
   if(home&&shown()&&!body().querySelector("button:disabled"))renderHome();

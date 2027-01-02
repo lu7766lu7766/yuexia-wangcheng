@@ -9,7 +9,7 @@ const CloudPlan=(()=>{
  /* local：這台目前這一局，沒有進度＝null；{owner（誰的，""＝沒有主人）, run, n（上次對上的版次）, rev, base（那時的內容記號）, mark（現在的內容記號）}
     remote：線上那份，沒有＝null；{n, rev, run, mark}
     回傳：idle 沒事／same 一樣／link 內容一樣只要記下版次／download 用線上的／upload 傳上去／claim 問「這是你的進度嗎」／
-         choose 讓玩家選／foreign-cloud、foreign 別人的進度（絕不上傳；有、沒有自己的線上進度） */
+         merge 都是自己的、兩邊都有新的，合在一起／choose 這台的沒有主人，問要不要合在一起／foreign-cloud、foreign 別人的進度（絕不上傳；有、沒有自己的線上進度） */
  function decide(uid,local,remote){
   if(!local)return remote?"download":"idle";
   if(local.owner&&local.owner!==uid)return remote?"foreign-cloud":"foreign";
@@ -19,7 +19,7 @@ const CloudPlan=(()=>{
   const dirty=local.mark!==local.base;
   if(remote.n===local.n&&remote.rev===local.rev)return dirty?"upload":"same";
   if(!dirty&&remote.n>local.n)return "download";
-  return "choose";
+  return "merge";
  }
 
  /* 上次傳到一半就關頁：線上那一版其實是這台傳的，認回來，不要問玩家 */
