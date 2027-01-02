@@ -63,9 +63,9 @@ if ("serviceWorker" in navigator) {
 <section id="scr-title" class="title-screen">
  <button type="button" id="btnTitleSettings" class="gear-ico" onclick="openSettings()" title="設定（按鍵・觸控鍵位置）" aria-label="設定"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8.4 1h3.2l.5 2.4a6.9 6.9 0 0 1 1.7 1l2.3-.8 1.6 2.8-1.8 1.6a7 7 0 0 1 0 2l1.8 1.6-1.6 2.8-2.3-.8a6.9 6.9 0 0 1-1.7 1l-.5 2.4H8.4l-.5-2.4a6.9 6.9 0 0 1-1.7-1l-2.3.8-1.6-2.8 1.8-1.6a7 7 0 0 1 0-2L2.3 6.4l1.6-2.8 2.3.8a6.9 6.9 0 0 1 1.7-1zM10 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>
  <div class="title-tools" role="toolbar" aria-label="登入與視窗工具">
-  <button type="button" id="btnCloudIco" class="tool-ico google-ico" onclick="CloudEntry.open()" title="用 Google 登入，換一台也能接著玩" aria-label="用 Google 登入"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></button>
+  <button type="button" id="btnCloudIco" class="tool-ico google-ico" onclick="CloudEntry.open()" title="用 Google 登入，換一台也能接著玩" aria-label="用 Google 登入"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.100H12v3.350h5.390c-.5 2.540-2.650 3.980-5.390 3.980A6.430 6.430 0 1 1 16.200 7.130l2.520-2.520A9.990 9.990 0 1 0 12 22c5.500 0 9.700-3.870 9.700-9.850 0-.36-.13-.71-.35-1.050z"/></svg></button>
   <button type="button" class="tool-ico tool-fs" onclick="goFullscreen()" title="全螢幕" aria-label="全螢幕"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg></button>
-  <button type="button" id="btnInstallIco" class="tool-ico" onclick="showInstallHelp()" title="把遊戲加到主畫面" aria-label="把遊戲加到主畫面"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M17 11.500V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h5M9.500 18.500h1.500M18 15v7M14.500 18.500h7"/></svg></button>
+  <button type="button" id="btnInstallIco" class="tool-ico" onclick="showInstallHelp()" title="安裝遊戲" aria-label="安裝遊戲"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M12 3.500H4a1.500 1.500 0 0 0-1.500 1.500v11A1.500 1.500 0 0 0 4 17.500h16a1.500 1.500 0 0 0 1.500-1.500v-3M8 21h8M12 17.500V21M17.500 2.500v7.500M14.300 7l3.200 3.200L20.700 7"/></svg></button>
   <button type="button" class="tool-ico" onclick="toggleHelp(true)" title="操作說明" aria-label="操作說明"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 4.2a2.8 2.8 0 1 1 4.1 2.5c-.5.3-.6.5-.6 1.1H5.2c0-1.2.3-1.7 1.2-2.2a1.2 1.2 0 1 0-1.7-1.4zM5.2 8.8h1.6v1.6H5.2z" fill="currentColor"/></svg></button>
  </div>
  <div class="title-logo">
@@ -265,7 +265,6 @@ if ("serviceWorker" in navigator) {
   </div>
   <div class="menu-sys">
    <button type="button" data-ico="load" id="menuLoad" onclick="menuGo(()=>openSlots('load'))">讀取紀錄</button>
-   <button type="button" data-ico="save" id="menuCloud" onclick="menuGo(()=>CloudEntry.open())">線上存檔</button>
    <button type="button" data-ico="settings" id="menuSettings" class="in-boss" onclick="menuGo(openSettings)" title="按鍵・觸控鍵位置">設定</button>
    <button type="button" data-ico="help" class="in-boss" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
    <button type="button" data-ico="sound-on" id="btnMute" class="in-boss" onclick="toggleMute()" aria-pressed="false">聲音開</button>
@@ -380,7 +379,6 @@ if ("serviceWorker" in navigator) {
  <div class="help-card menu-card slot-card">
   <h2><span class="dia" aria-hidden="true"></span> <span id="slotTitle">存檔</span></h2>
   <p id="slotStatus" role="status" aria-live="polite"></p>
-  <button type="button" id="slotCloud" onclick="CloudEntry.fromSlots()" hidden><span>線上存檔</span><small id="slotCloudNote"></small></button>
   <div class="ui-slot-scroll">
   <section class="pass-panel" aria-labelledby="passHeading">
    <h3 id="passHeading">旅誌密語</h3>

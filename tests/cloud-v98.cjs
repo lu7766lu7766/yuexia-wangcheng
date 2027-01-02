@@ -38,17 +38,13 @@ const push = page => page.evaluate(() => Cloud.saved());
 const later = dev => dev.local.filter(p => /\/(cloud-config|cloud-plan|cloud|cloud-ui)\.js$/.test(p)); /* 用到才載的那四支 */
 test('沒登入的人：一個外部網路要求都沒有、線上存檔那幾支也不載，畫面和存檔照舊', { timeout: 150000 }, async t => {
   const { device, clean } = await setup(t), dev = await device(), page = await dev.open();
-  await page.click('#btnLoad');
-  assert.equal(await page.textContent('#slotCloudNote'), '還沒登入');
+  const mark = () => page.evaluate(() => { const b = $('btnCloudIco'); return [b.title, b.className.includes(' on')]; });
+  assert.deepEqual(await mark(), ['用 Google 登入，換一台也能接著玩', false]);
   assert.deepEqual(later(dev), []);
-  await page.click('#slotCloud'); await view(page, 'login'); await press(page, 'close'); await closed(page);
+  await page.click('#btnCloudIco'); await view(page, 'login'); await press(page, 'close'); await closed(page);
   assert.equal(later(dev).length, 4, '按下去才載');
   await play(page); await earn(page, 'bridge');
-  await page.evaluate(() => { saveToSlot(0); openSlots('save'); });
-  assert.equal(await page.isVisible('#slotCloud'), false, '存檔那一頁不放');
-  await page.evaluate(() => { closeSlots(); openMenu(); menuPage('sys'); });
-  await page.click('#menuCloud'); await view(page, 'login');
-  await page.keyboard.press('Escape'); await closed(page);
+  assert.equal(await page.locator('#menuCloud,#slotCloud').count(), 0, '入口只有主選單右上角那一顆');
   await page.waitForFunction(() => phaserGame.scene.isActive('Explore'));
   await page.waitForTimeout(6000); /* 定時檢查跑過一輪 */
   assert.deepEqual(dev.outside, []);

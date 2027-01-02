@@ -286,7 +286,7 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .title-main .title-back[hidden]{display:none}
 .title-tools{display:flex;gap:8px;position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(60px + env(safe-area-inset-right));z-index:5}
 .tool-ico{width:36px;height:36px;min-height:0!important;padding:0!important;margin:0!important;display:inline-flex;align-items:center;justify-content:center;opacity:.8}
-.google-ico svg{width:17px;height:17px}.google-ico.on::after{content:"";position:absolute;right:1px;bottom:1px;width:10px;height:10px;border-radius:50%;background:#5fd08a;box-shadow:0 0 0 2px #0c1220}.google-ico{position:relative}
+.google-ico svg{width:17px;height:17px}.google-ico.on::after{content:"";position:absolute;right:1px;bottom:1px;width:10px;height:10px;border-radius:50%;background:#5fd08a;box-shadow:0 0 0 2px #0c1220}.google-ico.warn::after{background:#f0a63c}.google-ico{position:relative}
 .tool-ico svg{width:19px;height:19px}.tool-ico.hidden{display:none!important}
 @media(pointer:coarse){.title-tools{right:calc(64px + env(safe-area-inset-right))}.tool-ico,.gear-ico{width:44px;height:44px;border-radius:50%}.tool-fs{display:none!important}}
 .key-ico{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:grid;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;background:none!important;border:0!important;box-shadow:none!important;color:#e9d7a4;opacity:.32}

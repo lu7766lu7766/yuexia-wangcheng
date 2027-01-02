@@ -224,7 +224,6 @@ function renderSlots(message=""){
  const line=s=>htmlText(slotLine(s)).split("・").map(t=>`<i class="ui-seg">${t}</i>`).join("・");
  if($("slotPanel").classList.contains("hidden"))return;
  const saving=slotMode==="save",list=readSlots(),auto=saving?null:readAuto(),now=auto&&hasLive()&&auto.run===S.run;
- if(typeof CloudEntry!=="undefined")CloudEntry.slotRow(!saving);
  $("slotTitle").textContent=saving?"存檔":"讀取紀錄";$("slotStatus").textContent=message;
  $("slotList").innerHTML=(auto?`<button type="button" class="slot is-auto${now?" is-now":""}" onclick="loadAuto()"><b>自動</b>${art(auto).face}<span>${line(auto)}<small>${slotTime(auto.at)}・自動存檔，不佔下面 10 格${auto.data.fromPass?"・由密語恢復":""}${now?"・目前這局":""}</small></span>${art(auto).zone}</button>`:"")+list.map((s,i)=>`<button type="button" class="slot${s?"":" is-empty"}${isCurrentSlot(s,i)?" is-now":""}" data-slot="${i}" ${!saving&&!s?"disabled":""} onclick="${saving?"saveToSlot":"loadFromSlot"}(${i})">
   <b>${i+1}</b>${art(s).face}<span>${s?line(s)+`<small>${slotTime(s.at)}${s.note?"・"+htmlText(s.note):""}${isCurrentSlot(s,i)?"・目前這局":""}</small>`:"空的紀錄格"}</span>${art(s).zone}</button>`).join("")}

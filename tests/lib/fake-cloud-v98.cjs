@@ -161,9 +161,9 @@ const view = (page, name) => page.waitForSelector(`#cloudPanel:not(.hidden) #clo
 const press = (page, act) => page.click(`#cloudBody button[data-act="${act}"]`);
 const status = (page, want) => page.waitForFunction(w => typeof Cloud !== 'undefined' && Cloud.status() === w, want, { timeout: 20000 });
 const closed = page => page.waitForSelector('#cloudPanel', { state: 'hidden' });
-/* 按下登入（從主選單的讀取紀錄進去），走完假的 Google 再回來 */
+/* 按下登入（從主選單右上角的 Google 圖示進去），走完假的 Google 再回來 */
 async function signIn(page, { shared = false } = {}) {
-  if (await page.locator('#scr-title').isVisible()) { await page.click('#btnLoad'); await page.click('#slotCloud'); }
+  if (await page.locator('#scr-title').isVisible()) await page.click('#btnCloudIco');
   else await page.evaluate(() => CloudEntry.open());
   await view(page, 'login');
   if (shared) await page.check('#cloudShared');

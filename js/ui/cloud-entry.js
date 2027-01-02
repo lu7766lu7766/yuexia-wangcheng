@@ -1,7 +1,7 @@
 "use strict";
-/* 線上存檔的入口（T-93）：沒登入過的人只載到這一支；按下「線上存檔」、這台登入過、或剛從 Google 跳回來，才把其餘幾支載進來。
+/* 線上存檔的入口（T-93）：沒登入過的人只載到這一支；按下右上角的 Google 圖示、這台登入過、或剛從 Google 跳回來，才把其餘幾支載進來。
    要載哪些寫在 index.html 這支的 data-lazy（離線清單工具 tools/sw-list.cjs 也照那一行：不放必載清單）。
-   管：什麼時候載、還沒載好時的那兩個入口。不管：載好之後的畫面（cloud-ui.js）與搬運（core/cloud.js）。 */
+   管：什麼時候載、主選單右上角那顆 Google 圖示（唯一的入口，使用者 2027-01-02）。不管：載好之後的畫面（cloud-ui.js）與搬運（core/cloud.js）。 */
 const CloudEntry=(()=>{
  const files=(document.currentScript?.dataset.lazy||"").split(/\s+/).filter(Boolean);
  let ready=false;
@@ -31,10 +31,10 @@ const CloudEntry=(()=>{
  else if(stored())load().catch(()=>{});
  addEventListener("online",()=>{if(!ready&&stored())load().catch(()=>{})});
 
- /* 主選單右上角的 Google 圖示：登入過就亮綠點 */
+ /* 主選單右上角的 Google 圖示：登入過就亮綠點，要玩家處理時轉橘色 */
  function mark(){
   const b=$("btnCloudIco"),on=stored();if(!b)return;
-  b.classList.toggle("on",on);b.title=on?"線上存檔："+(ready?CloudUI.statusText():"已登入"):"用 Google 登入，換一台也能接著玩";b.setAttribute("aria-label",b.title);
+  b.classList.toggle("on",on);b.classList.toggle("warn",on&&ready&&CloudUI.trouble());b.title=on?"線上存檔："+(ready?CloudUI.statusText():"已登入"):"用 Google 登入，換一台也能接著玩";b.setAttribute("aria-label",b.title);
  }
  mark();
 
@@ -43,13 +43,6 @@ const CloudEntry=(()=>{
   teacher(button){
    teacher||=loader(button.dataset.lazy.split(/\s+/));
    return teacher();
-  },
-  fromSlots(){closeSlots(false);open()},
-  /* 紀錄面板最上面那一列 */
-  slotRow(show){
-   if(ready){CloudUI.slotRow(show);return}
-   const row=$("slotCloud");if(!row)return;
-   row.hidden=!show;$("slotCloudNote").textContent=stored()?"連線中…":"還沒登入";
   },
   /* 教師清除本機紀錄 */
   forget(){

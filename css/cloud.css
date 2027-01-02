@@ -21,16 +21,6 @@
 .cloud-form input{width:6.5em;min-height:44px;box-sizing:border-box;font-size:18px;text-align:center;border:1.5px solid #8a683a;border-radius:4px;color:#f1e7cd}
 .cloud-form p{width:100%;min-height:1.4em;margin:0;color:#ffb4a6;font-size:14px}
 #cloudPanel button.danger{color:#ffb4a6!important}
-/* 紀錄面板最上面：放在標題那一列的右邊，不擠掉紀錄格；窄的直拿畫面才自己占一排 */
-#slotPanel .slot-card{position:relative}
-#slotPanel #slotCloud{position:absolute;top:6px;right:12px;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:min(220px,30%);min-width:0;min-height:46px;height:auto;margin:0;padding:2px 10px;font-size:15px;line-height:1.25;white-space:normal}
-#slotPanel #slotCloud[hidden]{display:none}
-#slotCloud small{font-size:12px;line-height:1.25;letter-spacing:0}
-#slotPanel .slot-card:has(#slotCloud:not([hidden])) #slotStatus{padding:0 min(230px,31%)}
-@media(max-width:599px){
- #slotPanel #slotCloud{position:static;flex:0 0 auto;width:min(320px,100%);margin:4px auto}
- #slotPanel .slot-card:has(#slotCloud:not([hidden])) #slotStatus{padding:0}
-}
 /* 矮的橫向手機：左說明、右按鈕 */
 @media(orientation:landscape) and (max-height:520px){
  .cloud-body:is([data-view=login],[data-view=home],[data-view=claim],[data-view=foreign],[data-view=logout]){display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:8px 16px}
@@ -56,5 +46,3 @@
  .cloud-body .cloud-save p{margin:0;line-height:1.4}
  .cloud-body .cloud-text p{margin:0;line-height:1.4}
 }
-/* 矮的橫向手機：系統那一層排第八個會矮到按不到（一排只准一個），收起來；從「讀取紀錄」最上面那一列進來 */
-@media(max-height:374px){#pausePanel #menuCloud{display:none!important}}

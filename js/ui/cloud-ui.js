@@ -125,14 +125,10 @@ const CloudUI=(()=>{
  const HOME={close:hide,login:()=>{for(const b of body().querySelectorAll("button"))b.disabled=true;Cloud.login($("cloudShared").checked).catch(()=>notice("這個瀏覽器現在沒辦法登入。"))},
   sync:()=>Cloud.syncNow(),profile:()=>Cloud.editProfile(),logout:signOut,erase};
 
- /* ---- 紀錄面板最上面那一列 ---- */
- function slotRow(show){
-  const row=$("slotCloud");if(!row)return;
-  row.hidden=!show;$("slotCloudNote").textContent=statusText();
- }
+ /* 要玩家處理、或這次沒存上去的狀態 */
+ const trouble=()=>!["out","wait","ok","new","teacher"].includes(Cloud.status());
  function refresh(){
   CloudEntry.mark();
-  const note=$("slotCloudNote");if(note)note.textContent=statusText();
   if(home&&shown()&&!body().querySelector("button:disabled"))renderHome();
  }
 
@@ -145,5 +141,5 @@ const CloudUI=(()=>{
  });
  panel().addEventListener("submit",e=>{e.preventDefault();body().querySelector('[data-act="ok"]')?.click()});
 
- return {calm,busy,open,dismiss,refresh,slotRow,statusText,claim,choose,foreign,pickSlot,unsent,profile,notice};
+ return {calm,busy,open,dismiss,refresh,trouble,statusText,claim,choose,foreign,pickSlot,unsent,profile,notice};
 })();
