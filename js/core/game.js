@@ -1,7 +1,7 @@
 /* 原 game.js 依原順序拆成 game.js 與 game-*.js（分工見 docs/程式地圖.md）；index.html 的載入順序不可調換。
    本檔：版號、職業與房間常數、能力與裝備接存檔、存檔狀態與班級分檔、主畫面與選角。 */
 "use strict";
-const GAME_VERSION="98.4";
+const GAME_VERSION="98.5";
 for(const el of document.querySelectorAll("[data-version]"))el.textContent="v"+GAME_VERSION; /* 主選單角落、遊戲選單標題旁 */
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/Boss/學生模式）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
