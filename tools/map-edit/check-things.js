@@ -1,0 +1,65 @@
+/* 搬東西、搬怪的檢查規則：壓到出入口、搬到門的另一邊、站得太靠近出口、解謎房提醒試玩。
+   只看 MapCheck.context 整理好的資料，不碰畫面。由 check.js 的 changed() 呼叫；改之前就有的不算。 */
+(function(root){
+"use strict";
+const GROUND=470,HERO=21,EXIT_NEAR=110,HOME=260,LEVEL=200;
+const issue=(ctx,level,code,text,x,y,extra)=>({level,code,room:ctx.key,text:text+"（x="+Math.round(x)+"）。",x,top:y-70,box:{x1:x-30,x2:x+30,top:y-70,bottom:y},...extra});
+const MapThingRules={
+  /* 東西放的地方：出房、壓住落點、出口、往下的通路、存檔燈；跟別的東西擠在一起只提醒 */
+  placed(ctx){
+    const out=[],list=ctx.placed||[];
+    for(const t of list){
+      if(t.hang)continue; /* 掛在牆上的不擋路 */
+      const add=(level,code,text)=>out.push(issue(ctx,level,code,t.label+text,t.x,t.y,{thing:t.id,tag:[t.id,Math.round(t.x),t.y,code].join(",")}));
+      const level=y=>Math.abs(y-t.y)<40,near=(x,y,d)=>level(y)&&Math.abs(x-t.x)<d;
+      if(t.x<20||t.x>ctx.width-20){add("red","thing-outside","超出房間了");continue}
+      const land=(ctx.landings||[]).find(l=>near(l.x,l.y,24+HERO));
+      if(land)add("red","thing-landing","壓在從"+land.label+"進來的落點上");
+      const exit=(ctx.exits||[]).find(e=>level(e.y)&&(e.dir==="left"?t.x<EXIT_NEAR:t.x>ctx.width-EXIT_NEAR));
+      if(exit)add("red","thing-exit","壓在"+exit.label+"上");
+      const hole=(ctx.holes||[]).find(h=>h.dir==="down"&&level(GROUND)&&t.x>h.from-20&&t.x<h.to+20);
+      if(hole)add("red","thing-hole","蓋住了"+hole.label);
+      if(Number.isFinite(ctx.lamp)&&near(ctx.lamp,ctx.lampY??GROUND,56))add("red","thing-lamp","和存檔燈擠在一起");
+      if(t.press&&list.some(o=>o!==t&&o.press&&near(o.x,o.y,64)))add("yellow","thing-crowd","和旁邊要按上的東西太近，可能分不出按到哪一個");
+    }
+    return out;
+  },
+  /* 伏擊的怪遊戲不會自動挪開：離出入口太近要先講 */
+  squads(ctx){
+    return (ctx.squads||[]).filter(m=>m.set!=="mobs"&&m.set!=="after").flatMap(m=>{
+      const y=m.top??GROUND,at=[...(ctx.landings||[]),...(ctx.exits||[])].find(p=>Math.abs(p.y-y)<LEVEL&&Math.abs(p.x-m.x)<HOME);
+      return at?[issue(ctx,"yellow","squad-entry",m.label+"離"+at.label+"太近，一走進來就會碰到",m.x,y,{tag:[m.set,m.i,m.x].join(",")})]:[];
+    });
+  },
+  /* 跟改之前比：怪或東西被搬到門、斷橋的另一邊 */
+  crossed(now,before){
+    const out=[],walls=now.barriers||[],between=(a,b)=>walls.find(w=>(a-w.x)*(b-w.x)<0);
+    for(const m of now.squads||[]){
+      const was=(before.squads||[]).find(o=>o.set===m.set&&o.i===m.i),wall=was&&m.set!=="mobs"&&between(was.x,m.x);
+      if(wall)out.push(issue(now,"red","squad-crossed",m.label+"被"+wall.label+"隔在另一邊，打不到牠，門就不會開",m.x,m.top??GROUND,{tag:[m.set,m.i].join(",")}));
+    }
+    for(const t of now.placed||[]){
+      const was=(before.placed||[]).find(o=>o.id===t.id),wall=was&&between(was.x,t.x);
+      if(wall&&!t.hang)out.push(issue(now,t.need?"red":"yellow","thing-crossed",t.label+(t.need?"搬到"+wall.label+"的另一邊，就用不到、過不了關":"搬到"+wall.label+"的另一邊了，要過了那裡才碰得到"),t.x,t.y,{thing:t.id,tag:t.id}));
+    }
+    return out;
+  },
+  /* 過關要用的東西放在跳不上去的石台上。flood、spans 借 check.js 的 */
+  stranded(ctx,{flood,spans}){
+    const ground=spans(ctx.gaps||[],ctx.width),all=[...ground,...(ctx.steps||[]).filter(p=>!p.locked),...(ctx.bridges||[])];
+    const entries=[...(ctx.landings||[]),...(ctx.exits||[])].filter(e=>e.y<GROUND-4);
+    const on=(s,x,y)=>Math.abs(s.top-y)<4&&x>=s.x1-20&&x<=s.x2+20;
+    const got=flood(all,[...ground,...all.filter(s=>entries.some(e=>on(s,e.x,e.y)))],1);
+    return (ctx.placed||[]).filter(t=>!t.hang&&t.press&&t.y<GROUND-4&&all.some(s=>on(s,t.x,t.y))&&![...got].some(s=>on(s,t.x,t.y)))
+      .map(t=>issue(ctx,"red","thing-stranded",t.label+"放在跳不上去的石台上，碰不到",t.x,t.y,{thing:t.id,tag:t.id+","+t.y}));
+  },
+  /* 有機關的房間：程式看不出解不解得開，老實說要試一次 */
+  retry(now,before){
+    const shape=c=>JSON.stringify([c.steps,c.gaps,(c.placed||[]).filter(t=>!t.hang).map(t=>[t.id,t.x,t.y])]);
+    if(!now.puzzle||shape(now)===shape(before))return [];
+    return [{level:"yellow",code:"puzzle-retry",room:now.key,text:"這間有機關，程式看不出解不解得開，記得試玩一次。",tag:"retry"}];
+  }
+};
+if(typeof module!=="undefined"&&module.exports)module.exports={MapThingRules};
+root.MapThingRules=MapThingRules;
+})(typeof window!=="undefined"?window:globalThis);

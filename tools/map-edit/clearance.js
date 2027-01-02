@@ -14,13 +14,13 @@ window.MapClearance=(()=>{
     }).join("");
   }
   function predict(env,points,wave,added,editing){
-    const w=MapObjects.waves(env.room)[wave];
+    const w=MapObjects.crew(env.room,wave);
     if(!w||!added.length)return [];
     const at=editing?.i??w.mobs.length,tuple=m=>[m.x,m.kind,m.elite,m.top===undefined?undefined:{top:m.top}];
     const list=w.mobs.flatMap((m,i)=>m[3]?.off||i===editing?.i?[]:[{m,idx:i}]);
     const entries=added.map((m,i)=>({m:tuple(m),idx:at+i}));list.push(...entries);list.sort((a,b)=>a.idx-b.idx);
     return points.flatMap(p=>{
-      const ctx=EntryCalm.ctx(env.live,{entry:[p.x,p.y],at:p.id,wave:w});
+      const ctx=EntryCalm.ctx(env.live,{entry:[p.x,p.y],at:p.id,...(wave!=="mobs"&&{wave:w})});
       if(!EntryCalm.focus(points,ctx).length)return [];
       const to=EntryCalm.plan(env.key,list,ctx),name=label(env,p);
       return entries.flatMap(({m,idx})=>{

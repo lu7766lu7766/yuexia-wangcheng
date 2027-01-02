@@ -67,6 +67,9 @@ const AIRBORNE=/^(imp|grimoire|gargoyle|raven|ghost|snakehead|merman|portrait|sp
 /* 跑圖房的規矩（跟 tests/run-packs-v95 一樣） */
 const PACK={total:[10,20],wave:[2,7],elite:1,edge:40,near:200};
 const TRAP=/^run-(spikes|blade|lamp|crumble|mover)$/;
+/* 謎題的把手、鑰匙：腳下的石台搬走就碰不到，浮在半空是紅的 */
+const HANDLE=/^(ctl|key|mirror|valve|bell|sort-fit|map-lever|giant-(lever|call|spot|bell)|c1(control|slot|stone|pile|mason)|fr-guard-door)$/;
+const Things=typeof module!=="undefined"&&typeof require==="function"?require("./check-things.js").MapThingRules:root.MapThingRules;
 const Gates=typeof module!=="undefined"&&typeof require==="function"?require("./check-gates.js").MapGates:root.MapGates;
 /* 一次放不齊的東西（怪要一隻一隻加、鐵柵要先放再接拉桿）：擺的時候只提醒，送出前才擋 */
 const PENDING=["mob-total","mob-wave","mob-elite","gate-unlinked","gate-stuck"];
@@ -338,7 +341,8 @@ const MapCheck={
   },
   /* 改過之後才出現的問題；改之前就是那樣的不算 */
   changed(now,before){
-    const sign=i=>[i.code,i.item?JSON.stringify(i.item.geo):"",i.tag||""].join("|"),all=ctx=>[...this.terrain(ctx),...this.traps(ctx),...this.mobs(ctx),...this.loot(ctx),...this.gates(ctx)];
+    const sign=i=>[i.code,i.item?JSON.stringify(i.item.geo):"",i.tag||""].join("|"),all=ctx=>[...this.terrain(ctx),...this.traps(ctx),...this.mobs(ctx),...this.loot(ctx),...this.gates(ctx),
+      ...Things.placed(ctx),...Things.squads(ctx),...Things.stranded(ctx,{flood:this.flood.bind(this),spans:this.spans.bind(this)})];
     const had=new Set(all(before).map(sign));
     let out=all(now).filter(i=>!had.has(sign(i)));
     /* 同一隻怪的同一個毛病只說一次：浮在半空用怪的規則說（比較嚴），缺口壓到怪用缺口的說法（看得出是哪個缺口） */
@@ -346,11 +350,14 @@ const MapCheck={
     /* 缺口沒動、是怪被搬（或加）到坑上：要講「怪站在坑裡」，不是「缺口壓到出生點」 */
     const oldGap=g=>(before.gaps||[]).some(b=>b.from===g.from&&b.to===g.to),pits=new Set(out.filter(i=>i.code==="mob-pit").map(i=>i.x));
     out=out.filter(i=>!(i.code==="gap-mob"&&oldGap(i.item.geo)&&[...pits].some(x=>i.tag.endsWith(String(x)))));
+    /* 缺口沒動、是東西被搬到缺口上 */
+    out=out.map(i=>i.code==="gap-thing"&&oldGap(i.item.geo)?{...i,text:"下面是缺口，"+i.tag.replace(/-?[\d.]+$/,"")+"會浮在半空（x="+Math.round(Number(/-?[\d.]+$/.exec(i.tag)?.[0]))+"）。"}:i);
     const dug=new Set(out.filter(i=>i.code==="gap-mob").map(i=>i.tag));
     out=out.filter(i=>!(i.code==="float-mob"&&floating.has(i.x))&&!(i.code==="mob-pit"&&[...dug].some(t=>t.endsWith(String(i.x)))));
     out.push(...this.posts(now,before));
     /* 往上的通路已經照「跳不到／要二段跳」說過一樣嚴重的，不再說第二次 */
     const said=new Map(out.filter(i=>i.code==="up"||i.code==="up-double").map(i=>[i.tag,i.level]));
+    out.push(...Things.crossed(now,before),...Things.retry(now,before));
     return [...out,...this.lost(now,before).filter(i=>said.get(i.tag)!=="red"&&said.get(i.tag)!==i.level)];
   },
   overlap:(a,b,c,d)=>a<d&&b>c,
@@ -463,7 +470,7 @@ const MapCheck={
     const course=things.filter(t=>t.type==="run-course").flatMap(t=>(t.waves||[]).flatMap(w=>w.off?[]:list(w.mobs)));
     const pos=t=>{const x=num(t.x)?t.x:t.x1;return num(x)&&x>=0&&x<=width?x:null}; /* 房外的 x＝拿來藏東西的，不算 */
     /* 搬石台、改缺口要看的東西 */
-    const posts=[],beds=[],floats=[],bridges=[];
+    const posts=[],beds=[],floats=[],bridges=[],spec=t=>typeof MapEdits!=="undefined"?MapEdits.spec(t.type):null;
     things.forEach((t,i)=>{
       if(t.type==="run-mover"){
         const top=t.top??GROUND,dx=t.to?.x||0,dy=(t.to?.top??top)-top;
@@ -472,16 +479,17 @@ const MapCheck={
       }
       if(t.type==="run-crumble")bridges.push({x1:t.x1,x2:t.x2,top:t.top??GROUND});
       for(const [x1,x2,top] of STANDS[t.type]?.(t,things)||[])bridges.push({x1,x2,top,...(t.type==="field-ladder"&&{group:i})});
-      if(num(t.base)&&t.base<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.base,label:nameOf(t.type),soft:!CHEST.test(t.type)&&!NEEDED.test(t.type)});
+      if(num(t.base)&&t.base<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.base,label:nameOf(t.type),soft:!CHEST.test(t.type)&&!NEEDED.test(t.type)&&!HANDLE.test(t.type)&&!spec(t)?.need});
       else if(num(t.floor)&&t.floor<GROUND&&num(pos(t)))floats.push({x:pos(t),y:t.floor,label:nameOf(t.type),soft:true});
       else if(t.type==="candle"&&num(t.y)&&t.y<GROUND)floats.push({x:t.x,y:t.y,label:"蠟燭",soft:true});
-      else if(NOT_PLACED.test(t.type)||CHEST.test(t.type)||t.type==="edit-wall"||num(t.y)&&t.y<GROUND||t.kind==="chain"||t.name==="banner"){}
+      else if(NOT_PLACED.test(t.type)||spec(t)?.hang||CHEST.test(t.type)||t.type==="edit-wall"||num(t.y)&&t.y<GROUND||t.kind==="chain"||t.name==="banner"){}
       else if(num(t.y2)&&t.y2<GROUND){} /* 架在高處的遮板 */
       else if(num(t.x1)&&num(t.x2)){if(!num(t.top)||t.top>=GROUND)beds.push({from:t.x1,to:t.x2,label:nameOf(t.type)})}
       else if(num(pos(t)))posts.push({x:pos(t),half:t.type==="run-wall"?36:24,label:nameOf(t.type),soft:SOFT.test(t.type)});
     });
     for(const x of this.spawns(key))landings.push({x,y:GROUND,label:"「遊戲開始」",entry:"遊戲開始時站的位置"});
     const zone=Castle.zoneOf(key);
+    const squad=(set,a)=>list(a).map(m=>({...m,set,label:MOB_NAME[m.kind]||"怪"}));
     return {
       key,width,zone,guard:!!d.arena,
       homes:new Set(Object.keys(Castle.zone(zone)?.rooms||{}).flatMap(r=>ZONES.rooms[r]?MapEdits.original(ZONES.rooms[r]).foes:[])), /* 這一區本來就有的怪 */
@@ -503,6 +511,13 @@ const MapCheck={
       lamp:typeof SAVE_LAMPS!=="undefined"&&num(SAVE_LAMPS[key])?SAVE_LAMPS[key]:null,
       lampY:typeof SAVE_LAMP_BASE!=="undefined"?SAVE_LAMP_BASE[key]??ZONES.rooms[key]?.lampBase:undefined, /* 高層的燈 */
       chests:things.filter(t=>CHEST.test(t.type)&&num(pos(t))).map(t=>({x:pos(t),y:t.base??GROUND})),
+      /* 搬得動的東西、固定的怪、擋路的牆（check-things.js 用） */
+      placed:typeof MapLocked==="undefined"?[]:things.filter(t=>t.id&&spec(t)&&!TRAP.test(t.type)&&!/^(candle|run-decor|edit-)/.test(t.type)&&num(t.x??t.x1)).map(t=>{
+        const s=spec(t);return {id:t.id,...MapEdits.anchor(t),label:s.name||nameOf(t.type),hang:!!s.hang,need:!!s.need,press:CHEST.test(t.type)||!!s.need||/npc|keeper|mason|foreman|ferryman|tablet|note/.test(t.type)}}),
+      squads:[...squad("mobs",d.mobs),...squad("after",d.afterMobs?.mobs),...squad("ambush",d.ambush?.mobs),...squad("ambush2",d.ambush?.wave2),...squad("wave2",d.wave2),
+        ...things.flatMap(t=>t.type==="run-course"?[]:squad("thing:"+t.id,t.mobs))],
+      barriers:typeof MapLocked==="undefined"?[]:things.filter(t=>MapLocked.BARRIER.test(t.type)).map(t=>({x:t.x??(t.from+t.to)/2,label:t.type==="bridge"?"斷橋":MapLocked.NAME[t.type]||nameOf(t.type)})).filter(w=>num(w.x)),
+      puzzle:!!d.solve||things.some(t=>HIDDEN.test(t.type)),
       rise:d.rise||0, /* 探索場地往上長的高度 */
       mobs:[...list(d.mobs),...list(d.ambush?.mobs),...list(d.wave2),...list(d.ambush?.wave2),...list(d.afterMobs?.mobs),...course,
         ...things.flatMap(t=>t.type==="run-course"?[]:list(t.mobs))],

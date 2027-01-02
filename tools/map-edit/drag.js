@@ -79,7 +79,7 @@ const HTML=`
   <div class="me-row"><button id="me-tnarrow">－ 窄一點</button><button id="me-twide">＋ 寬一點</button></div>
  </div>
 </div>
-<div id="me-dragnote" hidden><small class="mut">這間只能補牆。擺設請用物件選單。</small></div>
+<div id="me-dragnote" hidden><small class="mut">石台、怪和東西直接在畫面上拖；移上去就看得到能不能搬。</small></div>
 `;
 
 root.MapDrag=function(api){

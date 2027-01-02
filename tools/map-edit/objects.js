@@ -7,6 +7,8 @@ window.MapObjects=(()=>{
   const course=room=>room.things?.find(t=>t.type==="run-course");
   const waves=room=>course(room)?.waves||[];
   const isRun=room=>!!room&&!room.arena&&!!course(room);
+  /* 一組可以加減的怪：跑圖房的第幾波，或一般房「進房就在」的那些（wave="mobs"） */
+  const crew=(room,wave)=>wave==="mobs"?(room.mobs?.length?room:undefined):waves(room)[wave];
   const width=room=>room.width||1170;
   const sky=room=>-(room.rise||0);
   const steps=room=>[...(room.platforms||[]),...(room.steps||[])];
@@ -23,12 +25,12 @@ window.MapObjects=(()=>{
     return air(m.kind)&&m.kind!=="merman"?{x1:m.x-26,x2:m.x+26,y1:y-30,y2:y+30}:{x1:m.x-26,x2:m.x+26,y1:y-68,y2:y};
   };
   function fixedMobs(room){
-    const as=(list,when)=>(list||[]).map(tuple=>({tuple,when}));
+    const as=(set,list,when)=>(list||[]).map((tuple,i)=>({set,i,tuple,when}));
     return [
-      ...(room.mobs||[]).map((tuple,i)=>({tuple,when:!room.mobWhen?"進房就在":room.mobWhen(i)?"現在進度會出現":"現在進度不出現"})),
-      ...as(room.afterMobs?.mobs,"解完謎才出現"),
-      ...as(room.ambush?.mobs,"伏擊時才出現"),...as(room.ambush?.wave2||room.wave2,"伏擊第二波"),
-      ...(room.things||[]).filter(t=>t.type!=="run-course"&&Array.isArray(t.mobs)).flatMap(t=>as(t.mobs,"伏擊時才出現"))
+      ...(room.mobs||[]).map((tuple,i)=>({set:"mobs",i,tuple,when:!room.mobWhen?"進房就在":room.mobWhen(i)?"現在進度會出現":"現在進度不出現"})),
+      ...as("after",room.afterMobs?.mobs,"解完謎才出現"),
+      ...as("ambush",room.ambush?.mobs,"伏擊時才出現"),...as("ambush2",room.ambush?.wave2,"伏擊第二波"),...as("wave2",room.wave2,"伏擊第二波"),
+      ...(room.things||[]).filter(t=>t.type!=="run-course"&&Array.isArray(t.mobs)).flatMap(t=>as("thing:"+t.id,t.mobs,"伏擊時才出現"))
     ];
   }
   const airTop=(kind,y,room)=>defaultHover(kind)?limit(snap(y+ENTRY_CALM.hover),sky(room)+50,G):limit(snap(y),sky(room)+50,G-30);
@@ -67,7 +69,8 @@ window.MapObjects=(()=>{
     return levels.sort((a,b)=>Math.abs(a-y)-Math.abs(b-y))[0];
   };
   const height=(top)=>top===G?{}:{top};
-  const editable=(env,kind,type)=>!env.room.arena&&(kind==="wall"||kind==="thing"&&MapEdits.DRESS.includes(type)||isRun(env.room));
+  /* 這間能不能新增這一種（搬原有的看 items 給的 lock） */
+  const editable=(env,kind,type)=>!MapLocked.adding(env.room,kind,type);
   const patches=(edits,item,next)=>MapEdits.retouch(edits,item,next);
   const forTerrain=kind=>({
     spawn({x,y},o){
@@ -156,7 +159,7 @@ window.MapObjects=(()=>{
     },
     mob:{
       spawn({x,y},o,env){
-        const crowd=waves(env.room)[o.wave]?.mobs.filter(m=>!m[3]?.off).map(m=>m[0])||[];
+        const crowd=crew(env.room,o.wave)?.mobs.filter(m=>!m[3]?.off).map(m=>m[0])||[];
         const spacing=ENTRY_CALM.gap,n=o.count||1,to=[];
         for(let i=0;i<n;i++){
           const want=snap(x+(i-(n-1)/2)*spacing),spots=[want,want+spacing,want-spacing,want+2*spacing,want-2*spacing];
@@ -174,14 +177,14 @@ window.MapObjects=(()=>{
         return {...next,...height(air(old.kind)?dy?airTop(old.kind,y,env.room):old.top??G:near??old.top??G)};
       },
       add(env,edits,to,opts){
-        const list=waves(env.room)[opts.wave].mobs;
-        to.forEach(m=>edits.push({kind:"mob",op:"add",wave:opts.wave,to:m}));
+        const list=crew(env.room,opts.wave).mobs,where=opts.wave==="mobs"?{set:"mobs"}:{wave:opts.wave};
+        to.forEach(m=>edits.push({kind:"mob",op:"add",...where,to:m}));
         return "mob:"+opts.wave+":"+list.length;
       },
       edit(env,edits,item,next){patches(edits,item,next);return item.key},
-      copy:item=>({type:"mob",id:item.geo.kind,elite:item.geo.elite,wave:item.wave,count:1}),
+      copy:(item,env)=>item.set&&!MapLocked.crewOpen(env.room)?undefined:{type:"mob",id:item.geo.kind,elite:item.geo.elite,wave:item.wave,count:1},
       text:m=>MapCatalog.name(m.kind)+(m.elite?"（菁英）":"")+"　x "+m.x,
-      deletable:item=>!item.off
+      deletable:item=>!item.off&&!item.still
     },
     thing:{
       spawn:(p,o,env)=>thingDraft(env,o.props,p.x,p.y),
@@ -196,8 +199,8 @@ window.MapObjects=(()=>{
           const r=resize({lo:t.x1,hi:t.x2},snap(dx),part==="l"?"lo":"hi"),w=limit(r.hi-r.lo,40,400),x1=part==="l"?t.x2-w:t.x1;
           return {...t,x1,x2:x1+w};
         }
-        const loose=/^(run-lamp|run-mover|run-crumble)$/.test(t.type)||t.name==="banner";
-        const y=t.type==="edit-gate"?G:loose?limit(snap(want),sky(env.room),G):anchored(env,x,x+(t.x2-t.x1||0),want)??snap(want);
+        const spec=MapEdits.spec(t.type),loose=/^(run-lamp|run-mover|run-crumble)$/.test(t.type)||t.name==="banner"||spec.hang;
+        const y=t.type==="edit-gate"||!spec.y?G:loose?limit(snap(want),sky(env.room),G):anchored(env,x,x+(t.x2-t.x1||0),want)??snap(want);
         return MapEdits.shifted(t,x-a.x,y-a.y);
       },
       add(env,edits,g){
@@ -220,23 +223,19 @@ window.MapObjects=(()=>{
       deletable:item=>item.edit?.op==="add"||MapEdits.canHide(item.type)
     }
   };
-  function protectedReason(t,room){
-    if(room.arena)return "守衛與魔王的戰鬥由關卡決定，位置不能移動。";
-    if(t.type==="door")return "出口連到大地圖的固定房間，不能拖動。";
-    if(/key|relic|altar|ability|unlock/.test(t.type))return "主線道具的取得順序固定，位置不能移動。";
-    if(MapCheck.CHEST.test(t.type))return "這個寶箱跟主線連動，位置和內容由關卡決定。";
-    return room.solve?"這個物件跟解謎連動，移動會改變解法。":"這個物件跟關卡流程連動，位置不能移動。";
-  }
+  /* 存進修改裡的「原本在哪」：取整數（有些房間的座標帶小數） */
+  const spotOf=t=>{const a=MapEdits.anchor(t);return {x:Math.round(a.x),y:Math.round(a.y)}};
   function items(env){
-    const {room,key,edits}=env,run=isRun(room),result=[];
+    const {room,key,edits}=env,result=[];
     const add=(kind,key,geo,extra={})=>result.push({kind,key,geo,b:types[kind].box(geo,env),...extra});
     const lock=(key,b,name,lock)=>result.push({key,b,name,lock});
     for(const [kind,list] of [["step",steps(room)],["gap",room.gaps||[]]])for(const raw of list){
       const geo=geometry(kind,raw),id=terrainKey(kind,geo);
-      if(run&&raw.when===undefined)add(kind,id,geo);
-      else lock(id,types[kind].box(geo,env),types[kind].text(geo),"這段地形接著機關或主線，位置不能移動。");
+      const why=MapLocked.terrain(raw,kind,room);
+      if(!why)add(kind,id,geo);
+      else lock(id,types[kind].box(geo,env),types[kind].text(geo),why);
     }
-    if(run)waves(room).forEach((w,n)=>{
+    if(!room.arena)waves(room).forEach((w,n)=>{
       add("wave","wave:"+n,MapEdits.waveAt(w),{wave:n,off:!!w.off});
       if(w.off)return;
       w.mobs.forEach((tuple,i)=>{
@@ -246,11 +245,13 @@ window.MapObjects=(()=>{
           at:src?.edit?.at||{wave:n,i,x:geo.x,kind:geo.kind}});
       });
     });
-    /* 跟關卡流程連動的怪：不能搬，但要看得到牠站哪裡、什麼時候才出現 */
-    fixedMobs(room).forEach(({tuple,when},i)=>{
-      const mob=MapEdits.mobAt(tuple),b=mobBox(mob);
-      lock("fixed-mob:"+i,b,MapCatalog.name(mob.kind)+(mob.elite?"（菁英）":""),"這隻怪跟關卡流程連動（"+when+"），位置和出現時間固定。");
-      Object.assign(result.at(-1),{foe:mob,when,foot:mobY(mob)+(air(mob.kind)?MapCatalog.tall(mob.kind,mob.elite)/2:0)}); /* foot＝腳底的高度 */
+    /* 不在波次裡的怪：半透明站在原地，寫出什麼時候才出現。位置都能搬；still＝只能搬位置（跟進度、伏擊、解謎連動） */
+    fixedMobs(room).forEach(({set,i,tuple,when})=>{
+      const mob=MapEdits.mobAt(tuple),src=MapEdits.source(tuple),off=!!tuple[3]?.off,name=MapCatalog.name(mob.kind)+(mob.elite?"（菁英）":"");
+      const shown={foe:off?undefined:mob,when,foot:mobY(mob)+(air(mob.kind)?MapCatalog.tall(mob.kind,mob.elite)/2:0)}; /* foot＝腳底的高度 */
+      if(room.arena){lock("fixed-mob:"+set+":"+i,mobBox(mob),name,MapLocked.ARENA);Object.assign(result.at(-1),shown);return}
+      add("mob","mob:"+set+":"+i,mob,{set,wave:set,i,off,...shown,name,still:set!=="mobs"||!MapLocked.crewFree(room),edit:src?.edit,
+        orig:src?.edit?.op==="add"?undefined:MapEdits.mobAt(src?.orig||tuple),at:src?.edit?.at||{set,i,x:Math.round(mob.x),kind:mob.kind}});
     });
     const seen=new Set();
     for(const [i,t] of room.things.entries()){
@@ -258,22 +259,23 @@ window.MapObjects=(()=>{
         const edit=findEdit(edits,"wall",t.id);if(edit)add("wall","wall:"+t.id,edit.to,{id:t.id});
         continue;
       }
-      if(editable(env,"thing",t.type)&&t.id&&Object.hasOwn(MapEdits.THINGS,t.type)&&Number.isFinite(t.x??t.x1)){
+      const why=MapLocked.thing(t,room);
+      if(!why&&Number.isFinite(t.x??t.x1)){
         const src=MapEdits.source(t);
         add("thing","thing:"+t.id,t,{id:t.id,type:t.type,t,edit:src?.edit,orig:src?.edit?.op==="add"?undefined:MapEdits.anchor(src?.orig||t),
-          origin:src?.orig||t,end:endBox(t),at:src?.edit?.at||MapEdits.anchor(t)});
+          origin:src?.orig||t,end:endBox(t),at:src?.edit?.at||spotOf(t)});
         continue;
       }
       if(MapCheck.DECOR.test(t.type)&&t.type!=="door"&&!t.id)continue;
-      const live=env.live.things?.[i],x=t.x??live?.x??t.x1;
+      const live=env.live.things?.[i],x=t.x??live?.x??t.x1??t.cx;
       if(!Number.isFinite(x))continue;
       const y=t.base??t.floor??t.y??t.top??G;
       const b=t.x2!==undefined?{x1:x,x2:t.x2,y1:y-26,y2:y+24}:{x1:x-32,x2:x+32,y1:y-(t.type==="door"?145:85),y2:y+8};
-      lock("locked:"+i,b,MapCheck.nameOf(t.type),protectedReason(t,room));
+      lock("locked:"+i,b,thingName(t.type,t.name),why||MapLocked.WHOLE);
       if(t.id)seen.add(t.id);
     }
     Castle.openings(key).forEach((op,i)=>{
-      const label="出口",reason=protectedReason({type:"door"},room);
+      const label="出口",reason=MapLocked.EXIT;
       if(Passage.isPass(op)&&Number.isFinite(op.x)){
         const [x1,x2]=Passage.range(op),y=Passage.seam(op);
         if(Number.isFinite(y))lock("pass:"+i,{x1,x2,y1:y-18,y2:y+18},label,reason);
@@ -282,14 +284,19 @@ window.MapObjects=(()=>{
         lock("pass:"+i,{x1:op.dir==="left"?0:w-65,x2:op.dir==="left"?65:w,y1:y-105,y2:y+10},label,reason);
       }
     });
-    for(const [i,p] of EntryCalm.points(key).entries()){
-      if(seen.has(p.id))continue;
-      lock("entry:"+i,{x1:p.x-24,x2:p.x+24,y1:p.y-80,y2:p.y+12},"出入口","出口連到大地圖的固定房間，不能拖動。");
-    }
+    const lamp=SAVE_LAMPS[key],lampY=SAVE_LAMP_BASE[key]??room.lampBase??G;
+    if(Number.isFinite(lamp)&&!seen.has("lamp"))lock("lamp",{x1:lamp-24,x2:lamp+24,y1:lampY-80,y2:lampY+12},"存檔燈","倒下後從這裡重來，存檔記著這個位置，不能搬。");
+    /* 不在房間資料裡、但畫面上看得到的：出口的牌子與地道口、獸印石座 */
+    zoneExtra(key).forEach((t,i)=>{
+      if(!Number.isFinite(t.x))return;
+      const y=t.y??G;lock("extra:"+i,{x1:t.x-46,x2:t.x+(t.row?126:46),y1:y-(t.y?22:52),y2:y+(t.y?22:6)},thingName(t.type),MapLocked.EXIT);
+    });
+    const stand=room.abilityPickup;
+    if(stand)lock("pedestal",{x1:stand.x-36,x2:stand.x+36,y1:(stand.base??G)-90,y2:(stand.base??G)+6},"獸印石座",MapLocked.WHY.pedestal);
     const boss=env.live.s.boss;
     if(room.arena&&boss?.visible){
       const b=boss.getBounds();
-      lock("boss",{x1:b.left,x2:b.right,y1:b.top,y2:b.bottom},"守衛或魔王",protectedReason({},room));
+      lock("boss",{x1:b.left,x2:b.right,y1:b.top,y2:b.bottom},"守衛或魔王",MapLocked.ARENA);
     }
     return result;
   }
@@ -307,19 +314,23 @@ window.MapObjects=(()=>{
     const skipped=MapEdits._applyRoom(room,edits).find(r=>!old.has(edits[r.index]));
     if(skipped)return {error:skipped.reason};
     const before=MapCheck.context(env.key),now=MapCheck.context(env.key,room);
-    const blocker=MapCheck.changed(now,before).find(i=>i.level==="red"&&!MapCheck.PENDING.includes(i.code));
+    const found=MapCheck.changed(now,before),blocker=found.find(i=>i.level==="red"&&!MapCheck.PENDING.includes(i.code));
     const wall=kind==="wall"&&MapCheck.room(now).find(i=>i.level==="red"&&i.id===key?.slice(5));
     const warn=kind==="mob"?MapCheck.mobs(now).find(i=>(i.code==="mob-close"||i.code==="mob-habitat")&&i.mob.wave===wave&&geo.some(m=>m.x===i.x))
-      :kind==="thing"&&MapCheck.changed(now,before).find(i=>i.thing&&(i.level==="yellow"||MapCheck.PENDING.includes(i.code)));
-    return {edits,key,error:(blocker||wall)?.text,warning:warn?.text};
+      :kind==="thing"&&found.find(i=>i.thing&&(i.level==="yellow"||MapCheck.PENDING.includes(i.code)));
+    return {edits,key,error:(blocker||wall)?.text,
+      warning:[warn?.text,MapEdits.spec(geo?.type)?.note,...found.filter(i=>/^(puzzle-retry|squad-entry)$/.test(i.code)).map(i=>i.text)].filter(Boolean).join(" ")};
   }
+  /* 大件的框本來就可能超出房間：原有的東西只看中心 */
+  const spotBox=t=>{const a=MapEdits.anchor(t);return {x1:t.x1??a.x-20,x2:t.x2??a.x+20,y1:a.y,y2:a.y}};
   function accepts(env,kind,g,opts){
     const subtype=opts?.props?.type??g.type;
-    if(!editable(env,kind,subtype))return env.room.arena?"守衛房的地形與物件固定。":"這間只開放補牆與擺設。";
+    const no=env.room.arena?MapLocked.ARENA:opts?.existing?"":MapLocked.adding(env.room,kind,subtype);
+    if(no)return no;
     const thing=kind==="thing"?(opts.existing?g:buildThing(g)):null;
     if(thing?.type==="edit-chest"&&!EditLoot.lootOk({...thing.loot},GEAR))return "寶箱是空的：先選裡面要放什麼。";
     if(thing&&TRIGGER.test(thing.type)&&!gates(env.room).some(g=>g.id===thing.gate))return "先放一扇鐵柵，再放拉桿或壓板。";
-    const boxes=kind==="mob"?g.map(mobBox):[types[kind].box(thing||g,env)];
+    const boxes=kind==="mob"?g.map(mobBox):[kind==="thing"&&opts.existing&&MapEdits.spec(g.type).size?spotBox(g):types[kind].box(thing||g,env)];
     if(thing?.type==="run-mover"){
       const [_,to]=MapCheck.reachOf(thing);
       boxes.push({x1:to.x1,x2:to.x2,y1:to.y,y2:to.y});
@@ -327,11 +338,11 @@ window.MapObjects=(()=>{
     for(const b of boxes){
       if(b.x1<0||b.x2>width(env.room)||b.y1<sky(env.room)-15||b.y2>G+70)return "這裡超出房間的範圍。";
     }
-    if(kind==="wave"&&opts&&waves(env.room).length>=16)return "這間的出現區已滿。";
-    if(kind==="mob"&&(!waves(env.room)[opts.wave]||waves(env.room)[opts.wave].off))return "先放一個出現區，再放怪。";
+    if(kind==="wave"&&opts&&!opts.existing&&waves(env.room).length>=16)return "這間的出現區已滿。";
+    if(kind==="mob"&&!opts.existing&&(!crew(env.room,opts.wave)||crew(env.room,opts.wave).off))return "先放一個出現區，再放怪。";
     if(kind==="mob"&&g.some(m=>!air(m.kind)&&m.top===undefined&&env.pits.some(p=>m.x>p.from-10&&m.x<p.to+10)))return "腳下是缺口，請放在地面或石台上。";
     if(kind==="mob"&&g.some((m,i)=>g.slice(i+1).some(n=>Math.abs(m.x-n.x)<ENTRY_CALM.spread)))return "這裡太窄，放不下這麼多隻。";
     return "";
   }
-  return {G,STEP,snap,limit,width,sky,centre,has,steps,anchored,isRun,editable,types,waves,items,trial,staged,accepts,buildThing,mobY,endBox,gates,gateName};
+  return {G,STEP,snap,limit,width,sky,centre,has,steps,anchored,isRun,editable,crew,types,waves,items,trial,staged,accepts,buildThing,mobY,endBox,gates,gateName};
 })();

@@ -64,6 +64,7 @@ window.MapWorkspaceView=(()=>{
 #me-direct-layer text{font:600 16px "PingFang TC",sans-serif;fill:#fff1cb;stroke:#111522;stroke-width:4px;paint-order:stroke;text-anchor:middle}
 #me-direct-layer .hint{fill:#b8ecff}
 #me-direct-layer .danger{fill:#ffd4d0}
+#me-direct-layer text.why{font-size:15px;fill:#ffd0a6}
 #me-direct-layer image{opacity:.58}
 #me-direct-layer .foe image{opacity:1;filter:brightness(1.7)}
 #me-catalog canvas,#me-guide canvas{filter:brightness(1.7)}
