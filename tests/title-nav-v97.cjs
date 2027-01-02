@@ -1,4 +1,4 @@
-/* v97 主選單斜排：上下鍵每一項都走得到（v98.11 起多了更新日誌），走到底會繞回去 */
+/* v97 主選單斜排：上下鍵每一項都走得到（更新日誌 v98.13 起改到右上角小圖示），走到底會繞回去 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright'), ROOT = path.join(__dirname, '..');
 for (const [w, h] of [[1280, 720], [844, 390], [1180, 820]]) test(`${w}×${h} 主選單每一項：一直按下會輪完再繞回來，且無鑰匙／問號圖示`, { timeout: 60000 }, async t => {
@@ -9,9 +9,9 @@ for (const [w, h] of [[1280, 720], [844, 390], [1180, 820]]) test(`${w}×${h} �
   assert.equal(await p.locator('#btnTeacher,#teacherBadge,.title-tools button[aria-label="操作說明"]').count(), 0);
   await p.evaluate(() => { const c = document.getElementById('btnContinue'); c.hidden = false; c.textContent = '回到剛才的冒險（0/5 房）'; document.getElementById('btnNew').focus(); });
   const walk = async key => { const out = []; for (let i = 0; i < 4; i++) { await p.keyboard.press(key); out.push(await p.evaluate(() => document.activeElement.id)); } return out; };
-  assert.deepEqual(await walk('ArrowDown'), ['btnLoad', 'btnLog', 'btnContinue', 'btnNew']);
+  assert.deepEqual(await walk('ArrowDown'), ['btnLoad', 'btnContinue', 'btnNew', 'btnLoad']);
   await p.evaluate(() => document.getElementById('btnContinue').focus());
-  assert.deepEqual((await walk('ArrowUp')).slice(0, 3), ['btnLog', 'btnLoad', 'btnNew']); /* 再往上是右上角的設定那一排 */
+  assert.deepEqual((await walk('ArrowUp')).slice(0, 2), ['btnLoad', 'btnNew']); /* 再往上是右上角的設定那一排 */
   await p.click('#btnTitleSettings');
   assert.equal(await p.locator('#settingsPanel').isVisible(), true);
 });

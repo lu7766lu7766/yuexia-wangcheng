@@ -1,5 +1,5 @@
 "use strict";
-/* 主選單的「更新日誌」：讀根目錄的 update_log.md，每一版列出時間與內容，新的在上面（使用者 2027-01-02）。
+/* 主選單右上角小圖示的「更新日誌」：讀根目錄的 update_log.md，每一版列出時間與內容，新的在上面（使用者 2027-01-02）。
    只管讀檔、拆成資料、畫面板；要寫什麼改 update_log.md，樣式在 css/update-log.css。 */
 const UpdateLog=(()=>{
  const HEAD=/^##\s*(v[\d.]+)\s*｜\s*(\d{4}-\d\d-\d\d)\s+(\d\d:\d\d)\s*$/;
