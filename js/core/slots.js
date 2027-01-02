@@ -152,7 +152,7 @@ function flushAuto(note){
  const previous=readAuto();
  if(autoBehind(previous))return false; /* 同一局在另一個分頁玩得比較新 */
  if(!S.fromPass&&previous?.run!==S.run&&!hasProgress({...S,started:false}))return false;
- if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
+ if(note!=="loaded"&&battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x); /* loaded＝剛讀檔，場上還是上一份的人 */
  const rev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
  try{guardBroken(AUTO_STORE,o=>isRecord(o)&&isRecord(o.data));localStorage.setItem(AUTO_STORE,JSON.stringify({...slotOf(S),kept:!unsaved(),run:S.run,rev}));S.autoRev=rev;writeLive();autoMark=mark;autoFailed=autoStolen=false;if(note===true)journalSaved();return true}
  catch(e){if(!autoFailed){autoFailed=true;setMsg(AUTO_FULL)}return false}} /* iPhone 離開前不會跳提醒，所以當下就在畫面上說 */
@@ -199,7 +199,8 @@ function loadFromSlot(i){
  closeSlots(false);closeMenu(false);if(typeof CastleRun!=="undefined")CastleRun.reset();adoptState(slot.data);
  S.started=true;markSaved(i,slot.at);
  if(isRecord(S.cloud))S.cloud={...S.cloud,mark:"",back:1}; /* 玩家自己要回到這一份：線上存檔照這份，線上那份先另外留好（cloud.js） */
- autoMark=null;save();refreshChar();if(typeof Cloud!=="undefined")Cloud.loaded(); /* 內容剛好一樣也要寫：主人與版次換了 */
+ autoMark=null;save();flushAuto("loaded"); /* 當場寫好：內容剛好一樣也要寫（主人與版次換了）；晚 1.5 秒的話，還沒收尾的上傳會先改到舊的那份，之後就一直存不進去 */
+ refreshChar();if(typeof Cloud!=="undefined")Cloud.loaded();
  setMsg("已讀取第 "+(i+1)+" 格。");playCue("save-chime");enterExplore(true);return true}
 /* 從頭開始的一局：職業、班級都重選；變身操作方式是設定，照舊 */
 function newAdventure(){

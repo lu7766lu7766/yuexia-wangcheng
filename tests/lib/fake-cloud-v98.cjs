@@ -112,11 +112,15 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 /* 一台裝置（一個瀏覽器環境）。who＝在 Google 頁面上選的帳號；google＝'ok' | 'deny' | 'badstate' */
 async function device(browser, world, options = {}) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, ...options });
-  const dev = { ctx, local: [], who: { sub: 'stu-a', email: 'student-a@example.test', name: 'Student A' }, google: 'ok', outside: [], google_urls: [], tokens: [], errors: [], logs: [] };
+  const dev = { ctx, local: [], who: { sub: 'stu-a', email: 'student-a@example.test', name: 'Student A' }, google: 'ok', hold: null, outside: [], google_urls: [], tokens: [], errors: [], logs: [] };
   await ctx.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin === ORIGIN) {
-      if (url.pathname === '/__cloud') return route.fulfill({ json: world.handle(JSON.parse(route.request().postData())) });
+      if (url.pathname === '/__cloud') {
+        const body = JSON.parse(route.request().postData()), json = world.handle(body);
+        if (body.op === 'commit') await dev.hold; /* hold＝一個 Promise：已經寫到線上、但這台要等它完成才收到回應 */
+        return route.fulfill({ json });
+      }
       dev.local.push(url.pathname);
       const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
       return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });

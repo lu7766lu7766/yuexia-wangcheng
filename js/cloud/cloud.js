@@ -145,7 +145,7 @@ const Cloud=(()=>{
  /* 改自動存檔上的「主人、版次」。只改和剛才看到的同一條：中途讀了別的紀錄就不動。版次記號換新，另一個分頁會知道要接上 */
  function stamp(from,cloud){
   return locked(()=>{
-   const fits=c=>(c?.n||0)===from.n&&String(c?.rev||"")===from.rev&&String(c?.uid||"")===from.owner;
+   const fits=c=>(c?.n||0)===from.n&&String(c?.rev||"")===from.rev&&String(c?.uid||"")===from.owner&&!!c?.back===!!from.back; /* back：上傳途中玩家讀回了同一版的紀錄格，那是新的決定，不可以洗掉 */
    const a=readAuto();
    if(a&&String(a.run||a.data.run||"")===from.run&&fits(a.data.cloud)){
     const old=a.rev||"";a.data.cloud=cloud;a.rev=newRev();
