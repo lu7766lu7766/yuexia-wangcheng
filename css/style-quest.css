@@ -216,7 +216,6 @@ body[data-input="keyboard"] .q-keys{display:block}
 .cm-room.is-pick .cm-floor,.cm-room:focus-visible .cm-floor{stroke:#fff;stroke-width:3.5}
 .cm-name{fill:#fff;font-size:min(var(--cm-name,9px),var(--max,99px));font-weight:700;text-anchor:middle;paint-order:stroke;stroke:#0a1030;stroke-width:2.6px;stroke-linejoin:round}
 .cm-pulse{fill:none;stroke:#ffd45a;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:cmPulse 1.3s ease-out infinite}
-.cm-icon[data-icon="here"]{animation:cmBlink 1s ease-in-out infinite}
 .cm-bob{animation:cmBob .9s ease-in-out infinite alternate}
 .cm-goal-spot{pointer-events:none}
 .cm-goal-spot circle{fill:#0a1030cc;stroke:#ffd45a;stroke-width:1.5;stroke-dasharray:3 2}
@@ -314,7 +313,7 @@ body[data-input="keyboard"] .q-keys{display:block}
  /* 地圖直拿也能看：開著地圖時不擋「請橫拿」 */
  body.castle-map:has(#scr-main:not(.hidden) #view-map:not(.hidden)) #rotateHint{display:none}
 }
-@media(prefers-reduced-motion:reduce){.cm-pulse,.cm-bob,.cm-puff,.cm-icon[data-icon="here"]{animation:none}}
+@media(prefers-reduced-motion:reduce){.cm-pulse,.cm-bob,.cm-puff{animation:none}}
 /* v85 盤面房：目標併在提示框下緣；提示幾秒後收成只剩目標，盤面上方不堆字 */
 /* 盤面從 y≥95 開始：房名、提示、目標都收在它上面（房名的位置和分區房間同一套） */
 body.in-puzzle .tip-row .tutorial-msg::after{content:attr(data-goal);display:block;color:#ffd96a;font-size:.94em;line-height:1.3}

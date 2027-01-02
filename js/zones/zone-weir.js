@@ -37,7 +37,8 @@ function zoneWeirs(room,d,full){
   return (level,now)=>{
     for(const side of sides){
       side.top=Math.min(GROUND_Y-WEIR.sill,level-WEIR.rim);
-      side.ledge.top=side.up()?side.top:9999;side.lay(side.face,side.top);
+      side.ledge.top=side.top<GROUND_Y-WEIR.sill?side.top:9999; /* 一離開地板就托得住人，站在牆位上的會被抬上去 */
+      side.lay(side.face,side.top);
       if(now!==undefined)for(const m of s.mobs.getChildren())hop(side,m,now);
     }
   };

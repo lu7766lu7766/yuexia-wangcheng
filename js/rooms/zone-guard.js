@@ -146,7 +146,7 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     {const s=this.s,x=this.clampX(this.lastX,s.hero.x);if(x!==s.hero.x){s.hero.x=x;s.syncHeroBody()}this.lastX=x} /* 狼衝是直接改座標 */
     this.mark.setVisible(false);
     const calm=this.phase==="explore";
-    this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.goalT.setVisible(calm);
+    this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.mapHere?.setVisible(calm);this.goalT.setVisible(calm);
     this.drawGoal();this.bandGoal();if(calm)this.fadeMap(dt); /* 走到小地圖底下就淡掉 */
     const b=this.boss;if(this.backlight)this.backlight.setPosition(b?.visible?b.x:this.data.bossX,b?.visible?b.y-70:GROUND_Y-90);
   }

@@ -137,6 +137,7 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
   /* 人站上右上高台、飛到小地圖底下時，小地圖慢慢淡掉，看得見人 */
   fadeMap(dt=16){
     if(!this.mapG)return;
+    if(typeof CastleMap!=="undefined"&&CastleMap.active())CastleMap.miniHere(this);
     const small=!!this.data.smallMap,s=this.s,cam=s.cameras.main,a=this.mapArea||ZONE_MAP,x=s.hero.x-cam.scrollX,top=s.hero.body.bottom-cam.scrollY-(small?170:140);
     const want=x+50>a.x&&top<a.bottom?.2:small?.8:1,now=this.mapG.alpha,k=Math.abs(want-now)<.02?want:now+(want-now)*Math.min(1,dt/90);
     if(k!==now){this.mapG.setAlpha(k);this.mapT.setAlpha(k)}

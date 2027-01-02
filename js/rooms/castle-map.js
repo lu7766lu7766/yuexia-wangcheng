@@ -284,7 +284,7 @@ const CastleMap=(()=>{
     beaten:`<path d="M12 2.5 20 5.5v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10v-6z" fill="#2f7a55" stroke="#d8ffe4" stroke-width="1.8" stroke-linejoin="round"/><path d="m7.8 12 3 3 5.4-6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
     chest:`<path d="M3 11V9q0-4 5-4h8q5 0 5 4v2z" fill="#c98a2c" stroke="#3a1d08" stroke-width="1.5"/><path d="M3 11h18v8H3z" fill="#e2a83c" stroke="#3a1d08" stroke-width="1.5"/><path d="M10 9.5h4v5h-4z" fill="#fff0b8" stroke="#3a1d08" stroke-width="1.3"/>`,
     goal:`<path d="M6 22V3" stroke="#fff0b8" stroke-width="2.4" stroke-linecap="round"/><path d="M7 3.5q4-2 7 0t6 .5v9q-3 1.6-6 0t-7 .2z" fill="#ff6a4a" stroke="#4a0d08" stroke-width="1.4" stroke-linejoin="round"/>`,
-    here:`<circle cx="12" cy="12" r="7" fill="#ffd45a" stroke="#1a1030" stroke-width="2"/><circle cx="12" cy="12" r="2.8" fill="#1a1030"/>`,
+    here:`<circle cx="12" cy="12" r="8" fill="#fff" stroke="#0a0d22" stroke-width="2"/><circle cx="12" cy="12" r="4.6" fill="#e0485a"/>`,
     lock:`<path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#e8edff" stroke-width="2.4"/><rect x="5.5" y="10.5" width="13" height="10" rx="2" fill="#e8edff"/>`
   };
   const icon=(name,x,y,size,cls="")=>`<svg x="${x-size/2}" y="${y-size/2}" width="${size}" height="${size}" viewBox="0 0 24 24" class="cm-icon ${cls}" data-icon="${name}">${ICON[name]}</svg>`;
@@ -296,7 +296,6 @@ const CastleMap=(()=>{
     const b=rect(r.g),cx=b.x+b.w/2,cy=b.y+b.h/2,here=r.key===m.cur;
     const short=r.name.split("・").pop(),named=short.length*9.4<=b.w-4;
     const marks=[];
-    if(here)marks.push("here");
     if(r.open||here){ /* 沒開放的區只留形狀，上面蓋霧與一塊「尚未開放」 */
     if(r.key===m.goal)marks.push("goal");
     if(r.guard)marks.push(r.beaten?"beaten":"guard");
@@ -306,12 +305,15 @@ const CastleMap=(()=>{
     const per=Math.max(1,Math.floor((b.w-2)/17)),rows=Math.ceil(marks.length/per),size=rows>1||per<2?15:17;
     const icons=marks.map((n,i)=>{
       const row=Math.floor(i/per),inRow=Math.min(per,marks.length-row*per),x=cx+(i%per-(inRow-1)/2)*(size+1),y=cy+(row-(rows-1)/2)*size-(named&&rows<2?6:0);
-      return (n==="here"?`<circle class="cm-pulse" cx="${x}" cy="${y}" r="11"/>`:"")+icon(n,x,y,n==="here"?size+2:size,n==="goal"?"cm-bob":"");
+      return icon(n,x,y,size,n==="goal"?"cm-bob":"");
     }).join("");
+    /* 人在房間的哪裡就畫在哪裡（讀檔頁等人還沒進房時放正中間） */
+    const at=here&&(heroAt(r.key)||{x:.5,y:1}),hx=at&&b.x+9+at.x*(b.w-18),hy=at&&b.y+9+at.y*(b.h-18);
+    const me=at?`<circle class="cm-pulse" cx="${hx}" cy="${hy}" r="11"/>`+icon("here",hx,hy,19):"";
     return `<g class="cm-room${here?" is-here":""}" data-room="${r.key}" data-zone="${r.zone}" data-state="visited" tabindex="0" role="img" aria-label="${esc(roomInfo(r))}${here?"　目前位置":""}">
       <rect class="cm-floor" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4" fill="${zone.color}"/>
       <rect class="cm-inner" x="${b.x+3}" y="${b.y+3}" width="${b.w-6}" height="${b.h-6}" rx="2"/>
-      ${named&&rows<2&&(r.open||here)?`<text class="cm-name" style="--max:${((b.w-3)/short.length).toFixed(1)}px" x="${cx}" y="${b.y+b.h-7}">${esc(short)}</text>`:""}${icons}</g>`;
+      ${named&&rows<2&&(r.open||here)?`<text class="cm-name" style="--max:${((b.w-3)/short.length).toFixed(1)}px" x="${cx}" y="${b.y+b.h-7}">${esc(short)}</text>`:""}${icons}${me}</g>`;
   }
   function linkAttrs(l,kind){
     return `data-link="${l.id}" data-kind="${kind}" data-pass="${l.passKind}" data-state="${l.state}"`
@@ -730,7 +732,7 @@ const CastleMap=(()=>{
     if(!was){render();if(active()&&document.body.dataset.input==="keyboard")ui?.view.focus({preventScroll:true})}
   }
   /* 小地圖與霧牆：castle-map-mini.js */
-  const { drawMini, fogSprite, setFog } = CastleMapMini({ model, MINI, MW, MH, links, goalSpot, fit });
+  const { drawMini, miniHere, heroAt, fogSprite, setFog } = CastleMapMini({ model, MINI, MW, MH, links, goalSpot, fit });
   /* 霧牆前可以按上：頭上出現鎖頭，按了說原因 */
   const fogThings=room=>(room.fogWalls||[]).filter(f=>f.active()).map(f=>f.thing||=({type:"fog",id:"fog:"+f.id,x:f.x,base:f.vertical?f.y:f.band?Math.min(f.band[1],GROUND_Y):GROUND_Y,r:f.vertical?f.w/2+30:120,
     mark:()=>"shut",use:()=>room.say0(f.reason())}));
@@ -753,5 +755,5 @@ const CastleMap=(()=>{
     },true);
   }
 
-  return {active,render,model,claim,drawMini,fogSprite,setFog,fogThings,roomArt,view,CW,CH,MILESTONE,PASS_TEXT,STATE_TEXT};
+  return {active,render,model,claim,drawMini,miniHere,heroAt,fogSprite,setFog,fogThings,roomArt,view,CW,CH,MILESTONE,PASS_TEXT,STATE_TEXT};
 })();
