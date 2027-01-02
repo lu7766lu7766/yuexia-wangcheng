@@ -31,7 +31,7 @@ function renderJobPanel(){
    <span class="job-arms">${k.own.map(g=>`<img class="r${g.rare}" src="${gearIcon(g)}" alt="${g.name}" title="${g.name}">`).join("")}${"<i></i>".repeat(Math.max(0,k.all.length-k.own.length))}</span></span></button>`}).join("");
  paintJobs(kits);
  const go=$("jobGo"),same=jobPick===S.job&&jobGender===S.gender;
- go.disabled=jobPick===S.job;go.textContent=same||jobPick===S.job?"點一個別的職業":"換成"+JOBS[jobPick].name+"（"+jobGender.slice(0,1)+"）";
+ go.disabled=same;go.textContent=same?"點別的職業，或換男女":"換成"+JOBS[jobPick].name+"（"+jobGender.slice(0,1)+"）";
  $("jobStay").textContent="維持"+JOBS[S.job].name;
  for(const g of["男版","女版"])$(g==="男版"?"jobMale":"jobFemale").setAttribute("aria-pressed",String(jobGender===g))}
 /* 卡片上的人＝換過去以後的樣子：穿現在這一身、拿他那把武器。三張用同一個框與倍率，人才會一樣大；畫好之前先看到全身像 */
@@ -42,12 +42,13 @@ function paintJobs(kits){
 function pickSwap(job){if(!Object.hasOwn(JOBS,job))return;jobPick=job;renderJobPanel();$("jobCards").querySelector(`[data-job="${job}"]`)?.focus({preventScroll:true})}
 function pickSwapGender(g){jobGender=g;renderJobPanel()}
 function swapJob(){
- if(!canSwapJob()||jobPick===S.job||!Object.hasOwn(JOBS,jobPick))return;
+ if(!canSwapJob()||!Object.hasOwn(JOBS,jobPick)||jobPick===S.job&&jobGender===S.gender)return; /* 只換男女也可以（使用者 2027-01-02） */
  const kit=jobKit(jobPick);
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x); /* 換完站在原地 */
  const resting=atSpring(),at=resting?Math.round(battleScene.hero.x):0,here=battleScene?.quest?.key,back=resting?here&&isSpringRoom(here)?{room:here}:battleScene.cfg.back:undefined;
  if(typeof activeQuestId!=="undefined")activeQuestId=null;
- S.loot.wear.weapon[jobPick]=kit.use.id;S.job=jobPick;S.gender=jobGender;
+ if(jobPick!==S.job)S.loot.wear.weapon[jobPick]=kit.use.id; /* 只換男女就留著手上那把 */
+ S.job=jobPick;S.gender=jobGender;
  closeJobPanel(false);if(bossArenaOn){resetBattleInput();BossUi.hide()}
  save();playCue("gear-equip");
  if(resting){applySkillIcons(S.job);refreshChar();AudioSfx.prepare(S.job);enterRest(at,back)}else enterExplore(true)} /* 在歇腳間轉職：留在泉水旁 */

@@ -10,6 +10,7 @@ const DROP_STAY_SCENE={
     const [lo,hi]=this.dropBounds(),h=this.hero;
     for(const d of this.drops||[]){const x=Phaser.Math.Clamp(d.x,lo,hi);if(x!==d.x){d.x=x;d.vx=0}}
     for(const heart of this.heartsGroup?.getChildren()||[]){
+      heart.getData("glow")?.setPosition(heart.x,heart.y);
       const b=heart.body;if(!b?.enable||!b.allowGravity&&!heart.getData("back"))continue; /* 編輯器擺的愛心本來就不動 */
       if(!heart.getData("back")&&heart.y>GROUND_Y+DROP_STAY.deep){heart.setData("back",true);b.setAllowGravity(false);heart.setVelocity(0,0)}
       if(heart.getData("back")){ /* 掉進缺口：飛回主角身邊，碰到就撿起來 */

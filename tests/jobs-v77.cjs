@@ -59,6 +59,12 @@ test('v94 新遊戲第一次進歇腳間就能換職業；離開歇腳間就不�
     ['mechanic', '女版', true, false, 'w-mechanic-5', 'o1', 5, 9, 0], '進度、共用裝備都帶著走，拿那一職最好的武器');
   assert.ok(await page.evaluate(() => battleScene.hp === battleScene.maxhp), '滿血換職業，換完也是滿的');
   assert.equal(await blocked(page), false, '還在歇腳間就能再換回來');
+  /* 使用者 2027-01-02：「目前換職業，不換職業只換性別不行」 */
+  const sex = await page.evaluate(() => { closeJobPanel(); S.loot.wear.weapon.mechanic = 'w-mechanic-0'; openJobPanel(); const a = $('jobGo').disabled; pickSwapGender('男版'); return [a, $('jobGo').disabled, $('jobGo').textContent]; });
+  assert.deepEqual(sex.slice(0, 2), [true, false]); assert.match(sex[2], /^換成.+（男）$/);
+  const worn = await page.evaluate(() => wornId('weapon')); await page.click('#jobGo');
+  await page.waitForFunction(() => S.gender === '男版' && battleScene?.cfg?.sheet?.endsWith('mechanic-m') && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 60000 });
+  assert.deepEqual(await page.evaluate(() => [S.job, wornId('weapon'), S.hero.lv, $('jobPanel').classList.contains('hidden')]), ['mechanic', worn, 9, true], '只換男女，職業、手上的武器、等級都不動');
   await page.evaluate(() => { closeJobPanel(); leaveQuest(); });
   await page.waitForFunction(() => battleScene?.mode === 'explore' && !battleScene.quest && battleScene.hero?.body.blocked.down && !enteringExplore, null, { timeout: 60000 });
   assert.equal(await blocked(page), true, '離開歇腳間就不能換');

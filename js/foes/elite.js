@@ -84,7 +84,7 @@ const ELITE_SCENE={
   ragePace(m,wait){const e=m.elite;if(!e?.rage)return wait;e.combo=!e.combo;return e.combo?ELITE_RAGE.combo:wait*ELITE_RAGE.pace},
   /* 倒下的獎勵：一定有愛心；沒掉裝備就給鍛造碎片 */
   eliteReward(x,y,got){
-    const heart=this.heartsGroup.create(x,y-30,"heart",0).setDepth(9);this.hdFit(heart,38);heart.body.setSize(30,30);heart.setVelocity(Phaser.Math.Between(-60,60),-230);heart.setBounce(.45);
+    this.dropHeart(x,y-30,{vx:Phaser.Math.Between(-60,60),vy:-230});
     if(!got){S.loot.scraps+=ELITE_RAGE.scraps;save();this.floatText(x,y-70,"鍛造碎片 +"+ELITE_RAGE.scraps,"#ffe694",21)}
   }
 };

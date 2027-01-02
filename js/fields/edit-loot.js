@@ -19,9 +19,7 @@ function editLootGive(s,loot,x,base){
 function editItemPart(room,d){
   const s=room.s,x=d.x,base=d.base??GROUND_Y,held=()=>s.time.now<(s.pickupOffUntil||0); /* 地圖編輯器擺東西時不撿 */
   if(d.item==="heal"){ /* 跟打燭台掉的愛心同一套，只是不會掉下去 */
-    const glow=s.add.ellipse(x,base-26,52,52,0xff6a72,.22).setDepth(8.9),h=s.heartsGroup.create(x,base-26,"heart").setDepth(9);
-    s.hdFit(h,34);h.once("destroy",()=>glow.destroy());h.body.setSize(30,30);h.body.setAllowGravity(false);h.setVelocity(0,0);
-    s.tweens.add({targets:h,scaleX:h.scaleX*1.14,scaleY:h.scaleY*1.14,duration:520,yoyo:true,repeat:-1});
+    const h=s.dropHeart(x,base-26,{size:42,vy:0,still:true});
     return {heart:h,update(){if(h.body)h.body.enable=!held()}};
   }
   const got=()=>zoneWorld(room.zoneId).chests.includes(d.id);

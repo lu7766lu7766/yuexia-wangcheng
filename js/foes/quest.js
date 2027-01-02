@@ -538,8 +538,8 @@ class QuestRoom{
     }
   }
   throwHeart(){
-    const s=this.s,r=this.data,x=r.gate+40,heart=s.heartsGroup.create(x,300,"heart",0).setDepth(12);
-    s.hdFit(heart,56);heart.setData("heal",r.boss.heart);heart.body.setSize(40/heart.scaleX,40/heart.scaleY);heart.setVelocity(260,-260);heart.body.setDragX(190);heart.setBounce(.4);
+    const s=this.s,r=this.data,x=r.gate+40,heart=s.dropHeart(x,300,{size:66,vx:260,vy:-260,bounce:.4,depth:12});
+    heart.setData("heal",r.boss.heart);heart.body.setDragX(190);
     s.floatText(x+170,250,r.talk.keeper+"：接住！","#ffd9e0",24,false,"rgba(10,12,28,.88)");
   }
   step(time,dt){

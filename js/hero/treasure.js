@@ -278,9 +278,7 @@ const Treasure={
   for(let i=0;i<TREASURE.solveHearts;i++)this.heart(s,s.hero.x+(i?52:-52),s.hero.y-140);
  },
  heart(s,x,y){
-  const h=s.heartsGroup.create(x,y,"heart",0).setDepth(9);
-  s.hdFit(h,38);s.fxHeartFlash(x,y);h.body.setSize(30,30);h.setVelocity(0,-190);h.setBounce(.45);
-  s.tweens.add({targets:h,scaleX:h.scaleX*1.18,scaleY:h.scaleY*1.18,duration:320,yoyo:true,repeat:-1});
+  s.fxHeartFlash(x,y);s.dropHeart(x,y);
  },
  /* ---- 三枚印記 ---- */
  /* 印記的來源：現在這一局，或某一格紀錄裡存的那一份 */

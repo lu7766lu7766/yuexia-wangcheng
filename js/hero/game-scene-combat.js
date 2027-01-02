@@ -274,12 +274,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
         colors:[0xffd76a,0x69d98a,0x2e8a5a],ttl:[300,300],alpha:.6});
       this.tweens.add({targets:cd,alpha:0,y:cd.y+14,duration:300,
         onComplete:()=>cd.destroy()});
-      const heart=this.heartsGroup.create(cd.x,cd.y-46,"heart",0).setDepth(9);
-      this.hdFit(heart,38);this.fxHeartFlash(cd.x,cd.y-52);
-      heart.body.setSize(30,30);
-      heart.setVelocity(Phaser.Math.Between(-40,40),-190);heart.setBounce(.45);
-      this.tweens.add({targets:heart,scaleX:heart.scaleX*1.18,scaleY:heart.scaleY*1.18,
-        duration:320,yoyo:true,repeat:-1});
+      this.fxHeartFlash(cd.x,cd.y-52);this.dropHeart(cd.x,cd.y-46,{vx:Phaser.Math.Between(-40,40)});
     });
   },
   /* 命中聲跟著打人的東西走：狼爪、鐵鎚、扳手、法術 */

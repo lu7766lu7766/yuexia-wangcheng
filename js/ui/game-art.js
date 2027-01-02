@@ -297,6 +297,7 @@ function stonePit(scene,x1,x2){
       cut(525,38,190,44,0,0,78,18);fill("rgba(150,170,235,.22)",0,0,78,18);
       fill(fade(0,0,0,18,["rgba(0,0,0,0)","rgba(0,0,0,.5)"]),0,0,78,18);
       fill("rgba(196,214,250,.5)",0,0,78,1.5);fill("rgba(170,192,240,.2)",0,1.5,78,1.5); /* 只留一線月光：太白會像沒畫完的線 */
+      ctx.globalCompositeOperation="destination-out";fill(fade(0,0,52,0,["rgba(0,0,0,1)","rgba(0,0,0,0)"]),0,0,52,18); /* 往地面那一頭淡掉，接進石面（floor-edge.js），不像另外疊一塊板子 */
     });
     made.push(stoneImage(scene,slab,dir>0?end-74:end-4,GROUND_Y-8));
   }
