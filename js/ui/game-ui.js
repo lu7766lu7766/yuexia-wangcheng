@@ -141,7 +141,7 @@ function isTyping(){return !!document.activeElement?.closest?.("input,textarea,s
 /* 立繪：這三張的舊圖右邊夾到別張圖的碎片，用清乾淨的版本。要立繪一律問這裡。 */
 function heroPortrait(art){return "assets/hd97/portrait/portrait-"+art+".webp"}
 const CRITICAL_ASSETS=[
- "assets/hd94/ui/menu-castle.webp","assets/hd97/ui/select-hall.webp","assets/hd13/floor-hd.webp","assets/hd94/props/door.webp",
+ "assets/hd94/ui/menu-castle.webp","assets/hd97/ui/select-hall.webp","assets/hd98/floor/floor-stone.webp","assets/hd94/props/door.webp",
  ...["builder","mechanic","appraiser"].flatMap(j=>["m","f"].map(g=>heroPortrait(j+"-"+g))),
  ...["builder","mechanic","appraiser"].map(j=>`assets/hd14/weapon-${j}.webp`)
 ];
