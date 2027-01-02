@@ -294,6 +294,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
     if(typeof EntryCalm!=="undefined")EntryCalm.release(m); /* 剛進房還沒動手的怪，挨打就醒（entry-calm.js） */
     const foe=(this.stoneFoeHit?.(m,face,hit)??1)*(this.moreFoeHit?.(m,face,hit)??1),blocked=foe<1,weak=blocked?null:this.weakFoeHit(m,hit,impact),mul=weak||!blocked&&this.weakUlt(m,hit,impact)?foe*WEAK_MUL:foe; /* v97 弱點（weakness.js） */
     if(mul!==1)dmg=Math.max(1,Math.round(dmg*mul));
+    dmg=this.eliteCap?.(m,dmg,hit,impact)??dmg; /* 菁英：一下最多打掉一部分（elite.js） */
     m.setData("hp",m.getData("hp")-dmg);
     m.setData("hpUntil",this.time.now+3000);
     const killed=m.getData("hp")<=0;

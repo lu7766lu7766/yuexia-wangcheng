@@ -6,7 +6,7 @@ const BOSS_FALL={tremble:1700,burn:1500,sink:950,wait:3000,step:420,rest:900};
 const ROOM_HP=4; /* 每點亮一間房，生命上限固定加這麼多（算完職業、裝備、等級之後才加） */
 function roomHpBonus(){return ROOM_HP*validLit(S.lit||[]).length}
 const REST_ROOM={id:"rest",name:"歇腳間",width:1170,platforms:[],startX:250,exit:120,cage:100,font:585,far:890,farX:2340,art:"assets/hd80/"}; /* far：歇腳間第二扇門；farX：長廊另一頭的落點（第 4、5 間之間，不在任何門口） */
-const REST_TEX={"rest-room":"assets/hd95/rest-room.webp","rest-font":"assets/hd80/rest-font.webp","door-rest":"assets/hd82/door-rest.webp","rest-cage":"assets/hd93/well-cage.webp"};
+const REST_TEX={"rest-room":"assets/hd98/rest/moon-spring.webp","door-rest":"assets/hd82/door-rest.webp","rest-cage":"assets/hd93/well-cage.webp"};
 const REST_FAR_NEED=2;
 
 const BOSS_HUSK=0x8b90aa; /* 倒下的守衛：冷掉的石灰藍 */
@@ -131,7 +131,7 @@ class RestRoom{
     if(scene.cfg.back?.room)this.key=scene.cfg.back.room; /* 第 1 章起的歇腳間在大地圖上有自己的房號 */
     s.boss.setVisible(false).body.enable=false;s.boss.setData("dead",true);s.bossShadow.setVisible(false);
     s.bgFore?.setVisible(false);
-    if(s.textures.exists("rest-room")){s.bgMid.setVisible(false);s.bgFar.setVisible(false);const im=s.add.image(585,GROUND_Y+4,"rest-room").setOrigin(.5,1).setDepth(1.2);im.setScale(Math.max(1290/im.width,(GROUND_Y+4)/im.height))}
+    if(s.textures.exists("rest-room")){s.bgMid.setVisible(false);s.bgFar.setVisible(false);const im=this.bg=s.add.image(SPRING_WATER.pin.x,GROUND_Y+4,"rest-room").setOrigin(SPRING_WATER.pin.at,1).setDepth(1.2);im.setScale(Math.max(1290/im.width,(GROUND_Y+4)/im.height))}
     const add=Phaser.BlendModes.ADD,x=REST_ROOM.font,glow=(px,py,c,k,d)=>s.add.image(px,py,"dress-glow").setBlendMode(add).setTint(c).setScale(k).setDepth(d);
     /* v94 出口是升降籠：走到上面站一下就回去，跟城裡其他的升降籠一樣 */
     this.cage=s.add.container(REST_ROOM.exit,GROUND_Y).setDepth(3.4);this.stand=0;this.armed=false;
@@ -146,11 +146,8 @@ class RestRoom{
       glow(REST_ROOM.far,GROUND_Y+10,0x9fd0ff,1,6.2).setDisplaySize(180,34).setAlpha(.5);
       this.plate(REST_ROOM.far,GROUND_Y-222,"往長廊深處");
     }
-    s.add.ellipse(x,GROUND_Y+5,250,18,0x000000,.45).setDepth(3);
-    if(s.textures.exists("rest-font")){const im=s.add.image(x,GROUND_Y+8,"rest-font").setOrigin(.5,1).setDepth(6.6);im.setScale(REST_FONT_H/im.height)}
-    else{const g=s.add.graphics().setDepth(6.6);g.fillStyle(0x3b4060,1).fillRect(x-90,GROUND_Y-60,180,64).fillStyle(0x8fd0ff,1).fillEllipse(x,GROUND_Y-60,160,26)}
-    this.halo=glow(x,GROUND_Y-REST_FONT_H*.62,0x9fd0ff,5,6.5);this.beam=glow(x,GROUND_Y-230,0xbfe0ff,1,6.3).setScale(3.4,9);
-    this.name=this.plate(x,GROUND_Y-REST_FONT_H-24,"月光泉");this.name.setData("y0",this.name.y);
+    this.water=springWater(s,x,GROUND_Y,this.bg);this.beam=glow(x,GROUND_Y-230,0xbfe0ff,1,1.5).setScale(3.4,9); /* 泉水砌在背景的牆上，光也留在人後面 */
+    this.name=this.plate(x,GROUND_Y+SPRING_WATER.nameY*springScale(this.bg),"月光泉");this.name.setData("y0",this.name.y);
     /* v84 進歇腳間就記 seen（讓探索度到得了 100%）；開啟大地圖時同步 castle.zone/room */
     if(typeof Castle!=="undefined"){
       const hall=s.cfg.back?.room,ts=Castle.zoneSave(hall?Castle.zoneOf(hall):CASTLE.trunkZone); /* back.room＝地圖上這一間歇腳間（第 1 章起） */
@@ -217,7 +214,7 @@ class RestRoom{
       const p=tw.getValue(),hx=s.hero.x,t=p*ms;
       s.hp=Math.round(hp0+(s.maxhp-hp0)*p);s.mana=mp0+(mpMax-mp0)*p;s.drawHud();col.x=hx;
       if(t-last>(calm?200:55)){last=t; /* 水光從泉裡升起，繞進身體 */
-        s.fxBurst(x+Phaser.Math.Between(-60,60),GROUND_Y-REST_FONT_H*.5,{n:2,dir:Math.atan2(-120,hx-x),spread:.7,speed:[120,260],grav:-60,colors:[0xffffff,0xbfe0ff,0x7fc4ff],ttl:[520,900],scale:1.2,shrink:.4});
+        s.fxBurst(x+Phaser.Math.Between(-60,60),GROUND_Y+SPRING_WATER.rim,{n:2,dir:Math.atan2(-120,hx-x),spread:.7,speed:[120,260],grav:-60,colors:[0xffffff,0xbfe0ff,0x7fc4ff],ttl:[520,900],scale:1.2,shrink:.4});
         s.fxBurst(hx+Phaser.Math.Between(-30,30),GROUND_Y-6,{n:1,dir:-Math.PI/2,spread:.4,speed:[90,220],grav:-90,colors:[0xffffff,0xd9f0ff,0xffe2a0],ttl:[620,1100],scale:1.1,shrink:.5})}
     },onComplete:()=>{
       s.hp=s.maxhp;s.mana=mpMax;s.drawHud();this.flow=0;
@@ -238,10 +235,9 @@ class RestRoom{
   shimmer(time,dt){
     const s=this.s,wave=s.fxReduced?0:Math.sin(time/420),k=this.flow;
     this.pour=(this.pour||0)+(k-(this.pour||0))*Math.min(1,dt/160);
-    this.halo.setAlpha(.5+.1*wave+.35*this.pour).setScale(5+.3*wave+2*this.pour);this.beam.setAlpha(.2+.05*wave+.4*this.pour);
+    this.water.draw(time,this.pour);this.beam.setAlpha(.1+.03*wave+.45*this.pour);
     const y0=this.name.getData("y0"),want=s.heroMark?.kind&&s.nearDoor?.id==="font"?Math.min(y0,s.hero.body.bottom-226):y0;
     this.name.y+=(want-this.name.y)*Math.min(1,dt/90);
-    if(!s.fxReduced&&Math.random()<dt/260)s.fxBurst(REST_ROOM.font+Phaser.Math.Between(-70,70),GROUND_Y-REST_FONT_H*.45,{n:1,dir:-Math.PI/2,spread:.5,speed:[20,60],grav:-30,colors:[0xbfe0ff,0xffffff],ttl:[900,1700],scale:.8,shrink:.4,alpha:.7});
+    if(!s.fxReduced&&Math.random()<dt/260)s.fxBurst(REST_ROOM.font+Phaser.Math.Between(-70,70),GROUND_Y+SPRING_WATER.rim,{n:1,dir:-Math.PI/2,spread:.5,speed:[20,60],grav:-30,colors:[0xbfe0ff,0xffffff],ttl:[900,1700],scale:.8,shrink:.4,alpha:.7});
   }
 }
-const REST_FONT_H=216;

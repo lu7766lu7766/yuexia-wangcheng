@@ -40,7 +40,8 @@ const CastleMap=(()=>{
         if(!r.built)continue;
         const visited=seen.has(r.id)||r.id===cur,guard=r.kind==="guard"||r.kind==="boss"||!!r.bossId;
         const beaten=guard&&beatenRoom(z,r);
-        rooms[r.id]={key:r.id,zone:z.id,zoneName:z.name,name:r.name,kind:r.kind,g:r.grid,open,visited,
+        rooms[r.id]={key:r.id,zone:z.id,zoneName:z.name,name:r.name,kind:r.kind,g:r.grid,open,visited,trod:Castle.trodOf(save,r.id), /* null＝整間都走過 */
+         
           chest:(visited||relic&&open)&&r.chests.some(c=>!chests.has(c)),rest:r.kind==="rest"||!!r.restId,
           echo:r.echoId||"",echoOn:!!r.echoId&&cw.echoes.includes(r.echoId),guard,beaten};
         list.push(rooms[r.id]);
@@ -127,7 +128,7 @@ const CastleMap=(()=>{
   }
   function roomInfo(r){
     const bits=[roomTitle(r)];
-    if(!r.visited)bits.push("還沒去過");
+    if(!r.visited)bits.push("還沒去過");else if(r.trod)bits.push("還有角落沒走到");
     if(r.rest)bits.push("有歇腳間");
     if(r.guard)bits.push(r.beaten?"守衛已打贏":"守衛在這裡");
     if(r.chest)bits.push("還有寶箱沒拿");
@@ -182,7 +183,7 @@ const CastleMap=(()=>{
         seenPair.add(pk.key);
         const n=(pairCount.get(pk.base)||0)+1;pairCount.set(pk.base,n);
         const id=n===1?pk.base:pk.base+"#"+n;
-        const both=b.visited,s=seam(a.g,b.g);
+        const both=b.visited,s=seam(a.g,b.g),dark=!Castle.trodExit(a.trod,a.key,op)&&!(both&&backOp&&Castle.trodExit(b.trod,b.key,backOp)); /* 還沒走到這個口 */
         let from=a,to=b,opF=op,opT=backOp,oneWay=false,arriveOnly=false,arriveEnd="",openDir=0,state="open";
         if(!both){
           /* 只走過 a：不讀 b 的鎖或秘密，避免洩漏沒去過的地方 */
@@ -230,7 +231,7 @@ const CastleMap=(()=>{
         const high=isHighExit(opF)||(both&&isHighExit(opT));
         const opY=Number.isFinite(opF.y)?opF.y:both&&Number.isFinite(opT?.y)?opT.y:null;
         const realSeam=seam(from.g,to.g);
-        out.set(id,{id,a:from,b:to,op:opF,opBack:both?opT:null,oneWay,arriveOnly,arriveEnd,openDir,both,seam:realSeam,passKind,state,forms,shortcut,high,opY,dir:opF.dir||""});
+        out.set(id,{id,a:from,b:to,op:opF,opBack:both?opT:null,oneWay,arriveOnly,arriveEnd,openDir,both,seam:realSeam,passKind,state,forms,shortcut,high,opY,dark,dir:opF.dir||""});
       }
     }
     return [...out.values()];
@@ -292,6 +293,15 @@ const CastleMap=(()=>{
   /* 通路走線：castle-map-route.js */
   const { routeFarCorridors } = CastleMapRoute({ seam, CW, CH, rect });
 
+  /* 走過的格子；貼著房間外框的那幾邊多留一點，外框的線才不會被切掉 */
+  function cells(t,b,out){
+    let html="";const w=b.w/t.c,h=b.h/t.r,f=v=>v.toFixed(1);
+    for(let y=0;y<t.r;y++)for(let x=0;x<t.c;x++)if(t.m>>(y*t.c+x)&1){
+      const x1=b.x+x*w-(x?.2:out),x2=b.x+(x+1)*w+(x<t.c-1?.2:out),y1=b.y+y*h-(y?.2:out),y2=b.y+(y+1)*h+(y<t.r-1?.2:out);
+      html+=`<rect x="${f(x1)}" y="${f(y1)}" width="${f(x2-x1)}" height="${f(y2-y1)}"/>`;
+    }
+    return html;
+  }
   function drawRoom(r,m,zone){
     const b=rect(r.g),cx=b.x+b.w/2,cy=b.y+b.h/2,here=r.key===m.cur;
     const short=r.name.split("・").pop(),named=short.length*9.4<=b.w-4;
@@ -311,8 +321,9 @@ const CastleMap=(()=>{
     const at=here&&(heroAt(r.key)||{x:.5,y:1}),hx=at&&b.x+9+at.x*(b.w-18),hy=at&&b.y+9+at.y*(b.h-18);
     const me=at?`<circle class="cm-pulse" cx="${hx}" cy="${hy}" r="11"/>`+icon("here",hx,hy,19):"";
     return `<g class="cm-room${here?" is-here":""}" data-room="${r.key}" data-zone="${r.zone}" data-state="visited" tabindex="0" role="img" aria-label="${esc(roomInfo(r))}${here?"　目前位置":""}">
-      <rect class="cm-floor" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4" fill="${zone.color}"/>
-      <rect class="cm-inner" x="${b.x+3}" y="${b.y+3}" width="${b.w-6}" height="${b.h-6}" rx="2"/>
+      ${r.trod?`<clipPath id="cm-lit-${r.key}">${cells(r.trod,b,3)}</clipPath><rect class="cm-dark" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4"/>`:""}
+      <g${r.trod?` clip-path="url(#cm-lit-${r.key})"`:""}><rect class="cm-floor" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4" fill="${zone.color}"/>
+      <rect class="cm-inner" x="${b.x+3}" y="${b.y+3}" width="${b.w-6}" height="${b.h-6}" rx="2"/></g>
       ${named&&rows<2&&(r.open||here)?`<text class="cm-name" style="--max:${((b.w-3)/short.length).toFixed(1)}px" x="${cx}" y="${b.y+b.h-7}">${esc(short)}</text>`:""}${icons}${me}</g>`;
   }
   function linkAttrs(l,kind){
@@ -444,7 +455,7 @@ const CastleMap=(()=>{
     const seen=Object.values(m.rooms).filter(r=>r.visited),spot=goalSpot(m,list);
     const flag=spot?`<g class="cm-goal-spot" data-goal="${m.goal}"><circle cx="${spot.x*CW}" cy="${spot.y*CH}" r="10"/>${icon("goal",spot.x*CW,spot.y*CH,15,"cm-bob")}</g>`:"";
     const adj=[],far=[];
-    for(const l of list)(l.seam?adj:far).push(l);
+    for(const l of list)if(!l.dark)(l.seam?adj:far).push(l);
     return `<defs><radialGradient id="cm-mist"><stop offset="0" stop-color="#cfd9f4" stop-opacity=".62"/><stop offset=".6" stop-color="#a9b7dc" stop-opacity=".34"/><stop offset="1" stop-color="#8ea4d8" stop-opacity="0"/></radialGradient></defs>`
       +`<g class="cm-pan">`
       +far.map(l=>drawLink(l,color(l.a.zone),routes.get(l.id))).join("")

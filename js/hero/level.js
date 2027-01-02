@@ -8,8 +8,12 @@ const MOB_XP={imp:[1,8],skeleton:[1,10],grimoire:[3,12],gargoyle:[5,16],boneguar
 function heroNeed(lv){return 25+15*(lv-1)}
 /* 生命與攻擊（普攻、魔法、武器附傷）每級各 +2%；其他數值不隨等級變 */
 function levelMul(lv){return 1+HERO_LEVEL.step*(lv-1)}
-/* 等級上限跟著點亮的房間提高；已經練到的等級不會倒扣 */
-function heroCap(lit,lv=1){return Math.max(lv,Math.min(HERO_LEVEL.max,HERO_LEVEL.cap0+HERO_LEVEL.capRoom*lit))}
+/* 等級上限：打贏一區的守衛 +3；還沒打贏的區，機關解開三分之一先 +1、三分之二先 +2（打贏時補足成 +3）。
+   使用者 2027-01-02：「卡 Lv 5，說多探索就開放，實際也沒有開」。已經練到的等級不會倒扣。steps＝還沒打贏的區先給的級數 */
+function heroCap(lit,lv=1,steps=0){return Math.max(lv,Math.min(HERO_LEVEL.max,HERO_LEVEL.cap0+HERO_LEVEL.capRoom*lit+steps))}
+const capStep=(done,total)=>total?Math.min(HERO_LEVEL.capRoom-1,Math.floor(done*HERO_LEVEL.capRoom/total)):0;
+/* 再解開幾間機關上限會再 +1；0＝要打贏守衛 */
+const capLeft=(done,total)=>{const now=capStep(done,total);return now>=HERO_LEVEL.capRoom-1?0:Math.ceil((now+1)*total/HERO_LEVEL.capRoom)-done};
 /* 就地修正，S.hero 與班級裡的那一份才會是同一個 */
 function validHero(v){
  const h=v!==null&&typeof v==="object"&&!Array.isArray(v)?v:{},whole=n=>Number.isFinite(+n)?Math.floor(+n):0;
@@ -42,12 +46,23 @@ const ELITES={
  grimoire:{name:"咒彈魔書",move:"bolt",wind:550,rest:300,wait:2600,near:120,far:430,color:0xc07bff,css:"#e2c2ff"},
  boneguard:{name:"玄岩石骨兵",color:0xffb84d,css:"#ffd38a"},
  rollbug:{name:"黑曜滾石蟲",color:0xf6a266,css:"#ffcfaa"}};
-const ELITE_RULE={size:1.15,leash:300,door:100,slash:140,slashHigh:74,dash:320,dashSpeed:620,dashHigh:74,dive:240,diveHalf:78,diveHigh:70,lock:200,bolt:230,mana:4};
+const ELITE_RULE={size:1.32,leash:300,door:100,slash:140,slashHigh:74,dash:320,dashSpeed:620,dashHigh:74,dive:240,diveHalf:78,diveHigh:70,lock:200,bolt:230,mana:4};
 /* ---- 接上存檔 ---- */
 /* 測試期間可直接切等級試用（另外存，不改真正練到的等級） */
 function trialHeroLv(){return TRIAL.on&&HERO_LEVEL.trial.includes(S.trialHeroLv)?S.trialHeroLv:0}
 function heroLv(){return trialHeroLv()||S.hero.lv}
-function heroCapNow(){return heroCap(validLit(S.lit).length,S.hero.lv)}
+/* 還沒打贏守衛的各區：機關解開幾間、總共幾間 */
+function capZones(){
+ if(typeof Castle==="undefined"||typeof ZONES==="undefined")return [];
+ const lit=validLit(S.lit),world=Castle.world().zones;
+ return ROOMS.filter(r=>!lit.includes(r.id)).map(r=>{
+  const z=Castle.zoneByStage(r.id),flags=[...new Set(Object.keys(z?.rooms||{}).map(k=>ZONES.rooms[k]?.solve).filter(Boolean))],solved=world[z?.id]?.solved||[];
+  return {id:z?.id,name:r.name,done:flags.filter(f=>solved.includes(f)).length,total:flags.length}})}
+function heroCapNow(){return heroCap(validLit(S.lit).length,S.hero.lv,capZones().reduce((n,z)=>n+capStep(z.done,z.total),0))}
+/* 上限到了要怎麼再往上：說清楚差幾間 */
+function capHint(){
+ const list=capZones().filter(z=>z.total),here=battleScene?.quest?.zoneId,z=list.find(z=>z.id===here)||list.find(z=>z.done)||list[0],n=z?capLeft(z.done,z.total):0;
+ return !z?"":n?"在「"+z.name+"」再解開 "+n+" 間機關，就能繼續升級。":"打贏「"+z.name+"」的守衛，就能繼續升級。"}
 function heroMaxHp(gear,job=S.job){return Math.round(JOBS[job].hp*gear.hp*levelMul(heroLv()))+(typeof roomHpBonus==="function"?roomHpBonus():0)}
 /* 得到戰鬥經驗。回傳升到第幾級，沒升級是 0；試用等級時不累積 */
 function gainHeroXp(n){
@@ -60,7 +75,7 @@ function heroBar(){
  const t=trialHeroLv(),h=S.hero,need=heroNeed(h.lv),cap=heroCapNow();
  if(t)return {pct:100,text:"Lv "+t+"　試用中",lv:t};
  if(h.lv>=HERO_LEVEL.max)return {pct:100,text:"Lv "+h.lv+"　滿級",lv:h.lv};
- return {pct:Math.floor(h.xp/need*100),text:"Lv "+h.lv+"　"+(h.lv>=cap&&h.xp>=need-1?"打贏守衛再升級":h.xp+" / "+need),lv:h.lv}}
+ return {pct:Math.floor(h.xp/need*100),text:"Lv "+h.lv+"　"+(h.lv>=cap&&h.xp>=need-1?"已到上限":h.xp+" / "+need),lv:h.lv}}
 /* ===== 戰鬥場景（併入 BattleScene.prototype） ===== */
 const LEVEL_SCENE={
   levelSceneInit(){this.lvMul=levelMul(heroLv());this.eliteG=null;this.eliteDrawn=false;this.eliteTold=false;this.capTold=false;this.breaking=false},
@@ -90,10 +105,17 @@ const LEVEL_SCENE={
     }
     this.earnXp(Math.round(mobXp(m.getData("kind"),lv,!!m.elite)*(1+this.gear.xp)),m.x,m.y-124);
   },
+  /* 解開機關之後：上限提高就說一聲；經驗早就存滿的當場升級 */
+  capCheck(){
+    const cap=heroCapNow(),was=this.capSeen??cap;this.capSeen=cap;
+    if(cap<=was||trialHeroLv())return;
+    this.capTold=false;this.floatText(this.hero.x,this.hero.y-158,"等級上限提高到 Lv "+cap,"#ffe694",24);
+    if(S.hero.lv<cap&&S.hero.xp>=heroNeed(S.hero.lv)-1)gainHeroXp(1);save();
+  },
   earnXp(n,x,y){
     if(trialHeroLv()||S.hero.lv>=HERO_LEVEL.max)return;
     const h=S.hero,full=h.lv>=heroCapNow()&&h.xp>=heroNeed(h.lv)-1;
-    if(full){if(!this.capTold){this.capTold=true;setMsg("目前最高 Lv "+h.lv+"。打贏這一區的守衛，就能繼續升級。")}return}
+    if(full){if(!this.capTold){this.capTold=true;setMsg("目前最高 Lv "+h.lv+"。"+capHint())}return}
     this.floatText(x,y,"+"+n+" 經驗","#9fdcff",n>=20?21:17);
     gainHeroXp(n);save();
   },

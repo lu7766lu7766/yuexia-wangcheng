@@ -119,7 +119,7 @@ test('v66 等級上限跟著點亮的房間；點亮房間有經驗、只給一�
     awardRoom(ROOMS[0]); out.again = [S.hero.lv, S.hero.xp];
     return out;
   });
-  assert.deepEqual(r.full, [5, 84, 'Lv 5　打贏守衛再升級']);
+  assert.deepEqual(r.full, [5, 84, 'Lv 5　已到上限']);
   assert.match(r.told[0], /目前最高 Lv 5/); assert.equal(r.told[1], 84);
   assert.deepEqual(r.room.slice(0, 2), [6, 37]); assert.match(r.room[2], /升到 Lv 6/);
   assert.deepEqual(r.again, [6, 37]);
@@ -276,7 +276,7 @@ test('v66 戰鬥畫面只有等級、沒有 EXP 字樣；課堂 EXP 留在老師
   });
   assert.match(r.hud, /Lv 5　40 \/ 85/); assert.doesNotMatch(r.hud, /EXP/);
   assert.equal(r.bar, '47%'); assert.equal(r.tool, 'EXP 12（12 / 20）');
-  assert.match(r.pane, /還能再存 44 經驗；目前最高 Lv 5，打贏這一區的守衛可到 Lv 8/); assert.deepEqual([r.on, r.btn, r.live], [1, 6, 0]);
+  assert.match(r.pane, /還能再存 44 經驗；目前最高 Lv 5。在「城門」再解開 \d+ 間機關，就能繼續升級/); assert.deepEqual([r.on, r.btn, r.live], [1, 6, 0]);
 });
 
 test('v66 獎勵戰中從工具頁匯入別職存檔，關掉工具頁就換成新角色與新等級', { timeout: 90000 }, async t => {

@@ -455,7 +455,7 @@ function openTools(view){Talents.armed=0; /* 上次按了一下沒確定的，�
  $("view-map").classList.toggle("hidden",view!=="map");
  $("view-tools").classList.toggle("hidden",view!=="tools");
  $("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");
- if(view==="map"){setBg("map");renderMap()}}
+ if(view==="status")Status.render();if(view==="map"){setBg("map");renderMap()}}
 function closeTools(){const notice=roomExitNotice();if(notice)setMsg(notice);showScreen("scr-game");$("topbar").classList.add("hidden");setBg("battle");resumeExplore();refreshChar();requestAnimationFrame(()=>refreshScale())}
 function showMap(){$("courseMsg").textContent=roomExitNotice();pauseExplore();showMain();mainTab("map");$("equip").classList.add("hidden");setBg("map");$("view-map").classList.remove("hidden");$("view-room").classList.add("hidden");$("view-boss").classList.add("hidden");$("view-tools").classList.add("hidden");renderMap()}
 let roomLessonMode="teacher"; /* 只有教師版能選「教師帶領」；學生版一律自己闖關 */

@@ -20,6 +20,8 @@
 <link rel="stylesheet" href="css/style-stage.css?v=98.3">
 <link rel="stylesheet" href="css/style-menus.css?v=98.3">
 <link rel="stylesheet" href="css/style-guard.css?v=98.3">
+<link rel="stylesheet" href="css/job-panel.css?v=98.3">
+<link rel="stylesheet" href="css/status.css?v=98.3">
 <link rel="stylesheet" href="css/style-quest.css?v=98.3">
 <link rel="stylesheet" href="assets/hd94/ui/art.css?v=98.3">
 <link rel="stylesheet" href="css/ui-v94.css?v=98.3">
@@ -258,6 +260,7 @@ if ("serviceWorker" in navigator) {
    <button type="button" data-ico="resume" id="menuResume" class="primary" onclick="closeMenu()">繼續遊戲</button>
    <button type="button" data-ico="save" id="menuSave" onclick="menuGo(()=>openSlots('save'))">存檔</button>
    <button type="button" data-ico="equip" onclick="menuGo(()=>openTools('equip'))">裝備</button>
+   <button type="button" data-ico="exp" id="menuStatus" onclick="menuGo(()=>openTools('status'))">狀態</button>
    <button type="button" data-ico="map" onclick="menuGo(()=>openTools('map'))">地圖</button>
    <button type="button" data-ico="clue" onclick="menuGo(()=>{openTools('tools');toolsTab('clues')})">線索</button>
    <button type="button" data-ico="settings" id="menuSystem" class="in-boss" onclick="menuPage('sys')">系統</button>
@@ -354,15 +357,14 @@ if ("serviceWorker" in navigator) {
 <!-- 換職業：在歇腳間的月光泉隨時可以換 -->
 <div id="jobPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="jobTitle">
  <div class="help-card job-swap">
-  <h2 id="jobTitle"><span class="dia" aria-hidden="true"></span> 要換職業嗎？</h2>
-  <p id="jobNow"></p>
+  <div class="job-head"><h2 id="jobTitle"><span class="dia" aria-hidden="true"></span> 要換職業嗎？</h2>
+  <p id="jobNow"></p></div>
   <div id="jobCards" class="job-cards" role="group" aria-label="三個職業"></div>
   <div class="job-foot">
    <span class="job-sex" role="group" aria-label="外觀"><button type="button" id="jobMale" onclick="pickSwapGender('男版')">男</button><button type="button" id="jobFemale" onclick="pickSwapGender('女版')">女</button></span>
    <button type="button" id="jobStay" onclick="closeJobPanel()">維持現在的職業</button>
    <button type="button" id="jobGo" class="primary" onclick="swapJob()">換職業</button>
   </div>
-  <p class="job-note">換了隨時能再換回來，回歇腳間的月光泉就行。</p>
  </div>
 </div>
 
@@ -483,11 +485,13 @@ if ("serviceWorker" in navigator) {
 <button id="bossTab" data-main-tab="boss" onclick="showBoss()">Boss</button>
 <button class="teacher-only" data-main-tab="tools" onclick="openTools('tools')">命運骰／EXP</button>
 <button data-main-tab="equip" onclick="openTools('equip')">裝備</button>
+<button data-main-tab="status" onclick="openTools('status')">狀態</button>
 </nav>
 <p class="char-actions"><button onclick="closeTools()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.4 2.1 L2 6 L8.4 9.9 Q9 10.3 9 9.5 L9 2.5 Q9 1.7 8.4 2.1Z" fill="currentColor"/></svg> 回到城堡探索</button>
 <button class="teacher-only" onclick="exportCSV()">匯出CSV</button></p></div>
 <p id="courseMsg" role="status"></p>
 <div class="gear-view hidden" id="equip"></div>
+<div id="view-status" aria-label="狀態"></div>
 
 <div id="view-map" class="hidden"><p id="mapStory" class="story-goal"></p><div class="map-head"><h2><span class="dia" aria-hidden="true"></span><span id="cmTitle"> 城堡地圖｜序曲・月下信使驛站</span></h2><button type="button" id="proofOpen" onclick="openProof()">冒險證明</button></div><p id="mapMeta" class="map-meta"></p><div class="map" id="map"></div>
 <p class="small map-hint">點房間或走到門口按上進關，打贏守衛點亮；石骨迴廊需信使之印。</p><p id="bossMapStatus" class="small"></p></div>
@@ -609,6 +613,7 @@ if ("serviceWorker" in navigator) {
 <script src="js/audio/game-audio.js?v=98.3"></script>
 <script src="js/ui/game-ui.js?v=98.3"></script>
 <script src="js/hero/game-equip.js?v=98.3"></script>
+<script src="js/hero/doll.js?v=98.3"></script>
 <script src="js/core/boot-wait.js?v=98.3"></script>
 <script src="js/core/game-class.js?v=98.3"></script>
 <script src="js/hero/game-hero.js?v=98.3"></script>
@@ -639,9 +644,11 @@ if ("serviceWorker" in navigator) {
 <script src="js/foes/quest-ui.js?v=98.3" data-part></script>
 <script src="js/foes/quest.js?v=98.3"></script>
 <script src="js/rooms/castle.js?v=98.3"></script>
+<script src="js/rooms/castle-trod.js?v=98.3" data-part></script>
 <script src="js/rooms/castle-save.js?v=98.3" data-part></script>
 <script src="js/rooms/castle-textures.js?v=98.3" data-part></script>
 <script src="js/puzzles/carry.js?v=98.3"></script>
+<script src="js/rooms/spring-water.js?v=98.3"></script>
 <script src="js/rooms/spring.js?v=98.3"></script>
 <script src="js/core/safearea.js?v=98.3"></script>
 <script src="js/rooms/zones.js?v=98.3"></script>
@@ -730,6 +737,7 @@ if ("serviceWorker" in navigator) {
 <script src="js/rooms/castle-map.js?v=98.3"></script>
 <script src="js/ui/proof.js?v=98.3"></script>
 <script src="js/hero/jobs.js?v=98.3"></script>
+<script src="js/ui/status.js?v=98.3"></script>
 <script src="js/core/world.js?v=98.3"></script>
 <script src="js/core/scene.js?v=98.3"></script>
 <script src="js/story/intro.js?v=98.3"></script>
@@ -752,6 +760,8 @@ if ("serviceWorker" in navigator) {
 <script src="js/ui/ui-v97.js?v=98.3"></script>
 <script src="js/ui/menu-nav.js?v=98.3"></script>
 <script src="js/hero/treasure.js?v=98.3"></script>
+<script src="js/foes/elite.js?v=98.3"></script>
+<script src="js/hero/drops-stay.js?v=98.3"></script>
 <script src="js/core/playtime.js?v=98.3"></script>
 <script src="js/ui/cloud-entry.js?v=98.3" data-lazy="js/core/cloud-config.js js/core/cloud-plan.js js/core/cloud.js js/ui/cloud-ui.js"></script>
 <script src="pwa.js?v=98.3"></script>

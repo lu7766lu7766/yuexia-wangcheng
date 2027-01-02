@@ -16,6 +16,9 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
           im.setOrigin(0,0).setPosition(0,0).setScale(Math.max(1,1290/im.width));
           const over=im.displayWidth-1170,sf=scroll>0?Math.min(1,over/scroll):0;
           im.setScrollFactor(sf,0);im.x=s.padL?-s.padL*sf:-(over-sf*scroll)/2;
+        }else if(d.bgPin){ /* 圖上有東西要對準房間裡的位置（月光泉）：跟著場景走、不做視差。at＝那個東西在圖上的橫向比例，x＝要對到哪裡。房間外面有石牆擋著，不必鋪到那裡 */
+          const {at,x}=d.bgPin,W=im.width;
+          im.setScale(Math.max(1290/W,(GROUND_Y+under)/im.height));im.x=x-at*im.displayWidth;
         }else{
           im.setScale(Math.max(1290/im.width,(GROUND_Y+under)/im.height));
           const over=im.displayWidth-1170;

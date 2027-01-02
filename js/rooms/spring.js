@@ -2,7 +2,7 @@
 /* v95 歇腳間變成普通房間：跳進地板的缺口就到，踩著左邊的石台跳回去，不換場景、不搭籠子。
    這裡只有「月光泉」這個零件；血魔補滿、存檔、開選單的演出沿用 world.js 的 RestRoom（沒開大地圖的長廊模式還在用它）。
    載入順序：zones.js 之前（房間資料要用 springRoom）。 */
-const SPRING_ART={"rest-bg-room":"assets/hd95/rest-room.webp","rest-bg-font":"assets/hd80/rest-font.webp"}; /* 名字帶 -bg-：離開歇腳間就會收掉 */
+const SPRING_ART={"rest-bg-room":"assets/hd98/rest/moon-spring.webp"}; /* 名字帶 -bg-：離開歇腳間就會收掉 */
 const SPRING_STEPS=[{x1:175,x2:355,top:360},{x1:60,x2:235,top:250},{x1:170,x2:350,top:140}]; /* 跟骸骨前廳同一套三階，頂口在 x285 */
 /* 大地圖上的歇腳間；沒開大地圖時是空的（照舊走 enterRest） */
 const isSpringRoom=key=>castleOn()&&!!ZONES.rooms[key]?.spring;
@@ -15,7 +15,7 @@ function springRoomOf(back){
   return Object.keys(ZONES.rooms).find(k=>ZONES.rooms[k].spring&&ZONES.rooms[k].restBack?.zone===back?.zone)||"rest";
 }
 /* 房間資料：各區只要寫 springRoom({restBack:…}) */
-const springRoom=o=>({name:"歇腳間",width:1170,ledge:"stone",bg:"rest-bg-room",bgBase:4,gaps:[],platforms:[],hints:[],bgm:"explore",
+const springRoom=o=>({name:"歇腳間",width:1170,ledge:"stone",bg:"rest-bg-room",bgBase:4,bgPin:SPRING_WATER.pin,gaps:[],platforms:[],hints:[],bgm:"explore",
   steps:SPRING_STEPS.map(p=>({...p})),spring:true,things:[{type:"spring",id:"spring",x:585}],
   goal:"目標：在月光泉歇一會",intro:()=>"在月光泉前"+useHint()+"休息。踩著左邊的石台可以跳回去。",...o});
 
@@ -32,14 +32,11 @@ function springOut(room){
 function springPart(room,d){
   const s=room.s,x=d.x,B=d.base,add=Phaser.BlendModes.ADD;
   const glow=(px,py,c,k,z)=>s.add.image(px,py,"dress-glow").setBlendMode(add).setTint(c).setScale(k).setDepth(z);
-  s.add.ellipse(x,B+5,250,18,0x000000,.45).setDepth(3);
-  if(s.textures.exists("rest-bg-font")){const im=s.add.image(x,B+8,"rest-bg-font").setOrigin(.5,1).setDepth(6.6);im.setScale(REST_FONT_H/im.height)}
-  else{const g=s.add.graphics().setDepth(6.6);g.fillStyle(0x3b4060,1).fillRect(x-90,B-60,180,64).fillStyle(0x8fd0ff,1).fillEllipse(x,B-60,160,26)}
   /* 演出和選單借用 RestRoom 的做法，只換掉「記在哪一間」 */
   const t=Object.create(RestRoom.prototype);
   Object.assign(t,{s,flow:0,r:130,data:room.data,
-    halo:glow(x,B-REST_FONT_H*.62,0x9fd0ff,5,6.5),beam:glow(x,B-230,0xbfe0ff,1,6.3).setScale(3.4,9),
-    name:room.plate(x,B-REST_FONT_H-24,"月光泉"),
+    water:springWater(s,x,B,room._bgImg),beam:glow(x,B-230,0xbfe0ff,1,1.5).setScale(3.4,9),
+    name:room.plate(x,B+SPRING_WATER.nameY*springScale(room._bgImg),"月光泉"),
     mark:()=>s.hp<s.maxhp||s.mana<(s.maxMana||100)?"new":"seen",
     use:()=>t.drink(),
     drunk(){

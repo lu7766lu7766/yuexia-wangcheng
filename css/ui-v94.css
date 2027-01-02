@@ -309,7 +309,7 @@ button:active{transition:none}
 }
 
 /* 只在裝備頁放大（地圖頁的高度是照原本那一列算的） */
-body[data-input="touch"][data-tab="equip"] #charCard .main-tabs button,body[data-input="touch"][data-tab="equip"] #charCard .char-actions button{min-height:44px}
+body[data-input="touch"]:is([data-tab="equip"],[data-tab="status"]) #charCard .main-tabs button,body[data-input="touch"]:is([data-tab="equip"],[data-tab="status"]) #charCard .char-actions button{min-height:44px}
 
 /* ---------- 設定分頁 ---------- */
 .ui-tabs{display:flex;gap:6px;justify-content:center;flex:0 0 auto;margin:0 0 8px}

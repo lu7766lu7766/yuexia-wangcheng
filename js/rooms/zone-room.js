@@ -29,7 +29,7 @@ class ZoneRoom{
     this.buildOpenWalls();Passage.attach(this);AudioSfx.prepare(S.job,zoneSounds(this.zoneId)); /* 這一區自己的機關音效 */
     if(data.carry&&typeof Carry!=="undefined")Carry.load(s); /* 這一房有東西可抱：先抓抱姿圖 */
     if(typeof FOE_ART!=="undefined")s.readyFoes(roomFoes(key)); /* 房裡的演出（偷信鬼）在怪出場前就要用到 */
-    const w=zoneWorld(this.zoneId),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first)w.seen.push(key);
+    const w=zoneWorld(this.zoneId),first=!w.seen.includes(key);w.here=key;w.safe=s.cfg.at||"";if(first){w.seen.push(key);if(typeof Castle!=="undefined")Castle.trodStart(w,key)}
     /* v84 一般換房節流存檔；首次進房／關鍵事件維持立即存 */
     if(typeof Castle!=="undefined"&&opts.edge&&!first){
       const cw=Castle.world();cw.zone=this.zoneId;cw.room=key;cw.entry=s.cfg.at||"";
@@ -342,7 +342,7 @@ class ZoneRoom{
   tried(flag){if(!this.done(flag))this.logOf(flag).tries++} /* 嘗試不算進展：亂敲的人一樣等得到提示 */
   solve(flag){
     if(this.done(flag))return;
-    zoneWorld(this.zoneId).solved.push(flag);save(true);this.idle=0;this.hint=0;
+    this.s.capSeen=heroCapNow();zoneWorld(this.zoneId).solved.push(flag);save(true);this.idle=0;this.hint=0;this.s.capCheck();
     playCue("quiz-ok");this.impact(90);
     for(const t of this.things)t.solved?.(flag);
     if(this.phase==="puzzle"&&!this.puzzleOpen){this.phase="explore";this.say0(this.data.doneText)}

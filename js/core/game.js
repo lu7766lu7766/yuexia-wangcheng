@@ -239,7 +239,7 @@ function validWorld(w,zoneId){
   const z=Castle.zone(zoneId||"pro-01");
   if(z){
    const zs=Castle.validZoneSave(w,z.id);
-   return {here:zs.here,safe:zs.safe,solved:zs.solved,keys:zs.keys,chests:zs.chests,short:zs.short,seen:zs.seen,log:zs.log,...(zs.puzzle&&{puzzle:zs.puzzle})};
+   return {here:zs.here,safe:zs.safe,solved:zs.solved,keys:zs.keys,chests:zs.chests,short:zs.short,seen:zs.seen,log:zs.log,...(zs.puzzle&&{puzzle:zs.puzzle}),...(zs.trod&&{trod:zs.trod})};
   }
  }
  w=isRecord(w)?w:{};
@@ -249,7 +249,7 @@ function validWorld(w,zoneId){
  for(const [k,v] of Object.entries(isRecord(w.log)?w.log:{}))if(ok(k)&&isRecord(v))
   log[k]={tries:count(v.tries),hints:count(v.hints),...(typeof v.first==="boolean"?{first:v.first}:{})};
  return {here:id(w.here),safe:id(w.safe),solved:list(w.solved),keys:list(w.keys,zoneId&&zoneId!=="pro-01"?null:["drop","moon","bell"]),
-  chests:list(w.chests),short:list(w.short),seen:list(w.seen),log};
+  chests:list(w.chests),short:list(w.short),seen:list(w.seen),log,...(isRecord(w.trod)&&{trod:w.trod})};
 }
 function blankClass(){return{skipped:[],lit:[],exp:{},log:[],clues:[],boss:100,bossStages:[],used:[],seatMin:1,seatMax:40,equipment:[],bossSubmit:null,abilityVersion:ABILITY_VERSION,relics:emptyAbilities(),relicLevels:{wolf:1,mist:1,bat:1},moonShards:0,shardsCollected:[],bossShardGranted:false,bossSeen:[],jobPass:false,loot:freshLoot(),hero:validHero(),quest:validQuest(),study:validStudy(),hallChest:false,told:[]}}
 /* v82 學習紀錄（只存在這台裝置，給「冒險證明」看）：每關每頁第一次作答對不對、答錯幾次、敗北幾次；重打不覆蓋第一次。

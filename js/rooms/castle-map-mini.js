@@ -14,6 +14,8 @@ const CastleMapMini = ({ model, MINI, MW, MH, links, goalSpot, fit }) => {
   /* 人的位置每一格跟著走。房間比小地圖寬時，人走到邊上地圖就跟著捲 */
   function miniHere(room){
     const g=room.mapG,at=heroAt(room.key),r=model.last?.rooms[room.key];if(!g?.active||!room.miniPaint||!r)return;
+    const w=zoneWorld(room.zoneId);
+    if(r.trod&&Castle.trodStep(w,room.key,at,room.s.worldW-(room.s.worldL||0),room.trodRun||={})){r.trod=Castle.trodOf(w,room.key);if(!room.miniTween)room.miniPaint(room.miniC)}
     const dot=room.mapHere||=room.s.add.graphics().setScrollFactor(0).setDepth(49.05);
     const c=room.miniC,L=MINI.x+16,R=MINI.x+MINI.w-16,cx=MINI.x+MINI.w/2,cy=MINI.y+2+MINI.h/2;
     if(!at||!g.visible){dot.setVisible(false);return}
@@ -41,12 +43,20 @@ const CastleMapMini = ({ model, MINI, MW, MH, links, goalSpot, fit }) => {
         if(!r.visited&&r.open)continue;
         const b=box(r),here=r.key===m.cur;
         if(!r.open&&!r.visited){fill(b.x-1,b.y-1,b.w+2,b.h+2,0x8ea4d8,.34);continue}
-        fill(b.x,b.y,b.w,b.h,here?0xffe9a8:0xb9962f);
-        fill(b.x+1.5,b.y+1.5,b.w-3,b.h-3,here?0xf3c64a:Phaser.Display.Color.HexStringToColor(m.zones.find(z=>z.id===r.zone).color).color);
+        const rim=here?0xffe9a8:0xb9962f,floor=here?0xf3c64a:Phaser.Display.Color.HexStringToColor(m.zones.find(z=>z.id===r.zone).color).color,t=r.trod;
+        if(!t){fill(b.x,b.y,b.w,b.h,rim);fill(b.x+1.5,b.y+1.5,b.w-3,b.h-3,floor);continue}
+        /* 沒走到的角落只留暗暗的輪廓，走過的格子才亮 */
+        fill(b.x,b.y,b.w,b.h,0x3a4268);fill(b.x+1,b.y+1,b.w-2,b.h-2,0x10142c);
+        const w=b.w/t.c,h=b.h/t.r;
+        for(let y=0;y<t.r;y++)for(let x=0;x<t.c;x++)if(t.m>>(y*t.c+x)&1){
+          const x1=b.x+x*w,y1=b.y+y*h,l=x?0:1.5,u=y?0:1.5;
+          fill(x1,y1,w,h,rim);fill(x1+l,y1+u,w-l-(x<t.c-1?0:1.5),h-u-(y<t.r-1?0:1.5),floor);
+        }
       }
       const list=links(m),flag=(x,y)=>g.fillStyle(0xff6a4a,1).fillTriangle(x-2.6,y-3.6,x+3.8,y-1.4,x-2.6,y+.8).fillRect(x-3.2,y-3.6,1.2,7.4);
       const stateHex={open:0xf0cf7e,locked:0xf08c42,shortcut:0x66c9e0,form:0xc28cff,closed:0x8c98b8};
       for(const l of list){
+        if(l.dark)continue;
         const k=l.seam,sc=stateHex[l.state]||0xffe694;
         if(!k){
           /* 非相鄰開口（船、升降籠、遠距捷徑）：只在出發房邊上畫一個小記號，讓玩家知道這裡有路 */
