@@ -60,7 +60,7 @@ function heroBar(){
  const t=trialHeroLv(),h=S.hero,need=heroNeed(h.lv),cap=heroCapNow();
  if(t)return {pct:100,text:"Lv "+t+"　試用中",lv:t};
  if(h.lv>=HERO_LEVEL.max)return {pct:100,text:"Lv "+h.lv+"　滿級",lv:h.lv};
- return {pct:Math.floor(h.xp/need*100),text:"Lv "+h.lv+"　"+(h.lv>=cap&&h.xp>=need-1?"點亮下一間房再升級":h.xp+" / "+need),lv:h.lv}}
+ return {pct:Math.floor(h.xp/need*100),text:"Lv "+h.lv+"　"+(h.lv>=cap&&h.xp>=need-1?"打贏守衛再升級":h.xp+" / "+need),lv:h.lv}}
 /* ===== 戰鬥場景（併入 BattleScene.prototype） ===== */
 const LEVEL_SCENE={
   levelSceneInit(){this.lvMul=levelMul(heroLv());this.eliteG=null;this.eliteDrawn=false;this.eliteTold=false;this.capTold=false;this.breaking=false},
@@ -93,7 +93,7 @@ const LEVEL_SCENE={
   earnXp(n,x,y){
     if(trialHeroLv()||S.hero.lv>=HERO_LEVEL.max)return;
     const h=S.hero,full=h.lv>=heroCapNow()&&h.xp>=heroNeed(h.lv)-1;
-    if(full){if(!this.capTold){this.capTold=true;setMsg("目前最高 Lv "+h.lv+"。再點亮一間房，就能繼續升級。")}return}
+    if(full){if(!this.capTold){this.capTold=true;setMsg("目前最高 Lv "+h.lv+"。打贏這一區的守衛，就能繼續升級。")}return}
     this.floatText(x,y,"+"+n+" 經驗","#9fdcff",n>=20?21:17);
     gainHeroXp(n);save();
   },

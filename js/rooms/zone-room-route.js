@@ -329,6 +329,7 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
     return x;
   },
   bumped(w){
+    if(w.low)return; /* 矮牆跳得過去，碰到不用說什麼 */
     const s=this.s,now=s.time.now;
     if(w.isFog){if(now-this.toldAt>=1200){this.toldAt=now;this.say0(w.fog.reason())}return}
     if(w.solid&&!w.msg||now-this.toldAt<1500)return;

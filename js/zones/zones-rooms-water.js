@@ -1,10 +1,9 @@
 /* 城門・水道三房：水池、水閘與浮台的機關與房間資料。 */
 "use strict";
 Object.assign(ZONE_PARTS,{
-  /* 水池：full 滿／false 空。水面慢慢升降；dryAfter＝拿到那把鑰匙後水全部退掉 */
+  /* 水池（兩端的擋水石牆在 zone-weir.js）：full 滿／false 空。水面慢慢升降；dryAfter＝拿到那把鑰匙後水全部退掉 */
   pool(room,d){
     const s=room.s,color=d.color||"drop",c=ZONE_WATER[color],empty=GROUND_Y+14,front=s.add.graphics().setDepth(10.52),back=s.add.graphics().setDepth(2.6);
-    for(const x of [d.x1-12,d.x2-2])stoneSlab(s,x,GROUND_Y-16,14,16).setDepth(6).setTint(ZONE_STONE); /* 池邊石沿 */
     back.fillStyle(0x05070f,.55).fillRect(d.x1,GROUND_Y-12,d.x2-d.x1,12);
     back.lineStyle(2,c.pipe,.45).strokeRect(d.x1,GROUND_Y-12,d.x2-d.x1,12);
     const FY=d.floatY??ZONE_FLOAT,w=d.x2-d.x1,deep=GROUND_Y+8-FY,hex="#"+c.main.toString(16).padStart(6,"0");
@@ -17,7 +16,7 @@ Object.assign(ZONE_PARTS,{
       ctx.fillStyle=fade(0,0,0,deep,[[0,"rgba(0,0,0,0)"],[1,"rgba(2,6,14,.72)"]]);ctx.fillRect(0,0,256,deep);
       for(let i=0;i<44;i++){const y=3+(i*29%(deep-16)),x=i*67%240,len=6+i*11%18;ctx.fillStyle="rgba(220,240,255,"+(.34-y/deep*.26)+")";ctx.fillRect(x,y,len,1)}
     })).setOrigin(0,0).setTileScale(.5,.5).setAlpha(.86).setDepth(10.5);
-    const under=d.floatY?zoneSubmerged(room):null;
+    const under=d.floatY?zoneSubmerged(room):null,weirs=zoneWeirs(room,d,FY);
     const t={full:!!d.full,level:d.full?FY:empty,float:FY,x1:d.x1,x2:d.x2,
       set:(full,now)=>{if(t.full===full&&!now)return;t.full=full;if(now)t.level=full?FY:empty;else playSfx("dash")},
       dirty:()=>t.full!==!!d.full,
@@ -25,7 +24,7 @@ Object.assign(ZONE_PARTS,{
       solved:(flag,now)=>{if(now&&flag===room.data.solve)t.set(!(d.dryAfter&&zoneWorld().keys.includes(d.dryAfter))&&!!d.answer,true)},
       update:(time,dt)=>{
         if(d.dryAfter&&t.full&&zoneWorld().keys.includes(d.dryAfter))t.set(false);
-        const want=t.full?FY:empty,step=dt*.09;t.level+=Phaser.Math.Clamp(want-t.level,-step,step);
+        const want=t.full?FY:empty,step=dt*.09;t.level+=Phaser.Math.Clamp(want-t.level,-step,step);weirs(t.level,time);
         front.clear();const on=t.level<=GROUND_Y+4;water.setVisible(on);under?.(t);if(!on)return;
         water.y=t.level;const h=Math.max(1,GROUND_Y+8-t.level);if(Math.abs(water.height-h)>.5)water.setSize(w,h);
         water.tilePositionX=time*.012;water.tilePositionY=0;
@@ -37,6 +36,7 @@ Object.assign(ZONE_PARTS,{
         }
         for(let i=0;i<w/44;i++){const gx=d.x1+((i*47+time*.02)%(w-14)),a=.5+Math.sin(time/300+i*2)*.4;front.fillStyle(0xffffff,Math.max(0,a)*.6).fillRect(gx,t.level+5+i*13%20,9,1.5)}
       }};
+    weirs(t.level);
     return t;
   },
   /* 牆上的水管：顏色加圖案，從閥門接到它管的那一池 */
@@ -202,7 +202,7 @@ Object.assign(ZONES.rooms,{
     rule:room=>{if(!room.thing("pool").full&&room.thing("grate").open)room.solve("water1")},
     things:[
       {type:"door",id:"back",x:90,to:"court",at:"water",label:"回前庭"},
-      {type:"lamp",id:"lamp",x:905},
+      {type:"lamp",id:"lamp",x:930},
       {type:"pipe",id:"pipe",color:"drop",points:[[300,390],[300,200],[500,200],[500,456]],badge:[400,200]},
       {type:"valve",id:"valve",x:300,color:"drop",pools:["pool"]},
       {type:"pool",id:"pool",x1:420,x2:860,full:true,answer:false},
@@ -240,13 +240,13 @@ Object.assign(ZONES.rooms,{
       {at:120,text:"排左池，把箱子敲到右邊的卡槽，再注滿右池。",glow:"crate",demo:"crate"}],
     things:[
       {type:"door",id:"back",x:90,to:"water2",at:"next",label:"回上一間"},
-      {type:"lamp",id:"lamp",x:320},
+      {type:"lamp",id:"lamp",x:165},
       {type:"pipe",id:"pipeL",color:"sun",points:[[240,390],[240,205],[375,205],[375,456]],badge:[307,205]},
       {type:"pipe",id:"pipeR",color:"drop",points:[[858,390],[858,205],[790,205],[790,456]],badge:[824,205]},
       {type:"valve",id:"gold",x:240,color:"sun",pools:["left"]},
-      {type:"pool",id:"left",x1:345,x2:535,color:"sun",full:true,answer:false,dryAfter:"drop"},
+      {type:"pool",id:"left",x1:345,x2:526,color:"sun",full:true,answer:false,dryAfter:"drop"},
       {type:"sluice",id:"sluice",x:598},
-      {type:"pool",id:"right",x1:662,x2:812,full:false,answer:true,dryAfter:"drop"},
+      {type:"pool",id:"right",x1:670,x2:802,full:false,answer:true,dryAfter:"drop"},
       {type:"crate",id:"crate",slots:[430,598,737],pools:["left",null,"right"],start:0,goal:2,answer:2,solveWhen:"float"},
       {type:"plate",id:"plate",x:737,crate:"crate",pool:"right",slot:2},
       {type:"valve",id:"blue",x:858,color:"drop",pools:["right"]},
