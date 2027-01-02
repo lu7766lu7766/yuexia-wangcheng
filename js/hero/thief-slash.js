@@ -126,7 +126,8 @@ const THIEF_SCENE={
       if(w.texture.key!==key)w.setTexture(key);
     }
     w.setScale(base*t.l,base*thick).setFlipY(t.s<0);
-    if(t.s<0&&!v.isTinted)w.setTint(0xc4ccd6); /* 翻到背面暗一點 */
+    const hurt=v.isTinted&&v.tintTopLeft!==this.quest?.roomLight?.tint; /* 燈光染的顏色不算受傷 */
+    if(t.s<0&&!hurt)w.setTint(0xc4ccd6); /* 翻到背面暗一點 */
     const E=this.weaponEdges;
     if(!E)return;
     if(!w.visible||turned<.06){this.hideWeaponEdges();return}
@@ -134,8 +135,8 @@ const THIEF_SCENE={
     if(ny>0){nx=-nx;ny=-ny} /* 亮刃朝上、刀背厚度朝下 */
     const copy=(im,dist,depth)=>im.setTexture(w.texture.key).setVisible(true).setPosition(w.x+nx*dist,w.y+ny*dist)
       .setScale(w.scaleX,w.scaleY).setFlip(w.flipX,w.flipY).setRotation(w.rotation).setDepth(w.depth-depth);
-    copy(E.back,-(.7+2.6*turned),.02).setTint(v.isTinted?v.tintTopLeft:0x39404e).setAlpha(v.alpha);
-    copy(E.edge,.5+1.3*turned,.01).setTintFill(v.isTinted?v.tintTopLeft:0xc9d8e8).setAlpha(v.alpha*Math.min(.55,turned*.75));
+    copy(E.back,-(.7+2.6*turned),.02).setTint(hurt?v.tintTopLeft:0x39404e).setAlpha(v.alpha);
+    copy(E.edge,.5+1.3*turned,.01).setTintFill(hurt?v.tintTopLeft:0xc9d8e8).setAlpha(v.alpha*Math.min(.55,turned*.75));
   },
   /* 脫手飛出的匕首在空中翻轉：寬度跟著正弦變化，翻過去就是背面 */
   tumbleWeapon(img,spin,size=1){

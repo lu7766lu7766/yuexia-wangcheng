@@ -1789,7 +1789,7 @@ test('第二、三階段中斷：倒下、離場後接回同一階段，無殘�
   const { page, errors } = await open(t);
   await start(page);
   await startAt(page, [0]);
-  const textures = () => page.evaluate(() => Object.keys(phaserGame.textures.list).length);
+  const textures = () => page.evaluate(() => Object.keys(phaserGame.textures.list).filter(k => !k.startsWith('weak-')).length); /* 弱點圖示遇到那種怪才載，跟進出 Boss 戰無關 */
   const quiet = async () => {
     await page.evaluate(() => { T.wake(); battleScene.invulnUntil = Infinity; });
     await page.waitForTimeout(2600);

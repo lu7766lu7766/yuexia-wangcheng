@@ -8,10 +8,10 @@ const { lightAt, lightClear, lightSpots } = require('../js/ui/room-light.js');
 test('光影規則：離燈越近越接近燈的顏色；前景不放在洞口、坑、機關、石台、出入口前面', () => {
   const lamps = [[500, 400, 200, 0xffe0b0]];
   assert.equal(lightAt(0xb0c0e0, lamps, 1500, 400), 0xb0c0e0, '沒有燈就是環境色'); assert.equal(lightAt(0xb0c0e0, lamps, 500, 400), 0xffe0b0);
-  const c = lightClear({ gaps: [{ from: 900, to: 1000 }], platforms: [{ x1: 300, x2: 500, top: 300 }], things: [{ type: 'lever', x: 1500 }, { type: 'candle', x: 700 }] },
+  const c = lightClear({ gaps: [{ from: 900, to: 1000 }], platforms: [{ x1: 300, x2: 500, top: 300 }], things: [{ type: 'lever', x: 1500 }, { type: 'run-spikes', x1: 1700, x2: 1780 }, { type: 'run-mover', x1: 1820, x2: 1860, to: { x: 120 } }, { type: 'candle', x: 700 }] },
     [{ dir: 'down', x: 1200 }, { dir: 'up', x: 2000 }, { dir: 'right' }], 2600);
   const free = (list, x) => !list.some(([a, b]) => x > a && x < b);
-  for (const x of [950, 1200, 1500, 2550]) assert.ok(!free(c.low, x), '貼地前景要讓開 ' + x);
+  for (const x of [950, 1200, 1500, 1740, 1970, 2550]) assert.ok(!free(c.low, x), '貼地前景要讓開 ' + x);
   for (const x of [400, 2000]) assert.ok(!free(c.high, x), '垂下來的要讓開 ' + x);
   assert.ok(free(c.low, 700), '燭台前可以放');
   for (const x of lightSpots(2600, c.low, 240, 900)) assert.ok(c.low.every(([a, b]) => x + 240 <= a || x - 240 >= b));
@@ -69,4 +69,49 @@ test('受傷閃紅、倒下的顏色不會被燈光蓋掉；換房後背景與�
   await enter(page, 'trunk-hall');
   const d = await page.evaluate(() => { const l = battleScene.children.list, v = l.find(o => o.texture?.key === 'rl-vignette'); return [v.depth, Math.min(battleScene.heroVisual.depth, ...l.filter(o => o.type === 'Text' && o.visible && o.scrollFactorX === 1 && o.depth > 1.205).map(o => o.depth))]; });
   assert.ok(d[0] < d[1], '暗角壓到人或洞口的字 ' + d);
+});
+
+test('前景不擋東西：全城每件機關都算進去；鏡頭捲到哪裡，怪、地刺、平台、吊絲前面都沒有前景', { timeout: 240000 }, async t => {
+  const page = await open(t); await start(page);
+  /* 資料：所有跑圖房，每件機關佔的地方都在貼地前景的避開清單裡（自己從資料找座標，不借用程式的算法） */
+  const miss = await page.evaluate(() => Object.entries(ZONES.rooms).filter(([k, d]) => !d.safe && !d.arena && !d.rise).flatMap(([k, d]) => {
+    const things = [...d.things || [], ...zoneExtra(k)], c = lightClear(d, Passage.openings(k), d.width || 1170, things), spots = lightSpots(d.width || 1170, c.low, 240, 900);
+    return things.filter(t => t.type !== 'candle').flatMap(t => [t.x, t.x1, t.x2, ...Array.isArray(t.slots) ? t.slots : []].filter(Number.isFinite).filter(x => spots.some(p => Math.abs(p - x) < 240)).map(x => k + ' ' + t.id + ' ' + x));
+  }));
+  assert.deepEqual(miss, []);
+  const run = await page.evaluate(() => Object.entries(ZONES.rooms).filter(([, d]) => !d.safe && !d.arena && !d.rise && !d.bgPin && LIGHT_BG[d.bg]?.front && (d.foes || d.mobs)).map(([k]) => k));
+  assert.ok(run.length > 30 && run.includes('map-r1') && run.includes('frames-r2'));
+  const bad = [];
+  for (const k of ['map-r1', 'frames-r2', 'hall-r2', 'hall-r4', 'sort-r2', 'trunk-west', 'bonegorge'].filter(k => run.includes(k))) {
+    await enter(page, k);
+    bad.push(...await page.evaluate(() => {
+      const s = battleScene, q = s.quest, L = q.roomLight, cam = s.cameras.main, out = [], box = f => { const b = f.im.getBounds(); return [b.left - cam.scrollX * f.im.scrollFactorX, b.right - cam.scrollX * f.im.scrollFactorX, b.top, b.bottom]; };
+      if (!L) return [q.key + ' 沒有光影'];
+      q.spawnRoomMobs?.(q.availableMobs(q.data.mobs || []), false, false); cam.stopFollow();
+      for (let x = 0; x <= s.worldW - 1170; x += 60) {
+        cam.setScroll(x, 0); L.update(0, 16, true);
+        for (const f of L.front.filter(f => f.im.visible && f.im.alpha > .05)) { const [l, r, top, low] = box(f);
+          for (const m of s.mobs.getChildren()) if (m.active && m.visible && !m.getData('dead') && m.body.right - x > l + 8 && m.body.left - x < r - 8 && (m.more?.hang && top < 30 || m.body.bottom > top + 20 && m.body.top < low - 20)) out.push(q.key + ' ' + m.getData('kind') + '@' + Math.round(m.x) + ' 捲 ' + x);
+          for (const p of q.things) if (p.def.x1 !== undefined && f.im.y > 300 && p.def.x2 - x > l + 60 && p.def.x1 - x < r - 60) out.push(q.key + ' ' + p.id + ' 捲 ' + x); }
+      }
+      return out;
+    }));
+  }
+  assert.deepEqual([...new Set(bad)], []);
+  await enter(page, 'map-r1'); assert.ok(await page.evaluate(() => { /* 蜘蛛就在岩石後面時，岩石真的會淡掉 */
+    const s = battleScene, L = s.quest.roomLight, f = L.front.find(f => f.list === L.clear.high); if (!f) return false;
+    L.where = () => []; L.update(0, 16, true); const cam = s.cameras.main; cam.stopFollow(); cam.setScroll(0, 0); L.update(0, 16, true);
+    L.where = () => [[f.im.x - 20, f.im.x + 20, 200, 240, true]]; L.update(0, 16, true); return f.im.alpha === 0; }));
+});
+
+test('守衛房與魔王房也有光影；沒有前景；關掉就還原', { timeout: 150000 }, async t => {
+  const page = await open(t); await start(page);
+  const rooms = await page.evaluate(() => Object.entries(ZONES.rooms).filter(([, d]) => d.arena).map(([k]) => k)); assert.ok(rooms.length >= 9);
+  for (const k of rooms) {
+    await enter(page, k); await page.waitForFunction(() => battleScene.quest.roomLight, null, { timeout: 15000 });
+    const r = await page.evaluate(() => { const q = battleScene.quest; return [q.bgPic.visible, q.roomLight.front.length, Castle.textureBytes(battleScene) <= CASTLE_TEX_CAP]; });
+    assert.deepEqual(r, [false, 0, true], k);
+  }
+  await page.evaluate(() => RoomLight.set(false)); assert.deepEqual(await page.evaluate(() => [battleScene.quest.bgPic.visible, !!battleScene.quest.roomLight]), [true, false]);
+  await page.evaluate(() => RoomLight.set(true)); await page.waitForFunction(() => battleScene.quest.roomLight);
 });

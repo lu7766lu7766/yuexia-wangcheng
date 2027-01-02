@@ -52,7 +52,7 @@ const LIGHT_BG={
   "t-bg-trial":{art:"trial",split:true,front:"",ambient:0xd2e1ef,
     lamps:[[0.033,0.543,90,0xffbe72],[0.971,0.539,90,0xffc172]],
     beams:[[0.229,0.002,240,11,0.26,0x81c2ff],[0.502,0.002,240,11,0.26,0x81c2ff],[0.774,0.002,240,11,0.26,0x81c2ff]]},
-  "p-bg-ferry":{art:"ferry",split:true,front:"ivy",ambient:0xd1e1ef,
+  "p-bg-ferry":{art:"ferry",split:true,front:"",ambient:0xd1e1ef,
     lamps:[[0.052,0.704,90,0xffb95e],[0.279,0.705,90,0xffbd63],[0.477,0.706,90,0xffbc60]],
     beams:[[0.153,0.006,240,11,0.28,0x85c3ff],[0.384,0.006,240,11,0.28,0x85c3ff],[0.615,0.006,240,11,0.28,0x85c3ff],[0.846,0.006,240,11,0.28,0x85c3ff]]},
   "h-bg-pipe":{art:"hall-pipe",split:true,front:"iron",ambient:0xcee1ef,

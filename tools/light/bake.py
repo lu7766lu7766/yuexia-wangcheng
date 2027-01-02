@@ -1,7 +1,7 @@
 """光影用圖的產生器：背景圖＋深度圖 → 遠景（補滿、模糊、半尺寸）、近景（去掉遠處）、燈與光束的位置。
 用法：python bake.py <專案根目錄> <深度圖資料夾（每張背景一個 .npy，值越大越近）> <背景清單.json {貼圖鍵:路徑}> [只做哪幾張…，或 missing＝只補還沒做的]
 產出：assets/hd99/light/*.webp，和 js/ui/room-light-art.js。深度圖用 Depth Anything V2 Small（Apache-2.0）在本機算。
-cut 表＝自動切的遠近不對時，手動指定切在哪（0～1，越大切掉越多）；None＝這張是一整面牆，不分遠近。"""
+cut 表＝自動切的遠近不對時，手動指定切在哪（0～1，越大切掉越多）；None＝這張是一整面牆，不分遠近。erase＝[左,上,右,下]（比例）：切剩的半截柱子整塊歸到遠景。"""
 import json,os,sys,colorsys,numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -23,6 +23,7 @@ def bake(url):
         m=(d>t).astype(np.float32);m[int(H*.84):]=1
         for v in (1,0):
             l,big=blobs(m==v,W*H*.004);m[(m==v)&~np.isin(l,big)]=1-v
+        for x0,y0,x1,y1 in o.get('erase',[]):m[int(y0*H):int(y1*H),int(x0*W):int(x1*W)]=0
         m=np.clip((guided(lum,nd.gaussian_filter(m,1.5))-.35)/.35,0,1);far=m<.5;share=float(far.mean());split=share>.05
     if split:
         k=2;q=a[:H//k*k,:W//k*k].reshape(H//k,k,W//k,k,3).mean((1,3));mk=nd.maximum_filter(m,13)[::k,::k][:H//k,:W//k];w=(1-mk)[...,None]
@@ -33,7 +34,7 @@ def bake(url):
         f=f+np.random.default_rng(1).normal(0,1.1,f.shape[:2])[...,None] # 一點點顆粒：很暗的漸層才不會一階一階
         Image.fromarray(f.clip(0,255).astype('uint8')).save(OUT+info['art']+'-far.webp',quality=93,method=6)
         warm=np.clip(a-130,0,255)*(a[...,:1]>a[...,2:]*1.15);n=a+np.stack([nd.gaussian_filter(warm[...,i],16) for i in range(3)],-1)*.9
-        im=Image.fromarray(n.clip(0,255).astype('uint8')).convert('RGBA');im.putalpha(Image.fromarray((m*255).astype('uint8')));im.save(OUT+info['art']+'-near.webp',quality=86,method=6)
+        im=Image.fromarray(n.clip(0,255).astype('uint8')).convert('RGBA');im.putalpha(Image.fromarray((m*255).astype('uint8')));im.save(OUT+info['art']+'-near.webp',quality=80,alpha_quality=60,method=6)
     info['split']=split
     # 燈：又亮又暖的小塊
     hot=(a[...,0]>205)&(a[...,0]>a[...,2]*1.45)&(lum>120);hot=nd.binary_dilation(hot,iterations=6);l,big=blobs(hot,W*H*.0007);L=[]

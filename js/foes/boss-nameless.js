@@ -102,6 +102,7 @@ class NamelessBoss{
     this.setPose(this.cleared?"name-found":"idle");
     const cam=s.cameras.main;
     cam.stopFollow().removeBounds().setZoom(.94).centerOn(this.center,270);
+    this.roomLight=typeof RoomLight!=="undefined"?RoomLight.attach(this):null; /* 光影（js/ui/room-light.js） */
     /* 鏡頭拉遠後看得到房間外面一點點：地板往兩側和下方多鋪，不露縫 */
     const pads=[s.padL,s.padR];s.padL=s.padR=60;s.buildFloor([[0,s.worldW]]);[s.padL,s.padR]=pads;
     for(const t of s.floorTiles)t.setSize(t.width,100).setY(GROUND_Y+50);
@@ -139,7 +140,7 @@ class NamelessBoss{
     const s=this.s,bg=this.data.bg;
     if(bg&&s.textures.exists(bg)){
       for(const layer of [s.bgFar,s.bgMid,s.bgFore])layer?.setVisible(false);
-      s.add.image(this.center,270,bg).setDisplaySize(this.width/.94,540/.94).setDepth(1.2);
+      this.bgPic=s.add.image(this.center,270,bg).setDisplaySize(this.width/.94,540/.94).setDepth(1.2);
     }
     s.add.image(this.center,245,"dress-glow").setScale(8,6).setTint(0xaf9a89).setAlpha(.34).setDepth(2.6);
     this.doors.forEach(x=>{
@@ -387,6 +388,7 @@ class NamelessBoss{
     if(this.touchBand(a.left,a.right,d.high))this.hitHero(d.dmg,x,a.kind!=="swipe");
   }
   update(_time,dt){
+    this.roomLight?.update(_time,dt);
     if(!this.s.physics.world.isPaused&&!QuestUi.open)this.clock+=dt;
     this.drawProps(this.clock);
     if(!this.fighting||this.s.physics.world.isPaused||QuestUi.open)return;

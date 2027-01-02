@@ -78,7 +78,7 @@ if (require.main === module) {
     if (next !== sw) fs.writeFileSync(file, next);
     const home2 = sameVersion(html, parts(next).version);
     if (home2 !== html) { fs.writeFileSync(home, home2); console.log("首頁的版號已對齊"); }
-    for (const s of staleVersions(next, home2, game)) console.error("要手改：" + s);
+    for (const s of staleVersions(next, home2, game)) { console.error("要手改：" + s); process.exitCode = 1; }
     console.log((next !== sw ? "已更新 sw.js（" : "sw.js 不用改（") + files.length + " 支程式檔）");
   }
 }
