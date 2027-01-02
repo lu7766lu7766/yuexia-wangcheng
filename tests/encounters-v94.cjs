@@ -136,6 +136,47 @@ test('伏擊兩波：清完第一波出第二波（Lv 3 起一隻菁英），清
   await page.waitForFunction(() => zoneWorld('pro-01').solved.includes('engine2-fight'), null, { timeout: 8000 });
 });
 
+test('第二波搬上石台（地圖編輯器）：在那座台上出生、走不出台子、打得到台上的人；沒寫高度的照舊在地面', { timeout: 100000 }, async t => {
+  const page = await open(t, 'builder');
+  const wave = n => page.waitForFunction(n => battleScene.mobs.getChildren().filter(m => m.body?.enable && !m.getData('dead')).length === n, n, { timeout: 15000 });
+  const ledge = await page.evaluate(() => {
+    S.hero.lv = 5; zoneWorld('pro-01').solved.push('engine2');
+    const r = ZONES.rooms.engine2, p = [...(r.platforms || []), ...(r.steps || [])].find(p => p.top === 285), x = Math.round((p.x1 + p.x2) / 20) * 10, [imp, sk] = r.wave2;
+    const skipped = MapEdits.apply(ZONES.rooms, { engine2: { base: MapEdits.fingerprint(r), edits: [{ op: 'move', kind: 'mob', at: { set: 'wave2', i: 1, x: sk[0], kind: sk[1] }, to: { x, kind: sk[1], elite: false, top: p.top } }] } });
+    return { x1: p.x1, x2: p.x2, top: p.top, skipped, imp: imp[0] };
+  });
+  assert.deepEqual(ledge.skipped, []);
+  await go(page, 'engine2'); await wave(3); await clearMobs(page); await wave(2);
+  const look = () => page.evaluate(() => battleScene.mobs.getChildren().filter(m => m.body?.enable && !m.getData('dead')).map(m => ({ kind: m.getData('kind'), x: m.x, home: m.getData('home'), foot: m.body.bottom, shadow: m.getData('shadow').y, elite: !!m.elite, base: m.getData('baseY') })));
+  const on = m => m.x >= ledge.x1 && m.x <= ledge.x2 && Math.abs(m.foot - ledge.top) < 5;
+  const born = (await look()).find(m => m.kind === 'skeleton');
+  assert.ok(on(born) && born.home >= ledge.x1 && born.home <= ledge.x2, '生在台上 ' + JSON.stringify([born, ledge]));
+  assert.equal(born.shadow, ledge.top + 6); assert.equal(born.elite, true, '最後一隻照樣是菁英');
+  /* 一格一格推：主角在台下引牠、再站上台，牠始終在台上；菁英揮砍只打得到台上的人 */
+  const r = await page.evaluate(ledge => {
+    const s = battleScene, q = s.quest, m = s.mobs.getChildren().find(m => !m.getData('dead') && m.getData('kind') === 'skeleton'), off = [], hits = { low: 0, high: 0 };
+    for (const o of s.mobs.getChildren()) if (o !== m && !o.getData('dead')) s.damageMob(o, 99999, 1, false, 0);
+    const mid = (ledge.x1 + ledge.x2) / 2, real = s.hurtHero; let part = 'low';
+    s.hurtHero = () => { hits[part]++; };
+    v91.freeze();
+    for (const [name, x, y, n] of [['low', ledge.x2 + 120, GROUND_Y, 240], ['low', mid, GROUND_Y, 300], ['high', mid, ledge.top, 600]]) {
+      part = name;
+      for (let i = 0; i < n; i++) { v91.put(x, y); v91.tick(); if (m.x < ledge.x1 || m.x > ledge.x2 || Math.abs(m.body.bottom - ledge.top) > 5) off.push([name, i, Math.round(m.x), Math.round(m.body.bottom)]); }
+    }
+    s.hurtHero = real; v91.wake();
+    return { off: off.slice(0, 4), hits };
+  }, ledge);
+  assert.deepEqual(r.off, [], '不掉下去、不走出台子'); assert.equal(r.hits.low, 0, '台上的揮砍打不到底下的人'); assert.ok(r.hits.high > 0, '台上的人會被打到 ' + JSON.stringify(r.hits));
+  await clearMobs(page);
+  await page.waitForFunction(() => zoneWorld('pro-01').solved.includes('engine2-fight'), null, { timeout: 8000 });
+  /* 沒有修改：第二波跟以前一樣都在地面，不走石台那一套 */
+  await page.evaluate(() => { MapEdits.apply(ZONES.rooms, {}); const w = zoneWorld('pro-01'); w.solved = w.solved.filter(f => f !== 'engine2-fight'); });
+  await go(page, 'trunk-hall'); await go(page, 'engine2'); await wave(3); await clearMobs(page); await wave(2);
+  const plain = (await look()).find(m => m.kind === 'skeleton');
+  assert.ok(Math.abs(plain.foot - 470) < 6, '站地面 ' + JSON.stringify(plain));
+  assert.equal(await page.evaluate(() => battleScene.mobs.getChildren().some(m => m.getData('ledge'))), false);
+});
+
 test('最多兩隻同時預警，也不在同一瞬間起手', { timeout: 120000 }, async t => {
   const page = await open(t, 'builder');
   await go(page, 'trunk-hall');

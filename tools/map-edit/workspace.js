@@ -75,11 +75,11 @@ window.MapWorkspace=(api,stage)=>{
       const ready=M.editable(e,i.type,i.props?.type);
       const icon=i.art?'<canvas width="56" height="50" aria-hidden="true"></canvas>':
         i.image?'<img src="'+i.image+'" alt="" draggable="false">':'<span class="me-icon" aria-hidden="true"'+(i.color?' style="color:'+i.color+'"':'')+'>'+i.icon+'</span>';
-      return head+'<button type="button" data-entry="'+i.id+'" aria-pressed="'+(i.id===guide)+'"'+(!ready?' title="這間房不能新增這種物件"':'')+'>'+icon+'<span>'+i.name+'</span></button>';
+      return head+'<button type="button" data-entry="'+i.id+'" aria-pressed="'+(i.id===guide)+'"'+(!ready?' title="'+V.esc(MapLocked.adding(e.room,i.type,i.props?.type))+'"':'')+'>'+icon+'<span>'+i.name+'</span></button>';
     }).join("")||'<small class="mut">找不到物件。</small>');
     const choice=$("wave-choice"),before=choice.value;
     const waves=M.waves(e.room);
-    V.put(choice,waves.map((w,i)=>w.off?"":'<option value="'+i+'">第 '+(i+1)+' 波</option>').join("")||'<option value="">請先放出現區</option>');
+    V.put(choice,waves.map((w,i)=>w.off?"":'<option value="'+i+'">第 '+(i+1)+' 波</option>').join("")||(MapLocked.crewOpen(e.room)?'<option value="mobs">進房就在</option>':'<option value="">請先放出現區</option>'));
     if(before&&waves[Number(before)]&&!waves[Number(before)].off)choice.value=before;
     const pick=selected(e),mob=pick?.kind==="mob"?pick:null;
     const entry=C.entries.find(i=>i.id===guide&&i.type==="thing"),about=entry?"":guide||mob?.geo.kind,form=$("guide-form");
@@ -105,17 +105,18 @@ window.MapWorkspace=(api,stage)=>{
     if(pick){
       const spec=M.types[pick.kind];
       V.put($("selection-info"),'<strong>'+V.esc(pick.name||spec?.text(pick.geo)||"")+'</strong>'+(pick.lock?'<p>'+V.esc(pick.lock)+'</p>':
-        pick.off?'<p>這裡目前不會出怪。</p>':pick.kind==="wave"?'<p>拖邊緣改範圍，拖中間搬整個出現區。</p>':''));
+        pick.off?'<p>這裡目前不會出怪。</p>':pick.still?'<p>'+V.esc(pick.when)+'。只能搬位置，種類和數量固定。</p>':pick.kind==="wave"?'<p>拖邊緣改範圍，拖中間搬整個出現區。</p>':''));
       const kindPick=$("direct-kind");
-      kindPick.hidden=!mob||mob.off;
+      kindPick.hidden=!mob||mob.off||!!mob.still;
       if(mob){
         V.put(kindPick,[...new Set(kinds.map(i=>i.group))].map(g=>'<optgroup label="'+g+'">'+kinds.filter(i=>i.group===g).map(i=>'<option value="'+i.id+'">'+V.esc(i.name)+'</option>').join("")+'</optgroup>').join(""));
         kindPick.value=mob.geo.kind;
       }
-      $("direct-copy").hidden=!spec?.copy(pick)?.type||pick.kind==="thing"&&!spec.copy(pick).props||!!pick.off;
+      const twin=spec?.copy(pick,e);
+      $("direct-copy").hidden=!twin?.type||pick.kind==="thing"&&!twin.props||!!pick.off||!M.editable(e,pick.kind,pick.type);
       $("direct-delete").hidden=!pick.off&&!spec?.deletable(pick,e);
       $("direct-delete").textContent=pick.off?"放回":"刪除";
-      $("direct-elite").hidden=!mob&&!["wall","wave"].includes(pick.kind)||!!pick.off;
+      $("direct-elite").hidden=!mob&&!["wall","wave"].includes(pick.kind)||!!pick.off||!!pick.still;
       $("direct-elite").textContent=mob?(mob.geo.elite?"改成普通":"改成菁英"):pick.kind==="wave"?"選這一波放怪":pick.geo?.top?"砌到頂":"改成半高";
     }
     $("play").disabled=api.busy();
@@ -168,8 +169,9 @@ window.MapWorkspace=(api,stage)=>{
     if(FORMS.test(i.props?.type||""))key=null; /* 設新東西的內容時，不同時攤著上一個選到的 */
     render();
   }
+  const waveChoice=()=>{const v=$("wave-choice").value;return v==="mobs"?v:Number(v)};
   function option(i){
-    return {...i,...(i.type==="thing"&&{props:{...draft(i)}}),wave:Number($("wave-choice").value),count:M.limit(Math.trunc(Number($("count").value))||1,1,MapCheck.PACK.wave[1]),elite:$("elite").checked};
+    return {...i,...(i.type==="thing"&&{props:{...draft(i)}}),wave:waveChoice(),count:M.limit(Math.trunc(Number($("count").value))||1,1,MapCheck.PACK.wave[1]),elite:$("elite").checked};
   }
   function paletteDown(event){
     const button=event.target.closest("button[data-entry]"),i=entries.find(o=>o.id===button?.dataset.entry);
@@ -178,7 +180,7 @@ window.MapWorkspace=(api,stage)=>{
     if(!enabled()){api.defaultMode();api.render()}
     choose(i);
     if(!M.editable(env(),i.type,i.props?.type)){
-      inform(api.room().arena?"守衛房的物件位置固定。":"這間只開放補牆與擺設。",true);return;
+      inform(MapLocked.adding(api.room(),i.type,i.props?.type),true);return;
     }
     drag={type:"new",opts:option(i),id:event.pointerId,screen:at(event),room:api.key(),last:null};
     inform("拖到地圖上放開。");
@@ -218,6 +220,7 @@ window.MapWorkspace=(api,stage)=>{
     event.preventDefault();
     resetBattleInput();resetSceneKeys();
     const c=stage.cam();
+    layer.style.cursor=first?.lock?"not-allowed":"grabbing";
     drag={type:first?"move":"pan",item:first,list,from:p,screen,id:event.pointerId,room:api.key(),part:first&&part(first,p),
       scroll:[c.scrollX,c.scrollY],wasHeld:stage.held(),already:!!chosen,last:null};
     if(first)stage.hold();
@@ -241,7 +244,7 @@ window.MapWorkspace=(api,stage)=>{
     if(d.opts?.top!==undefined&&kind==="wall")g.top=d.opts.top;
     const mob=kind==="mob",wave=d.opts?.wave??d.item?.wave,shape=mob?[g].flat():g;
     const change=edits=>d.opts?spec.add(e,edits,g,d.opts):spec.edit(e,edits,d.item,g);
-    const reason=M.accepts(e,kind,shape,d.opts?d.opts:{wave,...(kind==="thing"?{existing:true}:{})});
+    const reason=M.accepts(e,kind,shape,d.opts?d.opts:{wave,existing:true});
     const result=reason?{error:reason}:M.trial(e,change,kind,shape,wave);
     const moves=mob&&e.points.length?Clear.predict(e,e.points,wave,shape,d.item):[];
     d.preview={g,kind,shape,result,moves};
@@ -254,12 +257,19 @@ window.MapWorkspace=(api,stage)=>{
     api.render();
     if(selected(env())?.kind==="wave")$("wave-choice").value=String(selected(env()).wave);
   }
+  /* 能搬的是抓手、能拉寬的是雙箭頭、不能搬的是禁止；空白處拖了是移動畫面 */
+  function cursorFor(item,p){
+    if(!item)return "default";
+    if(item.lock)return "not-allowed";
+    const at=part(item,p);
+    return at==="l"||at==="r"?"ew-resize":at==="t"||at==="b"?"ns-resize":"grab";
+  }
   function pointer(event){
     const p=at(event);
     if(!drag){
       if(!layer.hidden&&event.type==="pointermove"&&event.target===layer){
         hover=hit(stage.world(p))[0]||null;
-        layer.style.cursor=hover?.lock?"not-allowed":hover?part(hover,stage.world(p))==="body"?"move":"crosshair":"grab";
+        layer.style.cursor=cursorFor(hover,stage.world(p));
       }
       return;
     }
@@ -274,7 +284,7 @@ window.MapWorkspace=(api,stage)=>{
       recalc(d,p);
     }else if(d.moved&&d.type==="new"){d.preview=null;d.last=null;inform("拖到地圖上放開。")}
     if(event.type==="pointerup"){
-      drag=null;
+      drag=null;layer.style.cursor=cursorFor(d.item,d.from||stage.world(p));
       if(d.type==="move"&&d.already&&!d.moved&&d.list.length>1){
         select(d.list[(d.list.findIndex(i=>i.key===key)+1)%d.list.length]);
       }
@@ -296,9 +306,10 @@ window.MapWorkspace=(api,stage)=>{
     if(!spec)return;
     if(name==="loot-reset"){const {loot,...next}=item.geo;apply(M.staged(e,edits=>spec.edit(e,edits,item,next)));return}
     if(name==="copy"){
-      const opts=spec.copy(item);if(!opts?.type||opts.type==="thing"&&!opts.props)return;
+      const opts=spec.copy(item,e);if(!opts?.type||opts.type==="thing"&&!opts.props)return;
       clipboard={opts,at:M.centre(item.b)};inform("已複製。按 ⌘V 貼上。");render();return;
     }
+    if(item.still)return;
     if(name==="elite"&&item.kind==="wave"){
       $("wave-choice").value=item.wave;inform("下一隻怪會加到第 "+(item.wave+1)+" 波。");return;
     }
@@ -389,10 +400,16 @@ window.MapWorkspace=(api,stage)=>{
     const s=art.sheet.s,k=C.tall(i.foe.kind,i.foe.elite)/s.stature,x=M.centre(i.b).x,y1=i.foot-s.foot*k;
     return '<g class="ghost-foe">'+imageGhost({art},{x1:x-s.w*k/2,x2:x+s.w*k/2,y1,y2:y1+s.h*k})+"</g>";
   }
+  /* 東西上方的字：名字；不能搬的下面多一行原因，靠邊時往畫面裡讓 */
+  function caption(i,x,y,at,label){
+    const why=i.lock||"",half=Math.max(label.length,why.length)*8+10,cx=M.limit(x,at.x+half,Math.max(at.x+half,at.x+at.w-half));
+    const top=Math.max(at.y+18,y-(why?20:0));
+    return V.words("hint",cx,top,label)+(why?V.words("why",cx,top+20,why):"");
+  }
   let recorded=null;
   function shapes(e){
     const chosen=selected(e),preview=drag?.preview,at=stage.seen();
-    const clearance=M.isRun(e.room)&&(category==="怪"||chosen?.kind==="mob"||preview?.kind==="mob");
+    const clearance=!e.room.arena&&(category==="怪"||chosen?.kind==="mob"||preview?.kind==="mob");
     let html=clearance?Clear.areas(e,e.points):"",front="";
     /* 拉桿、壓板接到哪一扇：在「機關」分類，或選到其中一樣時拉一條線 */
     const linking=category==="機關"||/^edit-(gate|lever|plate)$/.test(chosen?.type||"");
@@ -405,11 +422,11 @@ window.MapWorkspace=(api,stage)=>{
     for(const i of e.items){
       if(i.b.x2<at.x||i.b.x1>at.x+at.w||i.b.y2<at.y||i.b.y1>at.y+at.h)continue;
       const sel=i===chosen,b=i.b,{x,y}=M.centre(b);
-      if(i.foe){ /* 連動的怪：半透明站在原地，腳下寫什麼時候出現 */
+      if(i.foe){ /* 不在波次裡的怪：半透明站在原地，腳下寫什麼時候出現 */
         const on=sel||i.key===hover?.key;
-        html+=(on?V.rect("locked"+(sel?" selected":" hover"),b):"")+fixedFoe(i);
+        html+=(on?V.rect((i.lock?"locked":"mob")+(sel?" selected":" hover"),b):"")+fixedFoe(i);
         front+=V.words("when",x,Math.min(at.y+at.h-8,i.foot+17),i.when);
-        if(on)front+=V.words("hint",x,Math.max(at.y+18,i.foot-C.tall(i.foe.kind,i.foe.elite)-4),i.name);
+        if(on)front+=caption(i,x,i.foot-C.tall(i.foe.kind,i.foe.elite)-4,at,i.name);
         continue;
       }
       if(i.lock&&!sel&&i.key!==hover?.key)continue;
@@ -427,7 +444,8 @@ window.MapWorkspace=(api,stage)=>{
         front+=V.rect("handle",{x1:px-5,x2:px+5,y1:py-5,y2:py+5});
       }
       if(linking&&i.type==="edit-gate"&&!sel&&i.key!==hover?.key)front+=V.words("hint",x,Math.max(at.y+18,b.y1-6),M.gateName(i.id));
-      if(sel||i.kind==="wave"||i.key===hover?.key)front+=V.words("hint",x,i.kind==="wave"?y+5:Math.max(at.y+18,b.y1-6),i.kind==="wave"?"第 "+(i.wave+1)+" 波"+(i.off?"（關閉）":""):label);
+      if(i.kind==="wave")front+=V.words("hint",x,y+5,"第 "+(i.wave+1)+" 波"+(i.off?"（關閉）":""));
+      else if(sel||i.key===hover?.key)front+=caption(i,x,b.y1-6,at,label);
       html+=shape;
     }
     if(preview){
@@ -524,8 +542,18 @@ window.MapWorkspace=(api,stage)=>{
       if(fn){fn();return true}return false;
     },
     clear(){key=null;guide="";cancel()},
+    /* 點「檢查」裡的一項：畫面捲到出問題的地方，選到那一個。兩個舊工具開著、或跑圖房的怪和東西，照舊由它們接手（回傳 false） */
+    focus(issue){
+      if(!enabled()||M.isRun(api.room()))return false;
+      const item=M.culprit(getItems(env()).items,issue),b=item?.b,box=issue.box;
+      const x=Number.isFinite(issue.x)?issue.x:b&&(b.x1+b.x2)/2,y=box?(box.top+box.bottom)/2:b?(b.y1+b.y2)/2:undefined,c=stage.cam();
+      cancel();select(item||null);
+      if(Number.isFinite(x))stage.scrollTo(x-c.width/2,y===undefined?undefined:y-c.height/2);
+      feedback(issue.level==="red"?issue.text:"",issue.text);api.render();
+      return true;
+    },
     leaving(){viewBack=!playBack&&enabled()&&stage.held()?snapshot():null},
-    entered(same){cache=null;hover=null;if(!same){key=null;guide="";$("zoom").textContent="100%"}else if(viewBack)restore(viewBack);viewBack=null},
+    entered(same){cache=null;hover=null;if(!same){key=null;guide="";inform("");$("zoom").textContent="100%"}else if(viewBack)restore(viewBack);viewBack=null},
     playing:()=>!!playBack
   };
 };

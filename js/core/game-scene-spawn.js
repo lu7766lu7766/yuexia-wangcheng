@@ -198,7 +198,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
         dead: false, lockUntil: 0, pre: kd.pre, fly: kd.fly, baseY: m.y, phase: idx*1.7,
         hpBg, hpFill, hpUntil: 0, warnTxt, telegraphUntil: 0 });
       if(elite)this.makeElite(m,kind);
-      this.initMoreFoe?.(m,opt);this.diffHp(m); /* v97 簡單難度小怪血少一點 */
+      this.initMoreFoe?.(m,opt);if(opt?.top!==undefined)FoeLedge.stand(this,m,opt);this.diffHp(m); /* v97 簡單難度小怪血少一點 */
       m.setVisible(!FOES.off);msh.setVisible(!FOES.off);
       m.body.enable=!FOES.off;
       m.play(kd.pre+"-walk");

@@ -453,6 +453,8 @@ class ZoneRoom{
     for(const m of s.mobs.getChildren()){ /* 小怪也不穿牆 */
       if(!m.body?.enable||m.getData("noclip"))continue; /* 穿牆的幽魂、泡在坑裡的魚人、掛畫 */
       for(const w of this.walls)if(w.solid&&w.on()&&Math.abs(m.x-w.x)<w.half+20)m.x=w.x+Math.sign(m.getData("home")-w.x||1)*(w.half+20);
+      const on=m.getData("ledge"); /* 站在石台上的基本怪：走到台邊就停（foe-ledge.js） */
+      if(on){const x=FoeLedge.keep(m.x,on);if(x!==m.x){m.x=x;m.body.updateFromGameObject();m.setVelocityX(0);m.setData("dir",-m.getData("dir"))}continue}
       if(!m.getData("fly")&&!m.more?.perch)for(const g of this.openGaps())if(m.x>g.from-24&&m.x<g.to+24){ /* 小怪不掉進缺口 */
         m.x=m.x<(g.from+g.to)/2?g.from-24:g.to+24;m.body.updateFromGameObject();m.setVelocityX(0);
       }

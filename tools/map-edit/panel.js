@@ -571,6 +571,8 @@ function build(){
     }else if(li){
       const it=issues[+li.dataset.i];
       const pick=()=>{if(it.id){clearTools();selected={room:it.room,id:it.id};if(curRoom()?.rise)tool?.pick({x:it.x,top:GROUND});drawMarks();render()}
+        /* 直接拖的模式：選到出問題的那一個、畫面捲過去 */
+        else if(workspace?.focus(it)){}
         /* 正在搬石台、這間又沒改過怪和東西＝問題是石台造成的：留在搬石台，只把畫面帶過去 */
         else if((it.mob||it.thing)&&!(prefs.drag&&!MAP_EDITS[it.room]?.edits.some(e=>e.kind==="mob"||e.kind==="thing")))things?.pick(it);else tool?.pick(it)};
       if(it.room&&it.room!==curKey())enter(it.room).then(pick);else pick();
