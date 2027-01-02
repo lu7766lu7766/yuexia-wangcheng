@@ -346,11 +346,11 @@ const Castle={
   },
   /* 單一老師開關檢查：沒有 gateKey 的區（如主幹）永遠開放；
      新章節欄位可缺，缺＝未開；老師身分、已通關、已進入者放行。 */
-  /* v90 可以缺欄的老師開關（第 1 章）：欄不存在時，測試期間（TRIAL.on）算開放，上課期間算沒開。
+  /* v90 可以缺欄的老師開關（第 1 章）：欄不存在時，測試模式（Teacher.trial()）算開放，平時算沒開。
      column＝試算表欄名、stageId＝這一關的 id；還沒註冊成區的關（例如 Boss 房）也能問。 */
   stageStatus(column,stageId){
-    const yes={open:true,reason:""},no={open:false,reason:"老師還沒開放這一區"},trial=typeof TRIAL!=="undefined"&&TRIAL.on;
-    if(typeof Teacher!=="undefined"&&Teacher.is?.())return yes;
+    const yes={open:true,reason:""},no={open:false,reason:"老師還沒開放這一區"},trial=typeof Teacher!=="undefined"&&Teacher.trial();
+    if(trial)return yes;
     if(typeof S!=="undefined"&&Array.isArray(S.lit)&&S.lit.includes(stageId))return yes;
     if(typeof Gates!=="undefined"&&typeof S!=="undefined"&&Gates.entered?.has(S.cls+"/"+stageId))return yes;
     /* 第 1 章打贏的紀錄在各區自己的存檔，不在 S.lit */
@@ -376,7 +376,7 @@ const Castle={
     if(z.optionalGate)return this.stageStatus(z.gateKey,z.stageId||z.id);
     if(!z.gateKey)return {open:true,reason:""};
     const stageId=z.stageId||z.id;
-    if(typeof Teacher!=="undefined"&&Teacher.is?.())return {open:true,reason:""};
+    if(typeof Teacher!=="undefined"&&Teacher.trial())return {open:true,reason:""};
     if(typeof S!=="undefined"&&(stageId==="boss"?S.boss<=0:Array.isArray(S.lit)&&S.lit.includes(stageId)))return {open:true,reason:""};
     if(typeof Gates!=="undefined"&&typeof S!=="undefined"&&Gates.entered?.has(S.cls+"/"+stageId))return {open:true,reason:""};
     if(typeof Gates==="undefined"||(!Gates.data&&!Gates.partial)){

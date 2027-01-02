@@ -45,7 +45,7 @@ const ELITES={
 const ELITE_RULE={size:1.15,leash:300,door:100,slash:140,slashHigh:74,dash:320,dashSpeed:620,dashHigh:74,dive:240,diveHalf:78,diveHigh:70,lock:200,bolt:230,mana:4};
 /* ---- 接上存檔 ---- */
 /* 測試期間可直接切等級試用（另外存，不改真正練到的等級） */
-function trialHeroLv(){return TRIAL.on&&HERO_LEVEL.trial.includes(S.trialHeroLv)?S.trialHeroLv:0}
+function trialHeroLv(){return Teacher.trial()&&HERO_LEVEL.trial.includes(S.trialHeroLv)?S.trialHeroLv:0}
 function heroLv(){return trialHeroLv()||S.hero.lv}
 function heroCapNow(){return heroCap(validLit(S.lit).length,S.hero.lv)}
 function heroMaxHp(gear,job=S.job){return Math.round(JOBS[job].hp*gear.hp*levelMul(heroLv()))+(typeof roomHpBonus==="function"?roomHpBonus():0)}

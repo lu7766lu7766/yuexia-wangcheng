@@ -149,7 +149,7 @@ test('v94 讀不懂的自動存檔先留原文：遊戲照常開、之後的自�
   assert.match(await page.evaluate(() => fetch('js/story/teacher.js').then(r => r.text())), /AUTO_STORE\+"-broken"/, '清除清單要包含這份備份');
 });
 
-test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級、匯入 CSV、上次沒存成，都不算「目前這局」', { timeout: 120000 }, async t => {
+test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級、套用別份進度，都不算「目前這局」', { timeout: 120000 }, async t => {
   const page = await open(t);
   await play(page, 'builder', '112');
   await page.evaluate(() => { S.lit.push('pro-01'); saveToSlot(0); saveToSlot(0); }); assert.deepEqual(page.asked, []);
@@ -161,10 +161,9 @@ test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級�
   await page.evaluate(() => { closeSlots(); saveToSlot(1); }); page.asked.length = 0;
   await page.evaluate(() => { backToTitle(); applyClass('205'); saveToSlot(1); }); assert.equal(page.asked.length, 1, '換了班級'); 
   await page.evaluate(() => { applyClass('112'); saveToSlot(1); }); assert.equal(page.asked.length, 1, '換回原本的班級就是同一局');
-  page.answer = true; await page.evaluate(() => Teacher.enter());
-  await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('#雲城協奏曲存檔（匯入可還原）\n班級,112\n已點亮房間,\n戰鬥等級,8,0\nBossHP,100\n') });
+  await page.evaluate(() => { adoptState({ ...blankState(), cls: '112', started: true, classes: { '112': { ...blankClass(), hero: { lv: 8, xp: 0 } } } }); });
   await page.waitForFunction(() => S.slot === undefined); assert.equal(await page.evaluate(() => unsaved()), true);
-  page.answer = false; page.asked.length = 0; await page.evaluate(() => saveToSlot(1)); assert.equal(page.asked.length, 1, '匯入之後');
+  page.answer = false; page.asked.length = 0; await page.evaluate(() => saveToSlot(1)); assert.equal(page.asked.length, 1, '套用新進度之後');
 });
 
 test('v70 連續快速讀兩格，畫面一定是最後讀的那一格；匯入只有等級的進度也算還沒存檔', { timeout: 90000 }, async t => {

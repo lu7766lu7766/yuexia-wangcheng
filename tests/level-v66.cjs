@@ -90,13 +90,14 @@ test('v66 打倒小怪得經驗並升級：血魔全滿、傷害變重；課堂 
     out.up = [S.hero.lv, S.hero.xp, s.hp, s.maxhp, s.mana, s.lvMul];
     out.text = [heroBar().text, S.classes[S.cls].hero === S.hero, JSON.parse(sessionStorage.getItem('wangcheng-live')).classes[S.cls].hero];
     out.same = before === JSON.stringify([S.exp, S.log, S.used, S.lit, S.boss, S.moonShards]);
-    addExp(0, '測試'); out.hero = { ...S.hero };
+    out.hero = { ...S.hero };
     /* 傷害倍率：固定亂數比同一下 */
+    const keepTrial = Teacher.trial; Teacher.trial = () => true;
     const rnd = Math.random; Math.random = () => .5;
     const hurt = lv => { S.trialHeroLv = lv; s.applyGear(); const a = arena('gargoyle', 60, false); a.setData({ hp: 9999, maxhp: 9999 });
       s.hitAttackTargets({ hitSet: new Set(), stage: 0, dmgMul: 1, knock: 0, face: 1, impact: 'hammer' }, x => x === a); return 9999 - a.getData('hp'); };
     out.dmg = [hurt(1), hurt(20)]; const a = ws.s.mobs.getChildren().at(-1), h0 = a.getData('hp'); s.poisonHit(a, 6); out.poison = h0 - a.getData('hp');
-    Math.random = rnd; S.trialHeroLv = 0; s.applyGear();
+    Math.random = rnd; S.trialHeroLv = 0; Teacher.trial = keepTrial; s.applyGear();
     return out;
   });
   assert.deepEqual(r.base, [160, 1]);
@@ -125,32 +126,24 @@ test('v66 等級上限跟著點亮的房間；點亮房間有經驗、只給一�
   assert.deepEqual(r.again, [6, 37]);
 });
 
-test('v66 每班各自一份等級；CSV 匯出再匯入都在、舊 CSV 從 Lv 1 開始；試用等級不改真正的等級也不補血', { timeout: 90000 }, async t => {
+test('v66 每班各自一份等級；試用等級不改真正的等級也不補血', { timeout: 90000 }, async t => {
   const page = await open(t, 'appraiser', 7);
-  const r = await page.evaluate(async () => {
+  const r = await page.evaluate(() => {
     const { s } = ws, out = {};
     S.hero.xp = 40; save(); const home = S.cls;
     applyClass('203'); syncGear(); out.other = [{ ...S.hero }, s.maxhp];
     applyClass(home); syncGear(); out.back = [{ ...S.hero }, s.maxhp];
-    let blob; const make = URL.createObjectURL; URL.createObjectURL = b => { blob = b; return make.call(URL, b); };
-    const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = () => {}; exportCSV(); HTMLAnchorElement.prototype.click = click;
-    const csv = await blob.text(); window.alert = () => {};
-    Teacher.enter();
-    const load = text => document.getElementById('csvFile').onchange({ target: { files: [{ text: async () => text }], value: '' } });
-    S.hero.lv = 2; S.hero.xp = 1; await load(csv); out.csv = [{ ...S.hero }, S.classes[home].hero === S.hero, s.maxhp];
-    await load(csv.replace(/戰鬥等級,.*\n/, '')); out.oldCsv = { ...S.hero };
-    await load(csv);
+    const keepTrial = Teacher.trial; Teacher.trial = () => true;
     s.hp = Math.round(s.maxhp / 2);
     setTrialHeroLv(20); out.trial = [heroLv(), { ...S.hero }, s.maxhp, s.hp, heroBar().text];
     gainHeroXp(500); out.noXp = { ...S.hero };
-    TRIAL.on = false; out.off = heroLv(); TRIAL.on = true;
+    Teacher.trial = () => false; out.off = heroLv(); Teacher.trial = () => true;
     setTrialHeroLv(0); out.end = [heroLv(), s.maxhp, s.hp];
+    Teacher.trial = keepTrial;
     return out;
   });
   assert.deepEqual(r.other, [{ lv: 1, xp: 0 }, 85]);
   assert.deepEqual(r.back, [{ lv: 7, xp: 40 }, 95]);
-  assert.deepEqual(r.csv, [{ lv: 7, xp: 40 }, true, 95]);
-  assert.deepEqual(r.oldCsv, { lv: 1, xp: 0 });
   assert.deepEqual([r.trial[0], r.trial[1], r.trial[2], r.trial[4]], [20, { lv: 7, xp: 40 }, 117, 'Lv 20　試用中']);
   assert.ok(Math.abs(r.trial[3] - 59) <= 1, '血量照比例換算 ' + r.trial[3]);
   assert.deepEqual(r.noXp, { lv: 7, xp: 40 }); assert.equal(r.off, 7);
@@ -263,33 +256,32 @@ test('v66 菁英不擾民：1 級沒有、長廊最多一隻、門前不突襲�
   assert.deepEqual(b, [2, Math.round(160 * 1.22), 60, false]);
 });
 
-test('v66 戰鬥畫面只有等級、沒有 EXP 字樣；課堂 EXP 留在老師工具；等級頁看得到進度與里程碑', { timeout: 60000 }, async t => {
+test('v66 戰鬥畫面只有等級、沒有 EXP 字樣；等級頁看得到進度與里程碑', { timeout: 60000 }, async t => {
   const page = await open(t, 'mechanic', 5);
   await page.evaluate(() => { S.exp['3'] = 12; S.hero.xp = 40; });
   await page.waitForTimeout(500);
   const r = await page.evaluate(() => {
-    const out = { hud: document.getElementById('domHud').textContent, bar: document.getElementById('hudLvFill').style.width, tool: document.querySelector('.tools-exp [data-exp-text]').textContent };
+    const keepTrial = Teacher.trial; Teacher.trial = () => true;
+    const out = { hud: document.getElementById('domHud').textContent, bar: document.getElementById('hudLvFill').style.width };
     showMain(); gearTabSet('level');
     const p = document.querySelector('.level-pane'); out.pane = p.textContent; out.on = p.querySelectorAll('.level-perks .on').length; out.btn = p.querySelectorAll('.level-trial button').length;
-    TRIAL.on = false; renderEquip(); out.live = document.querySelectorAll('.level-trial').length; TRIAL.on = true;
+    Teacher.trial = () => false; renderEquip(); out.live = document.querySelectorAll('.level-trial').length;
+    Teacher.trial = keepTrial;
     return out;
   });
   assert.match(r.hud, /Lv 5　40 \/ 85/); assert.doesNotMatch(r.hud, /EXP/);
-  assert.equal(r.bar, '47%'); assert.equal(r.tool, 'EXP 12（12 / 20）');
+  assert.equal(r.bar, '47%');
   assert.match(r.pane, /還能再存 44 經驗；目前最高 Lv 5，再點亮一間房可到 Lv 8/); assert.deepEqual([r.on, r.btn, r.live], [1, 6, 0]);
 });
 
-test('v66 獎勵戰中從工具頁匯入別職存檔，關掉工具頁就換成新角色與新等級', { timeout: 90000 }, async t => {
+test('v66 獎勵戰中換存檔，關掉面板就換成新角色與新等級', { timeout: 90000 }, async t => {
   const page = await open(t, 'builder', 4);
   await page.evaluate(() => { phaserGame.loop.wake(); startBattle(''); });
   await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.hero?.body.blocked.down && battleScene.kbReady);
   await page.waitForFunction(() => !enteringExplore);
   await page.evaluate(async () => {
-    window.alert = () => {};
-    Teacher.enter();
     showMap();
-    const csv = '#雲城協奏曲存檔（匯入可還原）\n班級,112\n職業,mechanic\n外觀,女版\n已點亮房間,pro-01|pro-02\n戰鬥等級,9,10\n';
-    await document.getElementById('csvFile').onchange({ target: { files: [{ text: async () => csv }], value: '' } });
+    adoptState({ ...blankState(), job: 'mechanic', gender: '女版', cls: '112', started: true, classes: { '112': { ...blankClass(), lit: ['pro-01', 'pro-02'], hero: { lv: 9, xp: 10 } } } });
     closeTools();
   });
   await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.cfg?.jobKey === 'mechanic' && battleScene.hero?.body.blocked.down, null, { timeout: 30000 });

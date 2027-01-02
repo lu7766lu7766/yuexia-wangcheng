@@ -109,7 +109,7 @@ const Cloud=(()=>{
 
  /* 老師身分只用資料庫確認；舊版即使已填過班級也先查一次，已確認的學生開頁沿用結果。 */
  function markTeacher(){
-  info.role="teacher";delete info.cls;delete info.seat;needSync=false;remember();set("teacher");
+  info.role="teacher";delete info.cls;delete info.seat;needSync=false;remember();set("teacher");sessionChanged();
  }
  async function checkRole(uid){
   const snap=await timed(live.F.getDocFromServer(live.F.doc(live.db,"admins",uid)));
@@ -197,7 +197,7 @@ const Cloud=(()=>{
 
  /* ---- 換成線上那一份 ---- */
  function closePanels(){
-  closeMenu(false);toggleHelp(false);closeSettings();closeTeacher();closeSlots(false);closeRoomPanel();closeBossMissing();
+  closeMenu(false);toggleHelp(false);closeSettings();closeSlots(false);closeRoomPanel();closeBossMissing();
   if(typeof closeJobPanel==="function")closeJobPanel();if(typeof closeProof==="function")closeProof();
  }
  async function takeCloud(uid,remote,local,mustBackup){
@@ -438,7 +438,7 @@ const Cloud=(()=>{
  /* 教師清除本機紀錄：登入狀態一起清掉，重開後才不會又從線上抓回來 */
  function forget(){
   forgetInfo();
-  try{for(const k of [PENDING,DECLINED,LOGIN,OUT,KEY+"-broken"])localStorage.removeItem(k);
+  try{for(const k of [PENDING,DECLINED,LOGIN,OUT,KEY+"-broken","wangcheng-trial"])localStorage.removeItem(k);
    for(const s of [localStorage,sessionStorage])for(const k of Object.keys(s))if(k.startsWith("firebase:"))s.removeItem(k);
    indexedDB.deleteDatabase("firebaseLocalStorageDb")}catch(e){}
   Playtime.forget();user=null;live?.A.signOut(live.auth).catch(()=>{});sessionChanged();

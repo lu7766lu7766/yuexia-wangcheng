@@ -46,8 +46,6 @@ if ("serviceWorker" in navigator) {
 <header id="topbar" class="hidden">
 <div class="head-in"><h1>雲城協奏曲<small>序曲・月下信使驛站</small></h1>
 <div><div id="hud" class="small"></div>
-<span class="teacher-only"><span class="timer" id="timer">00:00</span>
-<button onclick="timerStart(300)">計時5分</button><button onclick="timerStart(1200)">20分</button><button onclick="timerStop()">停</button></span>
 <button onclick="backToTitle()">主選單</button></div></div>
 <div class="glass-strip"></div></header>
 <div id="rotateHint"><div class="rotate-phone" aria-hidden="true"><span></span></div><p class="rotate-handset">請將手機轉為橫向</p><p class="rotate-tablet">平板橫著拿，畫面更大</p><span>雲城協奏曲以橫向畫面遊玩</span><button type="button" id="rotateOk">直著也能玩</button></div>
@@ -66,7 +64,6 @@ if ("serviceWorker" in navigator) {
   <button type="button" id="btnCloudIco" class="tool-ico google-ico" onclick="CloudEntry.open()" title="用 Google 登入，換一台也能接著玩" aria-label="用 Google 登入"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.35 11.100H12v3.350h5.390c-.5 2.540-2.650 3.980-5.390 3.980A6.430 6.430 0 1 1 16.200 7.130l2.520-2.520A9.990 9.990 0 1 0 12 22c5.500 0 9.700-3.870 9.700-9.850 0-.36-.13-.71-.35-1.050z"/></svg></button>
   <button type="button" class="tool-ico tool-fs" onclick="goFullscreen()" title="全螢幕" aria-label="全螢幕"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h4v2H3v2H1zM7 1h4v4H9V3H7zM1 7h2v2h2v2H1zM9 7h2v4H7V9h2z" fill="currentColor"/></svg></button>
   <button type="button" id="btnInstallIco" class="tool-ico" onclick="showInstallHelp()" title="安裝遊戲" aria-label="安裝遊戲"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M12 3.500H4a1.500 1.500 0 0 0-1.500 1.500v11A1.500 1.500 0 0 0 4 17.500h16a1.500 1.500 0 0 0 1.500-1.500v-3M8 21h8M12 17.500V21M17.500 2.500v7.500M14.300 7l3.200 3.200L20.700 7"/></svg></button>
-  <button type="button" class="tool-ico" onclick="toggleHelp(true)" title="操作說明" aria-label="操作說明"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 4.2a2.8 2.8 0 1 1 4.1 2.5c-.5.3-.6.5-.6 1.1H5.2c0-1.2.3-1.7 1.2-2.2a1.2 1.2 0 1 0-1.7-1.4zM5.2 8.8h1.6v1.6H5.2z" fill="currentColor"/></svg></button>
  </div>
  <div class="title-logo">
   <!-- 主標的月亮：新月抱住「雲」字，下面的尖角拉長成標題的底線（使用者 2027-01-02：月亮跟主標合成一體） -->
@@ -80,14 +77,13 @@ if ("serviceWorker" in navigator) {
   </svg>
   <h1 class="game-title">雲城協奏曲</h1>
  </div>
- <p class="title-chapter">序 曲 ・ 月 下 信 使 驛 站 <b id="teacherBadge" hidden>教師版</b><small class="ver-tag" data-version></small></p>
+ <p class="title-chapter">序 曲 ・ 月 下 信 使 驛 站 <small class="ver-tag" data-version></small></p>
  <nav class="title-main" aria-label="主選單">
   <button type="button" id="btnNew" class="primary" onclick="newAdventure()"><b data-ico="play">踏入雲城</b><small>開始新遊戲</small></button>
   <button type="button" id="btnLoad" onclick="openSlots('load')"><b data-ico="load">翻開旅誌</b><small id="loadNote">讀取紀錄</small></button>
   <button type="button" id="btnContinue" class="title-back" onclick="continueGame()" aria-describedby="resumeLocation" hidden></button>
   <small id="resumeLocation" hidden></small>
  </nav>
- <button type="button" id="btnTeacher" class="key-ico" onclick="openTeacher()" title="教師版" aria-label="教師版"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6.5 5.5a4.5 4.5 0 0 1 4.3 3.2H19v2.6h-1.6V14h-2.6v-2.7h-4a4.5 4.5 0 1 1-4.3-5.8zm0 2.7a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z"/></svg></button>
  <div id="installPanel" class="hidden install-panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
   <div class="install-card">
    <h2 id="installTitle">加入主畫面，滿版遊玩</h2>
@@ -137,10 +133,9 @@ if ("serviceWorker" in navigator) {
  <div>
   <div class="grid" id="jobs"></div>
   <div class="card select-actions">
-   <p>班級 <input id="cls" value="112" size="6"> <span class="teacher-only">座號範圍 <input id="seatMin" type="number" value="1" style="width:80px"> ～ <input id="seatMax" type="number" value="40" style="width:80px"></span></p>
+   <p>班級 <input id="cls" value="112" size="6"></p>
    <button class="big primary" onclick="startGame()">進入城堡 <svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.6 2.1 L10 6 L3.6 9.9 Q3 10.3 3 9.5 L3 2.5 Q3 1.7 3.6 2.1Z" fill="currentColor"/></svg></button>
    <button onclick="backToTitle()">回主選單</button>
-   <button class="teacher-only" onclick="importCSV()">匯入 CSV</button><input type="file" id="csvFile" accept=".csv" class="hidden">
   </div>
  </div>
 </div>
@@ -150,7 +145,7 @@ if ("serviceWorker" in navigator) {
 <section id="scr-game" class="hidden">
  <div class="game-top">
   <span id="gameHud" class="small"></span>
-  <span id="persistentHud" class="persistent-hud" aria-live="polite"><b id="hudRoom" hidden>長廊</b><span id="hudGoal" hidden>目標：探索房間</span><span id="gameTimer" class="teacher-only">計時 00:00</span><span id="battleCountdown" class="battle-countdown"></span><span id="hudClues" hidden>線索 0</span></span>
+  <span id="persistentHud" class="persistent-hud" aria-live="polite"><b id="hudRoom" hidden>長廊</b><span id="hudGoal" hidden>目標：探索房間</span><span id="battleCountdown" class="battle-countdown"></span><span id="hudClues" hidden>線索 0</span></span>
   <span>
    <button id="leaveBattle" class="hidden" onclick="finishBonus()">結算</button>
    <button type="button" class="hud-ico" id="btnReset" onclick="askResetRoom()" aria-label="重置這間的機關" hidden><span class="hud-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.4" r="7.4" fill="currentColor" fill-opacity=".22"/><path d="M5.7 8.8A7.3 7.3 0 1 1 4.7 12.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4.4 4.6 5.5 9.1l4.5-1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span><small>重置</small></button>
@@ -252,7 +247,6 @@ if ("serviceWorker" in navigator) {
   <div class="menu-boss" id="menuBossRow" hidden>
    <button type="button" data-ico="resume" id="menuBossResume" class="primary" onclick="closeMenu()">繼續戰鬥</button>
    <button type="button" data-ico="leave" id="menuBossLeave" onclick="closeMenu(false);quitBossArena()">離場返回</button>
-   <button type="button" data-ico="board" id="menuBossBoard" class="teacher-only" onclick="closeMenu(false);returnBossToBoard()">返回黑板</button>
   </div>
   <div class="menu-main">
    <button type="button" data-ico="resume" id="menuResume" class="primary" onclick="closeMenu()">繼續遊戲</button>
@@ -260,8 +254,8 @@ if ("serviceWorker" in navigator) {
    <button type="button" data-ico="equip" onclick="menuGo(()=>openTools('equip'))">裝備</button>
    <button type="button" data-ico="map" onclick="menuGo(()=>openTools('map'))">地圖</button>
    <button type="button" data-ico="clue" onclick="menuGo(()=>{openTools('tools');toolsTab('clues')})">線索</button>
+   <button type="button" data-ico="job" id="menuJob" onclick="menuGo(()=>{backToTitle();showSelect()})" hidden>換職業</button>
    <button type="button" data-ico="settings" id="menuSystem" class="in-boss" onclick="menuPage('sys')">系統</button>
-   <button type="button" data-ico="key" id="menuTeach" class="teacher-only" onclick="menuPage('class')">課堂工具</button>
   </div>
   <div class="menu-sys">
    <button type="button" data-ico="load" id="menuLoad" onclick="menuGo(()=>openSlots('load'))">讀取紀錄</button>
@@ -272,44 +266,9 @@ if ("serviceWorker" in navigator) {
    <button type="button" data-ico="home" onclick="menuGo(backToTitle)">回主選單</button>
    <button type="button" data-ico="leave" class="menu-back in-boss" onclick="menuPage('main')">返回</button>
   </div>
-  <div class="menu-class teacher-only">
-   <button type="button" data-ico="dice" onclick="menuGo(()=>{openTools('tools');toolsTab('dice')})">命運骰</button>
-   <button type="button" data-ico="exp" onclick="menuGo(()=>{openTools('tools');toolsTab('exp')})">EXP 發放</button>
-   <button type="button" data-ico="relic" onclick="menuGo(()=>{openTools('tools');toolsTab('relics')})">遺物管理</button>
-   <button type="button" data-ico="job" id="menuJob" onclick="menuGo(()=>{backToTitle();showSelect()})">換職業</button>
-   <button type="button" data-ico="key" onclick="menuGo(openTeacher)">教師專區</button>
-   <button type="button" data-ico="leave" class="menu-back" onclick="menuPage('main')">返回</button>
-  </div>
   </nav>
   <aside class="ui-sheet" id="charSheet" aria-label="角色資料"></aside>
   </div>
- </div>
-</div>
-
-<!-- v67 教師版：先輸入密碼，通過後是教師專區 -->
-<div id="teacherPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="teacherTitle">
- <div class="help-card menu-card teacher-card">
-  <h2 id="teacherTitle"><span class="dia" aria-hidden="true"></span> 教師版</h2>
-  <form id="teacherLogin" onsubmit="teacherLogin(event)" autocomplete="off">
-   <label for="teacherPw">請輸入教師密碼</label>
-   <div class="teacher-pw"><input id="teacherPw" type="password" enterkeyhint="go" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64"><button type="button" id="teacherPwShow" aria-pressed="false" onmousedown="event.preventDefault()" onclick="toggleTeacherPw()">顯示</button></div>
-   <div class="teacher-row"><button type="submit" id="teacherEnter" class="primary">進入</button><button type="button" onclick="closeTeacher()">取消</button></div>
-  </form>
-  <div id="teacherZone" class="hidden">
-   <p id="teacherInfo"></p>
-   <section class="gate-box"><button type="button" id="btnGates" onclick="reloadGates()">更新關卡開關</button>
-    <p><a href="https://docs.google.com/spreadsheets/d/13NWYtA8Q-Bs7eO6dGXVsHPcdPT3KjgS0V62-oA36uo4/edit" target="_blank" rel="noopener">到試算表打勾</a>決定哪一班開放哪一關，學生不用重開遊戲。<span id="gateInfo"></span></p>
-    <ul id="gateList"></ul></section>
-   <section><button type="button" id="btnTrial" aria-pressed="false" onclick="setTrial(!TRIAL.on)"></button>
-    <p>裝備、變身、二段跳先全開，也能試等級。上課前請關掉。</p></section>
-   <section><button type="button" id="btnClearDevice" class="danger" onclick="clearDevice()">清除本機紀錄</button>
-    <p>學期末用：10 個紀錄格與自動存檔全部清空，按鍵設定會留著。</p></section>
-   <section><button type="button" onclick="exportCSV()">匯出 CSV</button>
-    <p>把正在玩的這一局留底，之後可在選角頁匯入。</p></section>
-   <nav class="teacher-pages" aria-label="單頁教材"><span>單頁教材</span><a href="?mode=student&amp;room=pro-01">城門</a><a href="?mode=student&amp;room=pro-02">信使大廳</a><a href="?mode=student&amp;room=pro-03">地圖室</a><a href="?mode=student&amp;room=pro-04">分揀室</a><a href="?mode=student&amp;room=pro-05">回信室</a></nav>
-   <div class="teacher-row"><button type="button" id="btnTeacherCloud" data-lazy="css/teacher-cloud.css js/story/teacher-cloud-plan.js js/story/teacher-cloud.js" onclick="openTeacherCloud()">學生投入狀況</button><button type="button" id="teacherClose" class="primary" onclick="closeTeacher()">關閉</button><button type="button" onclick="teacherLeave()">離開教師版</button></div>
-  </div>
-  <p id="teacherStatus" role="status" aria-live="polite"></p>
  </div>
 </div>
 
@@ -459,7 +418,7 @@ if ("serviceWorker" in navigator) {
    <p class="small set-note diff-when">換了難度，下一間房開始生效。課堂答題和經驗不受影響。</p>
   </div>
   </div>
-  <p class="set-foot"><button type="button" id="settingsClose" class="primary">完成</button></p>
+  <p class="set-foot"><button type="button" id="btnSettingsHelp">操作說明</button><button type="button" id="settingsClose" class="primary">完成</button></p>
  </div>
 </div>
 <div id="layoutBar" class="layout-bar hidden" role="toolbar" aria-label="調整按鍵位置">
@@ -474,18 +433,13 @@ if ("serviceWorker" in navigator) {
 <!-- 課程面板（房間／Boss／地圖／工具，蓋在遊戲上，關閉回探索） -->
 <section id="scr-main" class="hidden">
 <div class="card" id="charCard"><h2 id="charTitle"></h2>
-<details id="mobileTimer" class="teacher-only"><summary aria-label="計時器" id="timerSmall">00:00</summary>
- <div><button onclick="timerStart(300)">5 分</button><button onclick="timerStart(1200)">20 分</button><button onclick="timerStop()">停止</button></div>
-</details>
 <nav class="main-tabs" aria-label="課程面板頁籤">
 <button class="hidden" id="returnRoom" onclick="returnToRoom()">回房間</button>
 <button data-main-tab="map" onclick="showMap()">地圖</button>
 <button id="bossTab" data-main-tab="boss" onclick="showBoss()">Boss</button>
-<button class="teacher-only" data-main-tab="tools" onclick="openTools('tools')">命運骰／EXP</button>
 <button data-main-tab="equip" onclick="openTools('equip')">裝備</button>
 </nav>
-<p class="char-actions"><button onclick="closeTools()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.4 2.1 L2 6 L8.4 9.9 Q9 10.3 9 9.5 L9 2.5 Q9 1.7 8.4 2.1Z" fill="currentColor"/></svg> 回到城堡探索</button>
-<button class="teacher-only" onclick="exportCSV()">匯出CSV</button></p></div>
+<p class="char-actions"><button onclick="closeTools()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.4 2.1 L2 6 L8.4 9.9 Q9 10.3 9 9.5 L9 2.5 Q9 1.7 8.4 2.1Z" fill="currentColor"/></svg> 回到城堡探索</button></p></div>
 <p id="courseMsg" role="status"></p>
 <div class="gear-view hidden" id="equip"></div>
 
@@ -494,62 +448,12 @@ if ("serviceWorker" in navigator) {
 
 <div id="view-room" class="hidden"></div>
 
-<div id="view-boss" class="hidden"><div class="card" style="text-align:center" id="bossWrap">
-<h2><span class="dia" aria-hidden="true"></span> Boss：迷途信使</h2>
-<div class="boss-left"><div id="bossFace"></div>
-<button type="button" id="btnBossBattle" class="primary" onclick="startBossBattle()" hidden>⚔ 開戰</button>
-<div class="bar boss-bar" id="bossBarWrap" role="progressbar" aria-label="Boss 血量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-ghost" id="bossHpGhost" style="width:100%"></div><div id="bossHpBar" style="width:100%"></div><span id="bossHpText">HP 100 / 100</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
-<p id="bossMsg"></p></div>
-<div class="boss-right"><div id="bossInteractiveHost"></div>
-<details class="boss-teacher-tools teacher-only"><summary>教師課堂工具（全班猜測／小隊任務／繳交率結算）</summary>
-<p><b>一 · 全班猜測</b><span class="boss-task"></span>
-<button onclick="bossHit(10,'階段一不同觀點')">新觀點 −10</button></p>
-<p class="boss-phase2"><b>二 · 小隊任務</b><span class="boss-task"></span><span class="boss-btns"><button onclick="bossHit(10,'階段二小隊完成')">小隊完成 -10</button><button onclick="bossHit(5,'階段二不同修法')">不同修法 -5</button></span></p>
-<p class="boss-phase3"><b>三 · 全班繳交率</b><span class="boss-task"></span><span class="boss-rate">繳交率 <input id="submitRate" type="number" value="80" min="0" max="100" style="width:90px"> %（達 <input id="bossThreshold" type="number" value="80" min="1" max="100" style="width:70px" aria-label="封印門檻百分比"> % 扣完） <button id="btnBossSubmit" onclick="bossSubmit()">依繳交率扣血</button> <button id="btnBossUndo" onclick="bossUndoSubmit()">復原結算</button> <span id="bossSubmitState" class="small"></span></span></p>
-</details>
-<p><button class="primary" onclick="closeTools()"><svg class="px-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.4 2.1 L2 6 L8.4 9.9 Q9 10.3 9 9.5 L9 2.5 Q9 1.7 8.4 2.1Z" fill="currentColor"/></svg> 回到城堡探索</button></p></div></div></div>
-
 <div id="view-tools">
-<nav class="sub-tabs" aria-label="工具頁籤">
-<button class="sel-tab teacher-only" data-tools-tab="dice" onclick="toolsTab('dice')">命運骰</button>
-<button class="teacher-only" data-tools-tab="exp" onclick="toolsTab('exp')">EXP 發放</button>
-<button data-tools-tab="clues" onclick="toolsTab('clues')">線索欄</button>
-<button class="teacher-only" data-tools-tab="relics" onclick="toolsTab('relics')">遺物・升級（老師）</button>
-</nav>
-<div class="tools-pane" data-tools-pane="dice">
-<div class="card dice-card">
- <p class="big dice-out" id="diceOut">？</p>
- <div class="dice-controls">
-  <button class="primary" onclick="rollDice()">擲骰點人</button>
-  <button onclick="summon()">召喚援軍</button>
-  <button onclick="skipCard()">跳過卡</button>
-  <button onclick="newLesson()">新的一堂</button>
- </div>
- <div id="allyForm" class="hidden">
-  <label>援軍座號 <input id="allySeat" type="number" inputmode="numeric"></label>
-  <button id="allyConfirm" onclick="confirmAlly()">兩人各 +2</button>
- </div>
- <div id="diceNote" role="status">先擲骰，再選擇回答、援軍或跳過。</div>
-</div></div>
-<div class="tools-pane hidden" data-tools-pane="exp">
-<div class="card"><h3>EXP 發放</h3>
-<label>座號 <input id="expSeat" type="number" style="width:90px"></label><div class="dice-controls">
-<button onclick="addExp(2,'開口回答')">開口 +2</button>
-<button onclick="addExp(1,'說出理由')">理由 +1</button>
-<button onclick="addExp(1,'表態')">表態 +1</button>
-<button onclick="addExp(2,'召喚援軍')">援軍 +2</button>
-<button onclick="addExp(2,'冒險日誌')">日誌 +2</button>
-<button onclick="addExp(2,'挑戰完成')">挑戰 +2</button></div>
-<div id="expFeedback" role="status"></div><div class="small">首答另加 1，每堂上限 10 EXP。同日再上課請按「新的一堂」。</div>
-<div class="bar exp-bar tools-exp" role="progressbar" aria-label="全班經驗值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i class="bar-gem gem-l" aria-hidden="true"></i><div class="bar-fill" data-exp-fill style="width:0%"></div><span data-exp-text>EXP 0</span><i class="bar-gem gem-r" aria-hidden="true"></i></div>
-<div id="expLog" class="small"></div></div></div>
-<div class="tools-pane hidden" data-tools-pane="clues">
+<div class="tools-pane" data-tools-pane="clues">
 <div class="card"><h3>我的筆記</h3><p class="clue-sub">想到什麼就記下來，猜錯也不扣分。</p><button type="button" id="loreJump" onclick="$('loreBook').scrollIntoView({block:'start'})"></button><div id="clues"></div>
 <input id="clueIn" placeholder="輸入一個猜測或線索" style="width:min(100%,340px)"><button onclick="addClue()">記下來</button>
 <div id="studyNotes"></div></div>
 <div class="card lore-book" id="loreBook"></div></div>
-<div class="tools-pane hidden" data-tools-pane="relics">
-<div class="card relic-pane-card"><h3>遺物・升級（老師面板・分班）</h3><div id="relicPanel"></div></div></div>
 </div>
 </section>
 
@@ -574,7 +478,7 @@ if ("serviceWorker" in navigator) {
 <dialog id="updateNotice" hidden aria-labelledby="updateTitle" aria-describedby="updateHelp"
  style="max-width:min(90vw,480px);padding:20px;background:#0d1530;color:#fff5df;border:2px solid #d5af61;border-radius:10px;text-align:center">
  <strong id="updateTitle" style="font-size:21px;color:#ffdc88">版本尚未更新完成</strong>
- <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後按「重新整理」，進度不會不見。更新完成前，部分功能可能無法使用，請先暫停發放 EXP。</p>
+ <p id="updateHelp" style="font-size:16px;line-height:1.6">請連網後按「重新整理」，進度不會不見。更新完成前，部分功能可能無法使用。</p>
  <form method="dialog"><button type="button" id="updateReload" onclick="location.reload()">重新整理</button> <button type="submit">我知道了</button></form>
 </dialog>
 <script>addEventListener("error",function(e){if(e.target&&e.target.dataset&&"part" in e.target.dataset)window.lostPart=e.target.src},true)</script>
@@ -758,9 +662,8 @@ if ("serviceWorker" in navigator) {
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。
 (function(){
  const expected=new URL(document.getElementById("gameScript").src).searchParams.get("v");
- if(!window.lostPart&&typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&typeof AudioSfx!=="undefined"&&typeof enterExplore!=="undefined"&&typeof renderEquip!=="undefined"&&typeof rollDice!=="undefined"&&typeof WEAPONS!=="undefined"&&typeof startExplore!=="undefined"&&typeof TouchLayout!=="undefined"&&typeof FX_DEFS!=="undefined"&&typeof BattleScene!=="undefined"&&typeof showRoomBanner!=="undefined"&&(!BattleScene||["loadSceneImage","airJump","fxInit","transform","startMagic","updateMelee","damageMob"].every(function(m){return BattleScene.prototype[m]}))&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined"&&typeof Lore!=="undefined"&&typeof UI94!=="undefined"&&typeof Treasure!=="undefined"&&typeof Difficulty!=="undefined"&&typeof weakCategory!=="undefined")return;
+ if(!window.lostPart&&typeof GAME_VERSION!=="undefined"&&GAME_VERSION===expected&&typeof AudioSfx!=="undefined"&&typeof enterExplore!=="undefined"&&typeof renderEquip!=="undefined"&&typeof WEAPONS!=="undefined"&&typeof startExplore!=="undefined"&&typeof TouchLayout!=="undefined"&&typeof FX_DEFS!=="undefined"&&typeof BattleScene!=="undefined"&&typeof showRoomBanner!=="undefined"&&(!BattleScene||["loadSceneImage","airJump","fxInit","transform","startMagic","updateMelee","damageMob"].every(function(m){return BattleScene.prototype[m]}))&&window.PROLOGUE&&window.LessonEngine&&typeof GEAR!=="undefined"&&typeof Teacher!=="undefined"&&typeof SLOT_COUNT!=="undefined"&&typeof Gates!=="undefined"&&typeof BossFight!=="undefined"&&typeof canSwapJob!=="undefined"&&typeof RestRoom!=="undefined"&&typeof zonesReady==="function"&&zonesReady()&&typeof hallLoad!=="undefined"&&typeof Intro!=="undefined"&&typeof FOE_ART!=="undefined"&&typeof Music!=="undefined"&&typeof Lore!=="undefined"&&typeof UI94!=="undefined"&&typeof Treasure!=="undefined"&&typeof Difficulty!=="undefined"&&typeof weakCategory!=="undefined")return;
  const notice=document.getElementById("updateNotice");
- document.getElementById("mobileTimer").classList.add("hidden");
  if(notice.showModal){notice.hidden=false;notice.showModal()}
  else alert(notice.textContent.trim());
 })();

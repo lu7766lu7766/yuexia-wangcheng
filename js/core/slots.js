@@ -41,7 +41,7 @@ function moveOldSave(){
  const raw=localStorage.getItem(OLD_STORE);if(raw===null)return;
  let old;try{old=JSON.parse(raw)}catch(e){
   localStorage.setItem(OLD_STORE+"-broken",raw);localStorage.removeItem(OLD_STORE);
-  alert("無法讀取本機存檔，原始資料已另外保留。可以開始新的冒險，或在選角頁匯入 CSV。");return}
+  alert("無法讀取本機存檔，原始資料已另外保留。可以開始新的冒險。");return}
  if(hasProgress(old)){
   const list=readSlots(),i=list.indexOf(null);if(i<0)return;
   list[i]=slotOf(old,"之前的自動存檔");
@@ -76,9 +76,9 @@ let autoTimer=0,autoMark=null,autoFailed=false,autoStolen=false,stolenBase=null;
    版次對不上＝另一個分頁已經往前玩了：這邊不可以拿舊的蓋回去，等玩家回到這個分頁就換成最新的那一份。 */
 function writeLive(){try{sessionStorage.setItem(LIVE_STORE,JSON.stringify(S));return true}catch(e){return false}}
 function autoBehind(a=readAuto()){return hasLive()&&!!S.run&&!!a&&a.run===S.run&&(a.rev||"")!==(S.autoRev||"")}
-/* 正在做不能無聲打斷的事：打守衛、最終 Boss、看對話或答題、老師面板、教材頁 */
+/* 正在做不能無聲打斷的事：打守衛、最終 Boss、看對話或答題、教材頁 */
 function midTask(){const q=battleScene?.quest,on=id=>!$(id).classList.contains("hidden");
- return on("scr-main")||on("teacherPanel")||on("scr-game")&&(bossArenaOn||QuestUi.open||!!q?.fighting)}
+ return on("scr-main")||on("scr-game")&&(bossArenaOn||QuestUi.open||!!q?.fighting)}
 let syncing=false;
 function syncAuto(){
  const a=readAuto();if(deviceWiped||syncing||!autoBehind(a))return false;
@@ -88,7 +88,7 @@ function syncAuto(){
  try{
   if(midTask())alert("這一局剛才在另一個分頁玩得比較新。\n按「確定」會換成最新的進度。");
   const playing=!$("scr-game").classList.contains("hidden")&&!bossArenaOn,title=!$("scr-title").classList.contains("hidden");
-  closeMenu(false);toggleHelp(false);closeSettings();closeTeacher();closeSlots(false);closeRoomPanel();closeBossMissing();
+  closeMenu(false);toggleHelp(false);closeSettings();closeSlots(false);closeRoomPanel();closeBossMissing();
   if(typeof closeJobPanel==="function")closeJobPanel();if(typeof closeProof==="function")closeProof();
   if(!playing&&!title)backToTitle();
   if(battleScene)battleScene.stale=true; /* 背後的場面是舊進度的，回遊戲時要重開 */
@@ -97,7 +97,7 @@ function syncAuto(){
   if(playing){enterFromJournal(true);setTimeout(()=>setMsg("已接上另一個分頁的最新進度。"),1600)}else refreshTitle(); /* 進房會先寫房間說明，晚一點再講 */
  }finally{syncing=false}
  return true}
-const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或請老師匯出 CSV 留底。";
+const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或改用旅誌密語留底。";
 /* v84 以前的自動存檔只在還沒有新的時候讀一次；新舊版分頁同時開著也各寫各的，舊版不會蓋掉新進度 */
 function readAuto(){
  let raw=null;
@@ -189,7 +189,7 @@ function writeSlot(i,seen){
  if(seen!==undefined&&JSON.stringify(list[i])!==seen){setTimeout(()=>saveToSlot(i),0);return false}
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
  syncClass();list[i]=slotOf(S);
- try{writeSlots(list)}catch(e){alert("存檔失敗：這台裝置的儲存空間不足。請先用「匯出 CSV」留底。");return false}
+ try{writeSlots(list)}catch(e){alert("存檔失敗：這台裝置的儲存空間不足。請先用「旅誌密語」留底。");return false}
  markSaved(i,list[i].at);if(autoStolen)autoMark=autoMarkNow(); /* 自動存檔現在是另一局的，這局已經有紀錄格，不去蓋它 */
  save();refreshChar();renderSlots("已存到第 "+(i+1)+" 格。");playCue("save-chime");
  if(typeof Cloud!=="undefined")Cloud.saved();return true}

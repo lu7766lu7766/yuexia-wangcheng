@@ -37,12 +37,21 @@ async function browserFor(t) {
   t.after(() => browser.close());
   return browser;
 }
+async function openCloud(page) {
+  await page.locator('#btnCloudIco').click();
+  await page.locator('#cloudPanel:not(.hidden)').waitFor();
+}
 async function openPanel(page) {
-  // 原有教師密碼的行為由 teacher-v67 驗證，這裡從通過密碼後的介面開始。
-  await page.evaluate(() => Teacher.enter());
-  await page.locator('#btnTeacher').click();
+  await openCloud(page);
   await page.locator('#btnTeacherCloud').click();
   await visible(page).waitFor();
+}
+async function loginCloud(page) {
+  await openCloud(page);
+  await Promise.all([page.waitForEvent('framenavigated', f => f === page.mainFrame() && f.url().startsWith(C.ORIGIN)),
+    page.locator('#cloudBody button[data-act="login"]').click()]);
+  await page.waitForURL(url => url.origin === C.ORIGIN && !url.hash.includes('id_token'));
+  await C.settle(page);
 }
 async function login(page) {
   await Promise.all([page.waitForEvent('framenavigated', f => f === page.mainFrame() && f.url().startsWith(C.ORIGIN)), click(page, 'login')]);
@@ -55,33 +64,27 @@ async function exported(page, action) {
 }
 const report = page => page.locator('.tc-summary dd').allTextContents();
 
-test('未登入才載教師檔，整頁登入後學生帳號由規則拒絕；普通學生重開免再查教師文件', { timeout: 120000 }, async t => {
+test('沒登入與學生帳號看不到投入狀況入口，也不載教師檔；普通學生重開免再查教師文件', { timeout: 120000 }, async t => {
   const browser = await browserFor(t), world = C.fakeCloud();
   seed(world);
   const dev = await C.device(browser, world), page = await dev.open();
-  assert.equal(await page.locator('#btnTeacherCloud').isVisible(), false);
+  await openCloud(page);
+  assert.equal(await page.locator('#btnTeacherCloud').count(), 0);
   assert.equal(dev.local.filter(url => url.includes('teacher-cloud')).length, 0);
-  await openPanel(page);
-  await waitText(page, '請用老師的 Google 帳號登入');
-  assert.equal(dev.local.filter(url => url.includes('teacher-cloud')).length, 3);
-  assert.equal(listCount(world), 0);
-  await login(page);
+  await page.locator('#cloudBody button[data-act="close"]').click();
+  await loginCloud(page);
   assert.equal(dev.google_urls.length, 1);
   assert.equal(dev.ctx.pages().length, 1);
   await C.status(page, 'new');
-  await openPanel(page);
-  await waitText(page, '這個帳號看不到學生資料');
-  assert.equal((await text(page)).trim(), '這個帳號看不到學生資料');
-  assert.equal(listCount(world), 1, '實際送出受規則保護的查詢');
-  assert.equal(await page.locator('.tc-scroll').count(), 0);
-  await click(page, 'back');
-  await page.locator('#teacherClose').click();
-  await page.evaluate(() => { Cloud.syncNow(); });
   await C.fillProfile(page, '101', '8');
+  await openCloud(page);
+  assert.equal(await page.locator('#btnTeacherCloud').count(), 0);
+  assert.equal(dev.local.filter(url => url.includes('teacher-cloud')).length, 0);
+  await page.locator('#cloudBody button[data-act="close"]').click();
   assert.equal(adminCount(world), 1);
   await page.reload(); await C.settle(page); await C.status(page, 'new');
   assert.equal(adminCount(world), 1);
-  assert.equal(listCount(world), 1);
+  assert.equal(listCount(world), 0);
   await C.clean(dev);
 });
 
@@ -90,13 +93,12 @@ test('教師進到表格、排序、看同座號與壞資料、下載 CSV、封�
   seed(world);
   const dev = await C.device(browser, world), page = await dev.open();
   dev.who = admin;
-  await openPanel(page);
-  await waitText(page, '請用老師的 Google 帳號登入');
-  await login(page); await C.status(page, 'teacher');
+  await loginCloud(page); await C.status(page, 'teacher');
   assert.equal(adminCount(world), 1);
-  assert.deepEqual(world.reads, ['get:admins'], '教師從專區登入只確認身分');
-  assert.equal(await page.isVisible('#cloudPanel'), false);
+  assert.deepEqual(world.reads.sort(), ['get:admins', 'get:saves'], '教師登入只確認身分與自己存檔');
+  assert.equal(listCount(world), 0);
   await openPanel(page); await page.locator('#tcClass').waitFor();
+  assert.equal(dev.local.filter(url => url.includes('teacher-cloud')).length, 3);
   assert.equal(listCount(world), 1);
   assert.deepEqual(await page.locator('#tcClass option').allTextContents(), ['全部班級', '101', '102']);
   await page.selectOption('#tcClass', '101');
@@ -164,11 +166,12 @@ test('權限確認暫時讀不到時不問班座，斷線、額度與登入過�
   world.adminError = 'unavailable';
   const dev = await C.device(browser, world), page = await dev.open();
   dev.who = admin;
-  await openPanel(page); await waitText(page, '請用老師的 Google 帳號登入');
-  await login(page);
+  await loginCloud(page);
   await C.status(page, 'offline');
-  assert.equal(await page.isVisible('#cloudPanel'), false);
   assert.deepEqual(world.writes, []);
+  world.adminError = '';
+  await page.evaluate(() => Cloud.syncNow());
+  await C.status(page, 'teacher');
   await openPanel(page); await page.locator('#tcClass').waitFor();
   assert.equal(await page.evaluate(() => Cloud.status()), 'teacher');
   await dev.ctx.setOffline(true);
@@ -234,15 +237,19 @@ test('四種畫面尺寸：安全區、固定座號名字欄、橫向捲動與�
   }
 });
 
-test('剛在主控台設好老師：關掉再打開就看得到，不用重新整理網頁', { timeout: 120000 }, async t => {
+test('剛在主控台設好老師：重新登入就看得到學生投入狀況', { timeout: 120000 }, async t => {
   const browser = await browserFor(t), world = C.fakeCloud();
   seed(world); delete world.docs['admins/' + admin.sub];
   const dev = await C.device(browser, world); dev.who = admin;
   const page = await dev.open();
-  await openPanel(page); await login(page); await C.status(page, 'new'); await openPanel(page);
-  await waitText(page, '這個帳號看不到學生資料');
+  await loginCloud(page); await C.status(page, 'new');
+  await page.evaluate(() => CloudUI.dismiss());
+  await openCloud(page);
+  assert.equal(await page.locator('#btnTeacherCloud').count(), 0);
   world.docs['admins/' + admin.sub] = { data: {} };
-  await click(page, 'back'); await page.locator('#btnTeacherCloud').click();
+  await page.evaluate(async () => { CloudUI.dismiss(); await Cloud.logout(true); });
+  await loginCloud(page); await C.status(page, 'teacher');
+  await openPanel(page);
   await page.locator('.tc-scroll').waitFor(); assert.ok((await cells(page)).includes('小雨'));
   await C.clean(dev);
 });

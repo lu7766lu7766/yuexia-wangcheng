@@ -183,7 +183,7 @@ const Ambience=(()=>{
   function sense(){
     if(shown("scr-title")||shown("scr-select")||shown("scr-student"))return{bed:null,state:"off"};
     if(shown("scr-main"))return{bed:undefined,state:shown("view-room")?"off":"soft"}; /* 老師講課時停；看地圖、裝備時沿用原區 */
-    const menu=["cloudPanel","pausePanel","settingsPanel","slotPanel","teacherPanel","helpPanel","jobPanel"].some(shown);
+    const menu=["cloudPanel","pausePanel","settingsPanel","slotPanel","helpPanel","jobPanel"].some(shown);
     const s=typeof battleScene!=="undefined"?battleScene:null;
     if(!s?.cfg||!s.sys?.settings||s.sys.settings.status<4)return{bed:undefined,state:menu?"soft":"play"};
     const q=s.mode==="quest"?s.quest:null,room=q?.key;

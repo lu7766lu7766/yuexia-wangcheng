@@ -1,6 +1,6 @@
 /* ===== 線上存檔的面板（T-93）：一排一個按鈕；矮的橫向畫面左邊說明、右邊按鈕。
    框與按鈕材質沿用 ui-v94.css、ui-v95.css；畫面邊的安全區由 .help-panel 讓開。 ===== */
-#cloudPanel .cloud-card{display:flex;flex-direction:column;width:min(640px,100%);max-height:100%;overflow:hidden;padding:10px 20px 14px}
+#cloudPanel .cloud-card{display:flex;flex-direction:column;width:min(680px,100%);max-height:100%;overflow:hidden;padding:10px 20px 14px}
 #cloudPanel .cloud-card>h2{flex:0 0 auto}
 .cloud-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding:4px 6px}
 .cloud-body p{margin:0 0 4px;line-height:1.55}
@@ -21,9 +21,28 @@
 .cloud-form input{width:6.5em;min-height:44px;box-sizing:border-box;font-size:18px;text-align:center;border:1.5px solid #8a683a;border-radius:4px;color:#f1e7cd}
 .cloud-form p{width:100%;min-height:1.4em;margin:0;color:#ffb4a6;font-size:14px}
 #cloudPanel button.danger{color:#ffb4a6!important}
+.cloud-note{margin:0;width:min(340px,100%);font-size:13.5px;line-height:1.45;color:#cfd6ee;text-align:left}
+.cloud-teacher-info{display:flex;flex-direction:column;gap:8px;min-width:0}
+#cloudPanel #btnTrial[aria-pressed="true"]{color:#ffe9a8;box-shadow:0 0 0 2px #d9b14a inset}
+#cloudPanel #teacherStatus{margin:0;min-height:1.2em;color:#ffd08a;font-size:14.5px;text-align:left}
+#cloudPanel #teacherStatus:empty{display:none}
+#cloudPanel .gate-box{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid rgba(201,162,39,.45);border-radius:6px;background:rgba(10,14,36,.65);text-align:left}
+#cloudPanel .gate-box p{margin:0;font-size:13.5px;line-height:1.45}
+#cloudPanel .gate-box button{width:auto;min-height:40px;align-self:flex-start;font-size:14.5px}
+#cloudPanel .gate-box ul{list-style:none;margin:0;padding:0;max-height:140px;overflow:auto;font-size:13.5px}
+#cloudPanel .gate-box li{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;padding:3px 0}
+#cloudPanel .gate-box li b{min-width:4.2em;color:var(--gold2)}
+#cloudPanel .gate-box li span{padding:1px 7px;border:1px solid #56618f;border-radius:4px;color:#98a2c9}
+#cloudPanel .gate-box li span.is-open{border-color:#d9b14a;color:#1a1230;background:#e9c766}
+#cloudPanel .gate-box a{color:#f3e3b8}
+#cloudPanel .gate-box .is-error{color:#ff9ca8;font-weight:700}
 /* 矮的橫向手機：左說明、右按鈕 */
 @media(orientation:landscape) and (max-height:520px){
- .cloud-body:is([data-view=login],[data-view=home],[data-view=claim],[data-view=foreign],[data-view=logout]){display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:8px 16px}
+ .cloud-body:is([data-view=login],[data-view=home],[data-view=teacher],[data-view=claim],[data-view=foreign],[data-view=logout]){display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:8px 16px}
+ .cloud-body[data-view=teacher]{align-items:start}
+ .cloud-body[data-view=teacher] .gate-box ul{max-height:118px}
+ .cloud-body[data-view=teacher] .cloud-note{font-size:12.5px;line-height:1.35}
+ #cloudPanel .cloud-body[data-view=teacher] button{min-height:40px}
  .cloud-body[data-view=claim]>.cloud-text{grid-column:1}
  .cloud-body[data-view=claim]>.cloud-save{grid-column:1}
  .cloud-body[data-view=claim]>.cloud-acts{grid-column:2;grid-row:1/3}

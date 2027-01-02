@@ -24,7 +24,7 @@ const CloudUI=(()=>{
   body().scrollTop=0;
   (body().querySelector("button.primary")||body().querySelector("button"))?.focus({preventScroll:true});
  }
- function hide(){if(!shown())return;panel().classList.add("hidden");home=false;document.activeElement?.blur?.();resumeExplore()}
+ function hide(){if(!shown())return;if(typeof TeacherCloud!=="undefined")TeacherCloud.close();panel().classList.add("hidden");home=false;document.activeElement?.blur?.();resumeExplore()}
  function draw(view,html){body().dataset.view=view;body().innerHTML=html}
  const button=(act,text,kind="")=>`<button type="button" data-act="${act}"${kind?` class="${kind}"`:""}>${text}</button>`;
  const acts=list=>`<div class="cloud-acts">${list.join("")}</div>`;
@@ -92,9 +92,26 @@ const CloudUI=(()=>{
    return;
   }
   if(info.signedIn&&(info.role==="teacher"||info.dashboard)){
-   const teacher=info.role==="teacher";
-   draw("home",words(teacher?TEXT.teacher:"已登入 Google，進度存在這台。")+
-    acts([!teacher&&info.role==="member"?button("sync","設定線上存檔","primary"):"",button("logout","登出"),button("close","關閉")]));
+   const teacher=info.role==="teacher"&&typeof Teacher!=="undefined"&&Teacher.is();
+   if(!teacher){
+    draw("home",words("已登入 Google，進度存在這台。")+
+     acts([info.role==="member"?button("sync","設定線上存檔","primary"):"",button("logout","登出"),button("close","關閉")]));
+    return;
+   }
+   const trialOn=Teacher.trial();
+   draw("teacher",`<div class="cloud-teacher-info">${words(`<b class="cloud-status">${TEXT.teacher}</b>`,info.email?"登入中："+htmlText(info.email):"")}
+    <section class="gate-box"><p><a href="https://docs.google.com/spreadsheets/d/${GATE_SHEET}/edit" target="_blank" rel="noopener">到試算表打勾</a>決定哪一班開放哪一關，學生不用重開遊戲。<span id="gateInfo"></span></p>
+     <button type="button" id="btnGates" data-act="gates">更新關卡開關</button>
+     <ul id="gateList"></ul></section>
+    <p id="teacherStatus" role="status" aria-live="polite"></p></div>
+    <div class="cloud-acts">
+     <button type="button" id="btnTeacherCloud" data-lazy="css/teacher-cloud.css js/story/teacher-cloud-plan.js js/story/teacher-cloud.js" data-act="teacher-cloud">學生投入狀況</button>
+     <button type="button" id="btnTrial" aria-pressed="${trialOn}" data-act="trial">測試模式：${trialOn?"開":"關"}</button>
+     <p class="cloud-note">打開後裝備、變身、二段跳全可試，也能試等級、不受關卡開關限制、隨時換職業。預設關閉，登出或換帳號就失效。</p>
+     <button type="button" id="btnClearDevice" class="danger" data-act="clear-device">清除本機紀錄</button>
+     ${button("logout","登出")}${button("close","關閉","primary")}
+    </div>`);
+   if(typeof renderGates==="function")renderGates();
    return;
   }
   const again={held:"選要用哪一份",foreign:"看看怎麼辦","mine-no":"把這一局存到線上"}[state];
@@ -122,8 +139,23 @@ const CloudUI=(()=>{
   if(!yes)return;
   await notice(await Cloud.erase()?"線上的資料刪掉了，也登出了。":"這次沒刪成，請在有網路時再試一次。");
  }
+ async function openTeacherCloud(){
+  if(!Teacher.is())return;
+  const button=$("btnTeacherCloud");if(!button)return;
+  button.disabled=true;
+  try{
+   await CloudEntry.teacher(button);
+   if(Teacher.is()&&shown())TeacherCloud.open();
+  }catch(e){
+   const st=$("teacherStatus");if(st)st.textContent="這次打不開學生投入狀況，請確認網路再試。";
+  }finally{if(button.isConnected)button.disabled=false}
+ }
  const HOME={close:hide,login:()=>{for(const b of body().querySelectorAll("button"))b.disabled=true;Cloud.login($("cloudShared").checked).catch(()=>notice("這個瀏覽器現在沒辦法登入。"))},
-  sync:()=>Cloud.syncNow(),profile:()=>Cloud.editProfile(),logout:signOut,erase};
+  sync:()=>Cloud.syncNow(),profile:()=>Cloud.editProfile(),logout:signOut,erase,
+  "teacher-cloud":openTeacherCloud,
+  trial:()=>{if(!Teacher.is())return;Teacher.setTrial(!Teacher.trial());renderHome()},
+  gates:()=>{if(typeof reloadGates==="function")reloadGates()},
+  "clear-device":()=>{if(typeof clearDevice==="function")clearDevice()}};
 
  /* 要玩家處理、或這次沒存上去的狀態 */
  const trouble=()=>!["out","wait","ok","new","teacher"].includes(Cloud.status());
