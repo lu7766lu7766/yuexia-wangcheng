@@ -1,7 +1,7 @@
 "use strict";
 /* v97 劇情推進點（docs/story/設計稿_劇情推進點.md，台詞照抄）。台詞與位置只寫在下面的 STORY_BEATS，一套共用程式演出，不替單一房間寫分支。
    看過的記在 S.told（"beat:<id>"，第 1 章守衛記 "guard:ch1-…"），跟提燈少女同一本。
-   kind：note 師父的字條／writing 牆上的字（頭上出現符號才讀，沒讀也能往前走）；shadow 無聲／quake 城往下掉／voice 聲音／
+   kind：note 師父的字條（撿起來就收進「信紙」，畫面在 master-notes.js；一區最多一張）／writing 牆上的字（頭上出現符號才讀，沒讀也能往前走）；shadow 無聲／quake 城往下掉／voice 聲音／
          prop 熄掉的提燈／aside 旁白（符合條件自己播：字幕浮在畫面下方，玩家照常能走能打）。
    area＝哪一區算點數；zone＝打贏了就不再自動補播的分區（舊存檔）。rooms 有兩個時，先走到哪個就在哪個演。
    字串＝旁白一行。 */
@@ -9,10 +9,10 @@ const STORY_BEATS=[
   /* 城門 */
   {id:"gate-note",area:"pro-01",rooms:["court"],kind:"note",x:185,
     lines:["大門從裡面鎖死了。老守門人不敢開，我只好翻牆。","要是你跟來了，別學我。照規矩，把三把鑰匙找齊。","——羅恩"]},
-  {id:"gate-roof",area:"pro-01",rooms:["rooftops"],kind:"note",x:385,
-    lines:["從屋頂往裡走，整條街看不到一個人。桌上的湯還擺著。","我說三天就回來。今天已經是第四天了。","——羅恩"]},
-  {id:"gate-tomb",area:"pro-01",rooms:["catacomb"],kind:"note",x:660,
-    lines:["這些石棺裡沒有人，裝的全是沒人領的信。","最舊的那一格空了，灰塵上留著手印。很小的手。","——羅恩"]},
+  {id:"gate-roof",area:"pro-01",rooms:["rooftops"],kind:"aside",x:385,near:260,glint:true,
+    lines:["從屋頂往下看，整條街沒有一個人。桌上的湯還擺著。","師父說三天就回來。今天已經是第四天了。"]},
+  {id:"gate-tomb",area:"pro-01",rooms:["catacomb"],kind:"aside",x:660,near:260,glint:true,
+    lines:["這些石棺裡沒有人，裝的全是沒人領的信。","最舊的那一格空了，灰塵上留著手印。很小的手。"]},
   {id:"gate-hum",area:"pro-01",rooms:["clockhall"],kind:"voice",sound:"hum",
     lines:["齒輪後面有人哼歌。師父修東西的時候，哼的就是這一首。","你喊了一聲。歌停了，只剩齒輪在轉。"]},
   {id:"gate-quake",area:"pro-01",rooms:["tower3","belfry3"],kind:"quake",
@@ -89,7 +89,7 @@ const StoryBeats={
   key(b){return b.kind==="guard"?"guard:"+b.zone:"beat:"+b.id},
   seen(b){return Story.seen(this.key(b))},
   auto:b=>["shadow","quake","voice","prop","aside"].includes(b.kind),
-  /* 那一區已經打贏：舊存檔不補播自動的（字條與牆上的字是擺在場景裡的東西，照樣可以讀） */
+  /* 那一區已經打贏：舊存檔不補播自動的（沒撿的字條與牆上的字是擺在場景裡的東西，照樣在） */
   cleared(b){
     if(b.area==="trunk")return false;
     if(b.area.startsWith("pro-"))return S.lit.includes(b.area);
@@ -115,7 +115,8 @@ const StoryBeats={
     if(this.muted())return;
     for(const b of STORY_BEATS){
       if(!b.rooms.includes(room.key))continue;
-      if(b.kind==="note"||b.kind==="writing")this.place(room,b);
+      if(b.kind==="note")MasterNotes.place(room,b);
+      else if(b.kind==="writing")this.place(room,b);
       else if(b.kind==="prop"&&!this.cleared(b))this.placeLantern(room,b);
     }
     this.plan=STORY_BEATS.find(b=>this.auto(b)&&b.rooms.includes(room.key)&&this.due(b))||null;
@@ -156,7 +157,7 @@ const StoryBeats={
     else if(b.kind==="quake"){this.quake(room);this.caption(lines,500)}
     else if(b.kind==="voice"){this.voice(room,b.sound);this.caption(lines,1100)}
     else{ /* aside、prop */
-      if(b.kind==="aside")this.glow(room,!!b.lamp);
+      if(b.glint)this.glint(room,b.x);else if(b.kind==="aside")this.glow(room,!!b.lamp);
       this.caption(lines,b.kind==="prop"?100:300);
     }
   },
@@ -169,31 +170,27 @@ const StoryBeats={
     s.loadSceneImage(key,this.ART+name+".webp",here).then(ok=>{if(ok&&here())done?.(key)});
   },
 
-  /* ---------- 字條、牆上的字 ---------- */
+  /* 對話框逐句讀：夾在裡面的旁白那一行不掛名字，可以略過 */
+  read(room,name,face,b,done){
+    room.say(name,face,b.lines.map(l=>this.row(l).text),done);
+    QuestUi.state.names=b.lines.map(l=>typeof l==="string"?name:"");
+    $("questUi").querySelector(".q-line b").textContent=QuestUi.state.names[0];
+    QuestUi.skippable();
+  },
+
+  /* ---------- 牆上的字 ---------- */
   place(room,b){
     const s=room.s,x=b.x,read=()=>Story.seen(this.key(b));
-    const y=GROUND_Y-(b.kind==="note"?104:96),parts=[];
+    const y=GROUND_Y-96,parts=[];
     const halo=s.add.image(x,y,this.haloTex(s,b.kind)).setBlendMode(Phaser.BlendModes.ADD).setDepth(3.45).setDisplaySize(130,130);
     parts.push(halo);
-    let face=null;
     const dim=()=>{const seen=read();halo.setAlpha(seen?.12:.55);for(const p of parts)if(p!==halo)p.setTint(seen?0x8a86a0:0xffffff)};
-    if(b.kind==="note")this.image(room,"note",key=>{
-      const im=s.add.image(x,y,key).setDepth(3.5).setDisplaySize(44,70).setAngle(b.crooked?9:-3);
-      parts.push(im);dim();
-    });
-    else{
-      const slab=s.add.image(x,y,this.slabTex(s)).setDepth(3.5);parts.push(slab);
-      face=slab.texture.getSourceImage();
-    }
+    const slab=s.add.image(x,y,this.slabTex(s)).setDepth(3.5);parts.push(slab);
     dim();
-    const name=b.kind==="note"?"師父的字條":"牆上的字";
     const thing={id:"beat-"+b.id,type:"story-beat",x,base:GROUND_Y,r:44,
       mark:()=>read()?"seen":"new",
       use:()=>{
-        room.say(name,b.kind==="note"?this.ART+"note.webp":face.toDataURL(),b.lines.map(l=>this.row(l).text));
-        QuestUi.state.names=b.lines.map(l=>typeof l==="string"?name:""); /* 旁白那一行不掛名字 */
-        $("questUi").querySelector(".q-line b").textContent=QuestUi.state.names[0];
-        QuestUi.skippable();
+        this.read(room,"牆上的字",slab.texture.getSourceImage().toDataURL(),b);
         Story.mark(this.key(b));dim();
       }};
     room.things.push(thing);
@@ -314,6 +311,12 @@ const StoryBeats={
       s.fxRing(x,y,0xbfd8ff,.9);
       if(sound==="whisper"&&!s.fxReduced)s.fxBurst(x,y,{n:5,spread:Math.PI*2,speed:[20,80],grav:60,colors:[0xfff4d6,0xd8c9a0],blend:"NORMAL",ttl:[600,1100],scale:1.2});
     }));
+  },
+  /* 旁白講的那樣東西在哪裡：原地亮一團暖光，字幕講完就淡掉 */
+  glint(room,x){
+    const s=room.s,halo=s.add.image(x,GROUND_Y-70,this.haloTex(s,"note")).setBlendMode(Phaser.BlendModes.ADD).setDepth(3.45).setDisplaySize(220,180).setAlpha(0);
+    s.tweens.add({targets:halo,alpha:.85,duration:s.fxReduced?200:700,yoyo:true,hold:4200,onComplete:()=>halo.destroy()});
+    this.remove([halo]);
   },
   /* 旁白：大廳亮燈點一盞暖燈在頂上；其他（師父借的燈）跟在人身邊一下 */
   glow(room,ceiling){

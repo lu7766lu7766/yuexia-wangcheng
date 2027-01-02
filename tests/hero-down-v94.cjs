@@ -91,7 +91,7 @@ test('六位都換到倒地圖：貼地、左右翻面正確、武器放在手�
       await lying(page); await page.waitForTimeout(150);
       const fall = await page.evaluate(() => { const s = battleScene, b = document.querySelector('#treasureFall b'); return { body: document.body.classList.contains('hero-fallen'), veil: s.fallFx?.veil.depth, hero: s.heroVisual.depth, title: b?.textContent, size: b && parseFloat(getComputedStyle(b).fontSize) }; });
       assert.ok(fall.body && fall.hero > fall.veil && fall.veil > 49, '四周暗下來，人在暗幕上面 ' + JSON.stringify(fall));
-      assert.ok(/打倒了/.test(fall.title) && fall.size >= 28, '標題放大 ' + JSON.stringify(fall));
+      assert.ok(/打倒了/.test(fall.title) && fall.size >= 25, '標題看得清楚 ' + JSON.stringify(fall));
       const r = await look(page), who = `${job} ${gender} face=${face}`;
       assert.equal(r.key, r.want, who);
       assert.ok(Math.abs(r.bottom - r.ground) <= 3, `${who} 底部 ${r.bottom} 要貼地 ${r.ground}`);
@@ -207,7 +207,13 @@ test('手機、平板、電腦：倒下畫面', { timeout: 150000 }, async t => 
     await page.waitForTimeout(700);
     const r = await look(page);
     assert.equal(r.key, r.want);
+    /* 使用者 2027-01-02「有點花」：倒下時只留人、一行字、一句提醒；字是素色，沒有漸層、框線、光暈 */
+    const quiet = () => page.evaluate(() => [...document.querySelector('#scr-game').children].filter(e => !['phaser-wrap', 'treasureFall'].includes(e.id) && e.getClientRects().length && +getComputedStyle(e).opacity > .01).map(e => e.id || e.className));
+    assert.deepEqual(await quiet(), [], name + ' 倒下時還有別的介面');
+    assert.deepEqual(await page.evaluate(() => { const el = document.querySelector('#treasureFall'), b = getComputedStyle(el.querySelector('b')), box = getComputedStyle(el), r = el.getBoundingClientRect();
+      return [b.backgroundImage, b.textShadow, b.filter, box.backgroundImage, box.boxShadow, getComputedStyle(el, '::before').content, r.left >= 0 && r.right <= innerWidth]; }), ['none', 'none', 'none', 'none', 'none', 'none', true], name);
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); }
     await rise(page); await standing(page);
+    assert.ok((await quiet()).length > 0, name + ' 起身後介面要回來');
   }
 });

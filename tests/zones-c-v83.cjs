@@ -140,11 +140,11 @@ const ROUTES = {
     ['walk', 300], ['use', 'm1'], ['step', 45], ['walk', 470], ['use', 'boards'], ['step', 30], ['walk', 520], ['hop', 640], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['until', solved('tower2')], ['step', 70], ['clear'], ['walk', 1110], ['through', ['next', 'tower3']],
     ['walk', 342], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['step', 45], ['walk', 620], ['use', 'm1'], ['step', 240], ['use', 'm1'], ['step', 60], ['until', "T.o('stone').open&&T.q().phase==='explore'"], ['walk', 1018], ['use', 'key'], ['through', ['home', 'court']]],
   鐘樓: [['walk', 1860], ['hop', 1640], /* 跳過歇腳間缺口 */ ['walk', 655], ['hop', 435], /* 跳過水道口 */ ['walk', 420], ['leap', [330, 360]], ['leap', [200, 250]], ['leap', [190, 140]], ['through', ['belfry', 'belfry1']],
-    ['walk', 420], ['use', 'bell'], ['walk', 585], ['until', solved('belfry1')], ['walk', 862], ['through', ['next', 'clockhall']], ['go', ['belfry2']],
-    ['walk', 235], ['use', 'bell'], ['walk', 384], ['until', "T.o('liftA').ledge.top===295&&T.o('liftB').ledge.top===295"], ['walk', 528], ['until', solved('belfry2')], ['step', 90],
-    /* 怪物在地面：下去打退，再讓左邊的升降台接回高台 */
-    ['walk', 300], ['clear'], ['walk', 384], ['until', 'Math.abs(battleScene.hero.body.bottom-295)<2'], ['walk', 425], ['hop', 528], ['walk', 830], ['through', ['next', 'belfry3']],
-    ['walk', 205], ['use', 'bellA'], ['walk', 362], ['until', "T.o('lift').ledge.top===295"], ['walk', 545], ['use', 'bellB'], ['until', "T.o('span').ledge.x2===778"], ['walk', 835], ['use', 'key'], ['step', 30], ['through', ['home', 'court']]],
+    ['walk', 420], ['use', 'post'], ['until', solved('belfry1')], ['step', 75], ['walk', 480], ['leap', [590, 378]], ['leap', [700, 285]], ['walk', 862], ['through', ['next', 'clockhall']], ['go', ['belfry2']],
+    /* 先放遠的信鳥，再去放近的，接完近的跑回來接遠的 */
+    ['walk', 700], ['use', 'far'], ['walk', 255], ['use', 'near'], ['until', "T.o('near').bird.got"], ['walk', 700], ['until', solved('belfry2')], ['step', 90],
+    ['clear'], ['walk', 360], ['leap', [460, 384]], ['leap', [550, 298]], ['leap', [670, 212]], ['walk', 830], ['through', ['next', 'belfry3']],
+    ['walk', 215], ['use', 'post'], ['until', "T.o('post').bird.got"], ['step', 75], ['walk', 260], ['leap', [360, 384]], ['leap', [470, 295]], ['walk', 530], ['use', 'high'], ['until', solved('belfry3')], ['step', 75], ['walk', 835], ['use', 'key'], ['step', 30], ['through', ['home', 'court']]],
 };
 /* 內門機房三房：敲鐘、轉鏡、推箱全部用遊戲自己的走路、跳與按上 */
 const ENGINE = [

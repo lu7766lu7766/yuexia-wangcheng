@@ -105,6 +105,11 @@
 .replay-list h3{margin:0 0 4px;font-size:14px;color:#c9a96a;letter-spacing:.08em}
 .replay-list p{display:flex;gap:10px;margin:3px 0;font-size:16px;line-height:1.55;color:#eef0ff}
 .replay-list b{flex:0 0 5.2em;color:#f3d27a;font-weight:700}
+/* 師父的字條：撿到的是一張紙，沒撿到的只留地名 */
+.replay-list .note-paper{border-radius:3px;padding:6px 14px;background:linear-gradient(170deg,#efe3c4,#dcc99d);box-shadow:inset 0 0 18px #8a642e55}
+.replay-list .note-paper p{color:#2a1a12;margin:2px 0}
+.replay-list .note-paper .is-aside{color:#6a4a34;font-style:italic}
+.replay-list .is-missing p{color:#9aa2c6}
 .replay-list .is-aside span{color:#b9c0e0;font-style:italic;padding-left:calc(5.2em + 10px)}
 .replay-list .replay-empty{justify-content:center;padding:24px 0;color:#cfd6ee}
 #storyReplay .story-box{height:min(520px,100%)}

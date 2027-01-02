@@ -534,7 +534,6 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
     this.dead = true; this.hp = 0; this.drawHud();
     this.wolfEcho?.spr.forEach(g=>g.setVisible(false));this.wolfEcho=null; /* 倒下後畫面不再更新，狼影不能定格 */
     this.updateDoorPrompt();$("skipPractice").hidden=true;
-    this.fxSmoke(this.hero.x,this.hero.y+6,1.3);this.fxDissolve(this.hero.x,this.hero.y-10,false);
     this.fxShake(260,.008);
     playCue("hero-down");
     playSfx(SfxWorld.fallKey(),{rate:HERO_FALL.voice[this.cfg.jobKey]||1});

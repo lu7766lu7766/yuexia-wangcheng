@@ -290,15 +290,12 @@ test('換房收尾：飛行狀態走進剛用能力穿過的出口或禁變身�
   }
 });
 
-test('鐘樓：直接踩到升到頂的台子不算解開', { timeout: 120000 }, async t => {
+test('鐘樓：沒收到回信就站上高台不算解開，往右也走不出去', { timeout: 120000 }, async t => {
   const page = await open(t);
   await jumpTo(page, 'belfry1', 'back');
-  await run(page, () => {
-    const q = battleScene.quest, L = q.thing('lift'); L.lock(L.high);
-  });
-  await page.waitForFunction(() => { const L = battleScene.quest.thing('lift'); return L.ledge.top <= L.high + .5; }, null, { timeout: 20000 });
-  await run(page, () => { const s = battleScene, L = s.quest.thing('lift'); s.hero.setPosition((L.ledge.x1 + L.ledge.x2) / 2, L.ledge.top - 6); s.hero.setVelocity(0, 0); s.syncHeroBody(); });
-  await page.waitForTimeout(800);
-  assert.equal(await run(page, () => battleScene.quest.done('belfry1')), false);
-  assert.match(await run(page, () => $('tutorialMsg').textContent), /要從下面搭/);
+  await run(page, () => { const s = battleScene; s.hero.setPosition(1000, 240); s.hero.setVelocity(0, 0); s.syncHeroBody(); });
+  await page.waitForFunction(() => battleScene.hero.body.blocked.down);
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up('ArrowRight');
+  assert.deepEqual(await run(page, () => [battleScene.quest.key, battleScene.quest.done('belfry1')]), ['belfry1', false]);
+  assert.match(await run(page, () => $('tutorialMsg').textContent), /要等信鳥把回信帶回來/);
 });

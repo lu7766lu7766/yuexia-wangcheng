@@ -1,8 +1,9 @@
 "use strict";
 /* v96 信鳥（使用者 2026-12-31：用鳥傳資料，要等鳥回來才走得下去；人先走了，鳥就找不到人）。
    房間資料擺兩種零件，用代號連起來，別的房間直接照抄就能用：
-     {type:"bird-post",id,x,gate,r,window:{x,y},stay,tone,crows:[[x,"raven"],…]}  鳥架一座、信鳥一隻、櫃台的窗一扇
+     {type:"bird-post",id,x,base,gate,r,window:{x,y},stay,tone,crows:[[x,"raven"],…]}  鳥架一座（base＝站在哪一層，不寫就是地面）、信鳥一隻、櫃台的窗一扇
      {type:"bird-gate",id,x,flag,back}                                          石門：上面每個信槽對一座鳥架，全亮才升起
+     gate 也可以指到 bird-mail：回信到了伸出石階，不升石門（js/puzzles/bird-mail.js，鐘樓用）
    規則：放鳥 → 飛進窗裡 → 帶著回信飛回來 → 人在鳥架左右 r 以內才收得到；不在就繞三圈找人，還是等不到就把信帶回去，可以再放。
    收到的槽一直亮著，另一隻沒接到也不清掉；離開房間才重來。門開過就一直開著。
    規格：docs/共識_v96_編輯器與信鳥.md。 */
@@ -90,7 +91,7 @@ const BirdArt={
 
 /* {type:"bird-post"} 一座鳥架 */
 function birdPostPart(room,d){
-  const s=room.s,tone=BIRD_TONES[d.tone]?d.tone:"white",T=BIRD_TONES[tone],base=GROUND_Y,py=base-BIRD.perch,r=d.r??130;
+  const s=room.s,tone=BIRD_TONES[d.tone]?d.tone:"white",T=BIRD_TONES[tone],base=d.base??GROUND_Y,py=base-BIRD.perch,r=d.r??130;
   const bird=BirdLogic.make([d.x,py+4],[d.window.x,d.window.y+22],d.stay);
   BirdArt.stand(s,d.x,py,base,tone);
   const pane=BirdArt.window(s,d.window.x,d.window.y,tone);
@@ -101,8 +102,8 @@ function birdPostPart(room,d){
     if(block&&Math.abs(block.x-d.x-dx)<44)dx=block.x-d.x+(block.x<d.x?44:-44); /* 燈剛好在石門後面時挪到門外側，才看得到 */
     runBake(s,"bird-g-post",d.x+dx,base,[-4,-20,8,24],g=>g.fillStyle(0x0b0d18,1).fillRect(-3,-18,6,22)).setDepth(5.58);return BirdArt.orb(s,d.x+dx,base-24,tone,5.6,6)});
   const gate=()=>room.thing(d.gate),lit=()=>!!gate()?.slotLit(d.id),open=()=>!!gate()?.isOpen();
-  const near=()=>!s.dead&&Math.abs(s.hero.x-d.x)<=r;
-  let batch=0,crowAt=-1,left=bird.win[0]<d.x,told=false;
+  const near=()=>!s.dead&&Math.abs(s.hero.x-d.x)<=r&&(d.base===undefined||Math.abs(s.hero.body.bottom-base)<130); /* 放在高台上的：人掉下去就不算在旁邊 */
+  let batch=0,crowAt=-1,left=bird.win[0]<d.x,told=false,ghost=null;
   const crows=()=>s.mobs.getChildren().filter(m=>m.active&&!m.getData("dead")&&m.getData("kind")==="raven");
   const mine=()=>crows().filter(m=>m.getData("birdPost")===d.id);
   const callCrows=()=>{
@@ -110,22 +111,34 @@ function birdPostPart(room,d){
     const free=batch++||BirdPosts.paid.has(room.key+d.id); /* 只有第一批有獎勵：可以一直放鳥，不能拿來刷 */
     const from=900+room.things.filter(t=>t.type==="bird-post").findIndex(t=>t.id===d.id)*20;
     BirdPosts.paid.add(room.key+d.id);
-    room.spawnAmbush(d.crows.map(m=>[...m]),from,true);
+    room.spawnAmbush(d.crows.map(m=>d.base===undefined?[...m]:[...m,false,{top:base-118}]),from,true); /* 鳥架在高台上：烏鴉也飛到那麼高 */
     for(const m of s.mobs.getChildren().slice(-d.crows.length)){m.setData("birdPost",d.id);if(free)m.setData("noReward",true)}
   };
   const lampsOn=on=>lamps.forEach(l=>l.setAlpha(on?1:.18));lampsOn(false);
   const glow=(x,y,size=1)=>s.fxRing(x,y,T.color,size);
-  const part={r:62,above:190,y:py,bird,
+  const part={r:62,above:190,y:py,bird,glowAt:[d.x,py-10],
     box:{left:d.x-26,right:d.x+26,top:py-36,bottom:base-30},
     get waiting(){return bird.state!=="perch"},
     mark:()=>open()||lit()?"seen":bird.state==="perch"?"new":"", /* 牠在路上時不冒符號：該做的是等，不是按 */
     use:()=>room.trigger(part,"use"),
     act(){
       if(open()){room.say0("信都送到了，信鳥在休息。");return}
-      if(lit()){room.say0("這封回信已經收到了，還差另一封。");return}
+      if(lit()){room.say0("這隻信鳥的回信已經收到了。");return}
       if(!BirdLogic.send(bird)){if(bird.state!=="seek")room.say0("信鳥還沒回來，在燈旁邊等牠。");return}
       playSfx("dove-coo");playSfx("dove-wing");crowAt=BIRD.crowGap;
       if(!told){told=true;room.say0("信鳥出發了！留在鳥架旁邊，等牠把回信帶回來。")}
+    },
+    /* 提示用：一隻淡淡的信鳥飛去窗口再飛回來，不會真的放鳥 */
+    demo(){
+      if(bird.state!=="perch"||ghost)return;
+      const trip=BirdLogic.make(bird.from,bird.win,.4);BirdLogic.send(trip);
+      ghost=BirdArt.bird(s,trip.x,trip.y).setDepth(8).setAlpha(.5).setTint(T.color);
+      const tick=(time,dt)=>{
+        const was=trip.x;BirdLogic.step(trip,Math.min(.1,dt/1000)*2.2,true,false);
+        ghost.setPosition(trip.x,trip.y).setVisible(trip.state!=="in");BirdArt.pose(ghost,Math.floor(time/110)%2?"up":"down",trip.x<was);
+        if(trip.got)stop();
+      },stop=()=>{s.events.off("update",tick);s.events.off("shutdown",stop);ghost?.destroy();ghost=null};
+      s.events.on("update",tick);s.events.once("shutdown",stop);
     },
     /* 倒下重來、門開了：烏鴉散掉 */
     calm(){for(const m of mine()){m.setData({noReward:true,dead:true});m.body.enable=false;for(const k of ["shadow","hpBg","hpFill","warnTxt"])m.getData(k)?.setVisible?.(false);

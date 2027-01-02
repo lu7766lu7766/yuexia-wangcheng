@@ -17,7 +17,7 @@ window.MapLocked=(()=>{
     [ROUTE,"niche hall-mist c1-barrier giant-cliff trial"],
     ["光線的路徑是照這個位置算的，搬了就照不到，不能搬。","light mirror lightstone spot window boards far"],
     ["水管和浮箱的位置是對好的，搬了就接不上，不能搬。","pipe valve pool crate plate sluice chain claws gears"],
-    [TIMING,"bell lift span hall-lift bird-post bird-bell mail-tower mail-chute c1-stomp"],
+    [TIMING,"bell lift span hall-lift bird-post bird-mail bird-bell mail-tower mail-chute c1-stomp"],
     [BOARD,"puzzle ctl map-lever map-ferry sort-fit sort-parts fr-board c1board c1control c1slot c1stone c1pile giant-core giant-spot giant-lever giant-call giant-bell giant-ledge giant-gap giant-emblem c1-title c1-title-block c1-blank c1-mirror"],
     ["橋和缺口是一組，位置要對齊，不能搬。","bridge"],
     ["這一組石台、帶子和落石要互相接得上，不能單獨搬。","field-belt field-chute field-prop field-slab field-ladder star-ring star-chart star-vault field-front field-shade field-frame"],
@@ -27,7 +27,7 @@ window.MapLocked=(()=>{
   const WHY=Object.fromEntries(LIST.flatMap(([why,types])=>types.split(" ").map(type=>[type,why])));
   /* 名字比「機關」清楚一點的 */
   const NAME={hatch:"鐵柵的拉桿",cut:"地板口",sign:"出口的牌子","rest-mark":"歇腳口",gate:"城門",stone:"石門",grate:"鐵柵",ctl:"把手",pedestal:"石座",bell:"鐘",pool:"水池",crate:"浮箱",niche:"壁龕",
-    "c1-barrier":"石樑","hall-shelf":"信櫃","map-ferry":"渡台","run-wall":"裂牆","bird-post":"鳥架","bird-bell":"喚鳥鈴","field-belt":"輸送帶","field-chute":"包裹口","field-slab":"骨板","field-prop":"撐柱",
+    "c1-barrier":"石樑","hall-shelf":"信櫃","map-ferry":"渡台","run-wall":"裂牆","bird-post":"鳥架","bird-mail":"收信機關","bird-bell":"喚鳥鈴","field-belt":"輸送帶","field-chute":"包裹口","field-slab":"骨板","field-prop":"撐柱",
     "field-ladder":"書梯","field-shade":"暗道","sort-vent":"通風口",claws:"吊爪","star-ring":"星圖環",span:"吊橋",window:"高窗","map-lever":"把手",c1slot:"石槽",c1stone:"刻字石","giant-spot":"石槽"};
   /* 擋路的牆與斷橋：怪和過關要用的東西不可以搬到另一邊 */
   const BARRIER=/^(stone|grate|(hall|sort|map|reply)-door|giant-(gate|cliff)|bird-gate|c1-barrier|field-bone-wall|hall-mist|bridge|trial)$/;
