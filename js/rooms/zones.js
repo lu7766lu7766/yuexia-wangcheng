@@ -340,7 +340,7 @@ const Zones={
     const guard=room.nameless&&typeof NamelessBoss!=="undefined"?NamelessBoss.textures():
       room.arena?Object.entries(questTexMap((room.questData||squareData)())):[]; /* 守衛房另外要守衛、浮台那些圖 */
     if(zid&&zid!==ZONES.stage&&typeof Castle!=="undefined")return [...Castle.roomTextures(key),...guard];
-    const {bg,ledge,arena}=room,list=[...Object.entries(ZONE_TEX).filter(([k])=>arena?(SQUARE_Z_TEX.has(k)||k===bg):(!k.startsWith("z-bg-")||k===bg)),...(typeof CastleMap!=="undefined"?CastleMap.roomArt(key):[]),...(typeof Passage!=="undefined"?Passage.roomArt(key):[]),...(typeof runArtFiles==="function"?runArtFiles(key):[]),...springArt(key)];
+    const {bg,ledge,arena}=room,list=[...Object.entries(ZONE_TEX).filter(([k])=>arena?(SQUARE_Z_TEX.has(k)||k===bg):(!k.startsWith("z-bg-")||k===bg)),...(typeof roomLightArt==="function"?roomLightArt(key):[]),...(typeof CastleMap!=="undefined"?CastleMap.roomArt(key):[]),...(typeof Passage!=="undefined"?Passage.roomArt(key):[]),...(typeof runArtFiles==="function"?runArtFiles(key):[]),...springArt(key)];
     if(arena)return [...list,...guard];
     return ledge?[...list,["quest-ledge-"+ledge,"assets/hd82/ledge-"+ledge+".webp"]]:list
   },

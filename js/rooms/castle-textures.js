@@ -22,6 +22,7 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
     if(typeof Passage!=="undefined")list.push(...Passage.roomArt(roomKey)); /* v93 缺口、跳台、拱框的圖 */
     if(typeof springArt==="function")list.push(...springArt(roomKey)); /* v95 月光泉 */
     if(typeof saveLampArt==="function")list.push(...saveLampArt(roomKey)); /* v94 存檔燈 */
+    if(typeof roomLightArt==="function")list.push(...roomLightArt(roomKey)); /* 光影的遠近層與前景 */
     if(typeof roomFoes==="function")for(const kind of roomFoes(roomKey))list.push(["foe-"+kind+"-s",foeFile(kind,true)]); /* 這間會出場的小怪 */
     return list;
   },

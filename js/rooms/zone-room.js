@@ -71,6 +71,7 @@ class ZoneRoom{
     if(!opts.edge)s.cameras.main.fadeIn(180,5,6,20);
     this.tip();
     this.saveLamp=typeof SaveLamp!=="undefined"?SaveLamp.attach(this):null; /* v94 放在提示之後：回存檔點的那句話不被蓋掉 */
+    this.roomLight=typeof RoomLight!=="undefined"?RoomLight.attach(this):null; /* 光影（js/ui/room-light.js） */
     if(typeof StoryBeats!=="undefined")StoryBeats.attach(this); /* v97 劇情推進點 */
     const gate=this.thing("gate"),kList=typeof Castle!=="undefined"?Castle.keyList(this.zoneId):ZONE_KEYS;
     if(gate&&!gate.opened()&&kList.length&&zoneWorld(this.zoneId).keys.length===kList.length){this.phase="scene";this.later(500,()=>gate.open())} /* 一進門就鎖住，免得演出前跑掉 */
@@ -89,7 +90,7 @@ class ZoneRoom{
   dispose({keepBgTex=false,keepBgImg=false,clearKids=false}={}){
     if(this._disposed)return;this._disposed=true;
     const s=this.s;
-    Passage.detach(this);
+    Passage.detach(this);this.roomLight?.detach();
     if(typeof Lantern!=="undefined"&&Lantern.room===this)Lantern.clear(); /* 換房就收掉 */
     if(typeof StoryBeats!=="undefined")StoryBeats.detach(this);
     if(typeof ResetKey!=="undefined")ResetKey.hide();
@@ -439,7 +440,7 @@ class ZoneRoom{
     const x=this.clampX(this.lastX,h.x); /* 狼衝、瞬移是直接改座標，這裡再擋一次 */
     if(x!==h.x){h.x=x;s.syncHeroBody()}
     this.lastX=x;
-    this.saveLamp?.update(time);
+    this.saveLamp?.update(time);this.roomLight?.update(time,dt);
     const pits=this.openPits();
     if(b.blocked.down&&Math.abs(b.bottom-GROUND_Y)<4&&!pits.some(g=>x>g.from-60&&x<g.to+60)&&!Passage.inCut(this,x,60))this.safe=[x,GROUND_Y]; /* 只記地面上的落腳點 */
     if(!s.flying&&b.bottom>GROUND_Y+30&&pits.some(g=>b.center.x>g.from&&b.center.x<g.to)){
