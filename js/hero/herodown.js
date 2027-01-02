@@ -10,7 +10,7 @@ const HERO_DOWN={recoil:200,calm:120,lean:16,hold:300,giveUp:900,shift:30,sink:1
 const HERO_DOWN_FRAME={builder:0,mechanic:0,appraiser:1};
 /* 鎚子與法杖的武器圖層只有頭，柄畫在人身上；躺下後人身上沒有柄，要另外畫。len＝柄尾到武器中心（畫面像素） */
 const HERO_DOWN_SHAFT={builder:{len:70,w:7},appraiser:{len:104,w:4.5}};
-/* 倒下時整個畫面幾乎全暗，只留人和手邊的武器在一小圈光裡；「被什麼打倒了」是一行素色的字（treasure.js 的 #treasureFall，樣式在 css/fall.css，認 body.hero-fallen）。
+/* 倒下時整個畫面幾乎全暗，只留人和手邊的武器在一小圈光裡；上面是一句固定的標語（treasure.js 的 #treasureFall，樣式在 css/fall.css，認 body.hero-fallen）。
    dim＝暗到幾成；depth＝暗幕連畫面上的目標字、小地圖（49）一起蓋住；voice＝同一個人聲，三個職業高低不同 */
 const HERO_FALL={dim:.97,calm:.94,light:.34,fade:480,out:260,depth:52,voice:{builder:.92,mechanic:1.05,appraiser:1}};
 const heroDownKey=sheet=>sheet+"-down"; /* 開頭跟站立圖一樣，換角色時 releaseOtherHeroes 會一起放掉 */
