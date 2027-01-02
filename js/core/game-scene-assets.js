@@ -347,7 +347,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
   warmAirAttack(){
     if(this.airAttackArt||this.airAttackLoad)return;
     const poses=this.heroPoses,sheet=this.cfg.sheet;
-    this.airAttackLoad=loadTransientImage("assets/hd-air/"+sheet+"-attack.webp").then(img=>{
+    this.airAttackLoad=loadTransientImage("assets/"+HERO_AIR_DIR(sheet)+"/"+sheet+"-attack.webp").then(img=>{
       if(this.heroPoses!==poses||battleScene!==this)return;
       this.airAttackLoad=null;
       if(img)this.buildAirAttack(img);

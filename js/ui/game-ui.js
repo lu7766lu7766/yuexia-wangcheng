@@ -150,7 +150,8 @@ const HERO_DIR="assets/hd65/";
 const motionFile=(art,action)=>HERO_MOTION[art]?.[action]?.new?.file||HERO_DIR+"hero-"+art+"-"+action+".webp"; /* v42 新動作圖的原圖路徑 */
 const HERO_STAND_DIR=sheet=>/appraiser/.test(sheet)?HERO_DIR:"assets/hd922/";
 const HERO_HURT_DIR=sheet=>/mechanic/.test(sheet)?"hd922":"hd65"; /* 盜賊受傷的最後兩格就是站立 */
-const HERO_JUMP_DIR=sheet=>sheet==="hero-builder-m"?"hd95":"hd65"; /* v95 男戰士騰空兩格的頭髮缺一塊，用同一張圖的頭髮補回來 */
+const HERO_JUMP_DIR=sheet=>sheet.startsWith("hero-builder-")?"hd98/hero":"hd65"; /* v98.12 戰士空中三格的腿改成一前一後（tools/hero-jump-legs.py，來源是 hd65 與 v95 補過頭髮的 hd95） */
+const HERO_AIR_DIR=sheet=>sheet.startsWith("hero-builder-")?"hd98/hero":"hd-air"; /* 空中出招，戰士同上 */
 const FORM_ASSETS={wolf:"assets/hd53/form-wolf-low.webp",mist:"assets/hd23/form-mist-drift.webp",bat:"assets/hd23/form-bat-fly.webp"}; /* 實際下載裁好的那張（hero-pack.js） */
 const CHARGE_ASSETS=Object.fromEntries(["m","f"].map(g=>
   ["hero-appraiser-"+g,HERO_DIR+"hero-appraiser-"+g+"-charge.webp"]));

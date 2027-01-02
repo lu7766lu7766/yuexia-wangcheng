@@ -79,17 +79,19 @@ def source(art, action):
     if action == "hurt":
         return f"assets/{'hd922' if job == 'mechanic' else 'hd65'}/{h}-hurt.webp"
     if action == "quake":
-        return f"assets/hd75/{h}-quake.webp" if job == "builder" else None
+        return f"assets/hd98/hero/{h}-quake.webp" if job == "builder" else None
     if action == "guard":
         return f"assets/hd65/{h}-guard.webp" if job == "builder" else None
     if action == "charge":
         return f"assets/hd65/{h}-charge.webp" if job == "appraiser" else None
     if action == "air":
-        return f"assets/hd-air/{h}-attack.webp"
+        return f"assets/{'hd98/hero' if job == 'builder' else 'hd-air'}/{h}-attack.webp"
     if action == "down":
         return f"assets/hd94/{h}-down.webp"
     if job == "mechanic" and action.startswith("atk"):  # T-08 匕首三連斬的新圖
         return f"assets/hd94/hero/{h}-{action}.webp"
+    if job == "builder" and action == "jump":  # v98.12 腿改成一前一後
+        return f"assets/hd98/hero/{h}-{action}.webp"
     return f"assets/hd65/{h}-{action}.webp"
 
 
