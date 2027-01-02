@@ -45,7 +45,7 @@ def pack(src):
         x, y = pos[i]; sheet[y:y + y1 - y0, x:x + x1 - x0] = a[y0:y1, x0:x1]
         frames.append([x, y, x1 - x0, y1 - y0, x0 % cw, y0 % CELL])
     name = os.path.basename(src); out = f'{NEW_OUT.get(name, OUT)}/{name}'
-    Image.fromarray(sheet).save(os.path.join(ROOT, out), 'WEBP', quality=86, method=6) # 原圖本來就是有損壓縮，95 只會把檔案變大，看不出差別
+    Image.fromarray(sheet).save(os.path.join(ROOT, out), 'WEBP', quality=80 if name in NEW_OUT else 86, method=6) # 新圖比舊圖多了腿的輪廓，80 才壓得回首次載入的上限；原圖本來就是有損壓縮，95 只會把檔案變大，看不出差別
     print(f'{os.path.basename(src):30} {len(frames):2} 格 {W}×{H} → {w}×{h}  {W*H*4/2**20:5.1f} → {w*h*4/2**20:4.1f} MiB  {os.path.getsize(os.path.join(ROOT, src))//1024} → {os.path.getsize(os.path.join(ROOT, out))//1024} KB', flush=True)
     return src, {'file': out, 'w': w, 'h': h, 'cw': cw, 'ch': CELL, 'f': frames}, W * H * 4, w * h * 4
 
