@@ -25,8 +25,8 @@ window.MapObjects=(()=>{
   function fixedMobs(room){
     const as=(list,when)=>(list||[]).map(tuple=>({tuple,when}));
     return [
-      ...(room.mobs||[]).map((tuple,i)=>({tuple,when:!room.mobWhen?"進房就在":room.mobWhen(i)?"現在進度會出現":"現在進度不出現"})),
-      ...as(room.afterMobs?.mobs,"解完謎才出現"),
+      ...(room.mobs||[]).map((tuple,i)=>({tuple,when:!room.mobWhen?"進房就在":room.mobWhen(i)?"現在進度會出現":room.mobNote||"要到特定進度才出現"})),
+      ...as(room.afterMobs?.mobs,room.afterMobs?.patrol?"解完謎、再進來才出現":"解完謎才出現"),
       ...as(room.ambush?.mobs,"伏擊時才出現"),...as(room.ambush?.wave2||room.wave2,"伏擊第二波"),
       ...(room.things||[]).filter(t=>t.type!=="run-course"&&Array.isArray(t.mobs)).flatMap(t=>as(t.mobs,"伏擊時才出現"))
     ];
@@ -249,7 +249,7 @@ window.MapObjects=(()=>{
     /* 跟關卡流程連動的怪：不能搬，但要看得到牠站哪裡、什麼時候才出現 */
     fixedMobs(room).forEach(({tuple,when},i)=>{
       const mob=MapEdits.mobAt(tuple),b=mobBox(mob);
-      lock("fixed-mob:"+i,b,MapCatalog.name(mob.kind)+(mob.elite?"（菁英）":""),"這隻怪跟關卡流程連動（"+when+"），位置和出現時間固定。");
+      lock("fixed-mob:"+i,b,MapCatalog.name(mob.kind)+(mob.elite?"（菁英）":""),"這隻怪跟關卡流程連動（"+when+"），不能搬。牠大約站這裡，遊戲會為了淨空出入口稍微挪開。");
       Object.assign(result.at(-1),{foe:mob,when,foot:mobY(mob)+(air(mob.kind)?MapCatalog.tall(mob.kind,mob.elite)/2:0)}); /* foot＝腳底的高度 */
     });
     const seen=new Set();

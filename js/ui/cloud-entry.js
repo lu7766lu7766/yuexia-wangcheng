@@ -34,7 +34,7 @@ const CloudEntry=(()=>{
  /* 主選單右上角的 Google 圖示：登入過就亮綠點，要玩家處理時轉橘色 */
  function mark(){
   const b=$("btnCloudIco"),on=stored();if(!b)return;
-  b.classList.toggle("on",on);b.classList.toggle("warn",on&&ready&&CloudUI.trouble());b.title=on?"線上存檔："+(ready?CloudUI.statusText():"已登入"):"用 Google 登入，換一台也能接著玩";b.setAttribute("aria-label",b.title);
+  b.classList.toggle("on",on);b.classList.toggle("warn",on&&ready&&CloudUI.trouble());b.title=on?(ready?CloudUI.statusText():"已登入 Google"):"用 Google 登入，換一台也能接著玩";b.setAttribute("aria-label",b.title);
  }
  mark();
 

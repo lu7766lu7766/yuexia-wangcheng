@@ -116,7 +116,7 @@ window.MapWorkspace=(api,stage)=>{
       $("direct-delete").hidden=!pick.off&&!spec?.deletable(pick,e);
       $("direct-delete").textContent=pick.off?"放回":"刪除";
       $("direct-elite").hidden=!mob&&!["wall","wave"].includes(pick.kind)||!!pick.off;
-      $("direct-elite").textContent=mob?(mob.geo.elite?"改成普通":"改成菁英"):pick.kind==="wave"?"選這一波放怪":pick.geo.top?"砌到頂":"改成半高";
+      $("direct-elite").textContent=mob?(mob.geo.elite?"改成普通":"改成菁英"):pick.kind==="wave"?"選這一波放怪":pick.geo?.top?"砌到頂":"改成半高";
     }
     $("play").disabled=api.busy();
     $("play").textContent=playBack?"結束試玩":"從這裡試玩";
