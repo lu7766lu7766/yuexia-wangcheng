@@ -164,8 +164,10 @@ for (const [w, h] of [[1280, 720], [844, 390], [667, 375]]) test(`${w}×${h}：�
   const page = await open(t, null, null, { viewport: { width: w, height: h } });
   await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('builder'); pickGender('男版'); startGame(); });
   await page.waitForFunction(() => battleScene?.hero?.body.blocked.down && battleScene.kbReady);
+  /* 前三步沒做完不能跳去第四步：這裡只看版面，直接打開四步 */
   const rows = await page.evaluate(() => ROOMS.flatMap(room => {
-    openLesson(room.id);
+    const E = window.LessonEngine, mount = E.mountRoom; E.mountRoom = (host, r, o) => mount.call(E, host, r, { ...o, mode: 'teacher' });
+    openLesson(room.id); E.mountRoom = mount;
     return [0, 1, 2, 3].map(step => {
       document.querySelector(`.ls-step[data-step="${step}"]`).click();
       const body = document.querySelector('.ls-stage .ls-body'), card = body.querySelector('.ls-primer'), q = body.querySelector('.ls-q');

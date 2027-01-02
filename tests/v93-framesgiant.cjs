@@ -145,7 +145,7 @@ test('包6 畫廊（40～44、出入口與捷徑）：未解、已解、反向�
   const page = await open(t);
 
   /* 老師關畫廊時（還沒進去過）擋住並說得出原因 */
-  await setGates(page, ['pro-01', 'ch1', 'ch1-giant'], ['城門', '石骨迴廊', '石巨人之廳']);
+  await setGates(page, ['pro-01', 'ch1', 'ch1-giant'], ['城門', '石骨迴廊', '懸門畫廊', '石巨人之廳']); /* 有這一欄、沒打勾才算關 */
   await enter(page, 'ch1-fork', 'to-lift');
   await pastWell(page); await overHole(page, 1, 1440, 1660);
   await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1950, null, { timeout: 10000 }).catch(() => {}); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight');
@@ -241,7 +241,7 @@ test('包6 巨人（45～47 與捷徑）：未解、已解、反向、關區、�
   const page = await open(t);
 
   /* 老師關巨人區時 ch1-fork 的缺口封住且說得出原因 */
-  await setGates(page, ['pro-01', 'ch1', 'ch1-frames'], ['城門', '石骨迴廊', '懸門畫廊']);
+  await setGates(page, ['pro-01', 'ch1', 'ch1-frames'], ['城門', '石骨迴廊', '懸門畫廊', '石巨人之廳']); /* 有這一欄、沒打勾才算關 */
   await enter(page, 'ch1-fork', 'to-lift');
   await pastWell(page); await walk(page, 1560, 14);
   await page.waitForFunction(() => battleScene?.quest?.key === 'giant-1' || battleScene?.quest?.key === 'ch1-fork', null, { timeout: 2000 }).catch(() => {});
