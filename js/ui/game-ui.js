@@ -30,7 +30,7 @@ function toggleHelp(show){const el=$("helpPanel");if(!el)return;
 /* v64 遊戲選單：Esc 或右上角「選單」。說明／設定開著時 Esc 先關它們。 */
 let menuReturnFocus=null;
 function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden")||$("scr-game").classList.contains("hidden")||overlayOpen())return;
- menuReturnFocus=document.activeElement;refreshMuteUI();
+ menuReturnFocus=document.activeElement;
  const inBoss=!!bossArenaOn;
  p.classList.toggle("is-boss",inBoss);
  const br=$("menuBossRow");if(br)br.hidden=!inBoss;
@@ -39,7 +39,7 @@ function openMenu(){const p=$("pausePanel");if(!p||!p.classList.contains("hidden
  const mm=$("menuMeta");if(mm&&JOBS[S.job])mm.textContent=JOBS[S.job].name+"（"+S.gender+"）・"+S.cls+"班・"+S.lit.length+"/5房・線索 "+(S.clues?S.clues.length:0);
  if(inBoss&&battleScene?.bossFight)battleScene.bossFight.userPaused=true;
  p.classList.remove("hidden");if(battleScene)pauseExplore();
- $("menuSave").textContent=unsaved()?"存檔（有新進度）":"存檔";menuPage("main",false);
+ {const fresh=unsaved();$("menuSave").textContent=fresh?"存檔（有新進度）":"存檔";$("menuSystem").classList.toggle("has-news",fresh)}menuPage("main",false);
  (inBoss?$("menuBossResume"):$("menuResume"))?.focus({preventScroll:true})}
 function closeMenu(resume=true){const p=$("pausePanel");if(!p||p.classList.contains("hidden"))return;
  const wasBoss=p.classList.contains("is-boss");

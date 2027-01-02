@@ -55,7 +55,7 @@ test('v70 自動存檔不會寫進 10 格；按「存檔」選一格才寫入，
   assert.equal(await page.textContent('#btnContinue'), '回到剛才的冒險（2/5 房）');
   await page.click('#btnContinue'); await ready(page);
   await page.click('#btnMenu'); assert.equal(await page.textContent('#menuSave'), '存檔（有新進度）');
-  await page.click('#menuSave'); assert.equal(await page.locator('#slotList .slot').count(), 10);
+  assert.equal(await page.locator('#menuSystem').evaluate(b => b.classList.contains('has-news')), true, '系統有紅點'); await page.click('#menuSystem'); await page.click('#menuSave'); assert.equal(await page.locator('#slotList .slot').count(), 10);
   assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true);
   await page.locator('#slotList .slot').nth(3).click();
   assert.match(await page.textContent('#slotStatus'), /已存到第 4 格/); assert.match(await page.locator('#slotList .slot').nth(3).textContent(), /攻城師（男）・112 班・Lv 7・2\/5 房.*目前這局/);
@@ -197,7 +197,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   await check('主選單', '#scr-title button', 'body');
   await play(page, 'appraiser', '112');
   await page.evaluate(() => { for (const r of ROOMS) S.lit.push(r.id); S.hero.lv = 20; S.boss = 0; for (let i = 0; i < 9; i++) saveToSlot(i); S.hero.xp = 9; openMenu(); });
-  await check('遊戲選單', '#pausePanel button', '#pausePanel .help-card'); await page.click('#menuSave');
+  await check('遊戲選單', '#pausePanel button', '#pausePanel .help-card'); await page.click('#menuSystem'); await page.click('#menuSave');
   await check('紀錄格', '#slotPanel button', '#slotPanel .help-card');
   await page.locator('#slotList .slot').nth(9).scrollIntoViewIfNeeded(); await page.locator('#slotList .slot').nth(9).click(); assert.match(await page.textContent('#slotStatus'), /第 10 格/);
   await page.locator('#slotClose').scrollIntoViewIfNeeded(); await page.click('#slotClose');

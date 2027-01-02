@@ -59,4 +59,8 @@
  .job-best{font-size:13.5px;grid-template-columns:30px minmax(0,1fr);gap:5px;line-height:1.2}.job-best>img{width:30px;height:30px}.job-best small{font-size:11px;line-height:1.15}
  .job-arms{gap:2px}#jobPanel .job-foot button{min-height:44px;font-size:16px}#jobPanel .job-sex button{min-width:48px}
 }
-@media (max-height:400px) and (max-width:760px){.job-arms{display:none}}
+/* 最矮的手機：標籤貼到人像角落，數值不畫長條，武器名才不會壓到暴擊率 */
+@media (max-height:400px) and (max-width:760px){.job-arms{display:none}
+ .job-tag{position:absolute;z-index:1;left:12px;bottom:9px}.job-tag+.job-tag{margin:0;bottom:27px}
+ .job-stats i{display:none}.job-stats>span{grid-template-columns:1fr auto}.job-best small{font-size:10.5px}
+}

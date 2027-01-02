@@ -29,8 +29,8 @@
 #pausePanel .ui-char-nav[data-page="sys"]>.menu-sys{display:contents}
 #pausePanel.is-boss :is(.menu-main,.menu-sys)>button:not(.in-boss),#pausePanel .ui-char-nav [hidden]{display:none!important}
 
-/* 測試模式多一項「換職業」：矮手機擺八項會低於 44px，這時不放，照學生的路到歇腳間換 */
-@media (max-height:340px){#pausePanel #menuJob{display:none!important}}
+/* 有新進度還沒存進紀錄格：「系統」的花牌右上角一顆紅點（存檔在裡面） */
+#pausePanel #menuSystem.has-news .cap::after{content:"";position:absolute;z-index:1;left:calc(var(--t) - 7px);top:-3px;width:11px;height:11px;border-radius:50%;background:#e8413c;box-shadow:0 0 0 2px #10142e,0 0 8px #ff6a5a}
 
 /* ---------- 花牌斜排 ---------- */
 #pausePanel .ui-char-nav{--step:min(calc(var(--u)*56),calc((var(--room) - var(--u)*158)/max(1,var(--n,6) - 1)));

@@ -215,7 +215,7 @@ if ("serviceWorker" in navigator) {
 <div id="helpPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
  <div class="help-card">
   <h2 id="helpTitle">操作說明</h2>
-  <p class="help-save"><b>存檔</b>：進度會自動存在這台裝置，下次打開，主選單最下面會出現「接著上次的冒險」，按下去就繼續。想另外留一份，打開右上角「選單 → 存檔」選一格，共有 10 格；選單上出現紅點，代表有新的進度還沒存進紀錄格。</p>
+  <p class="help-save"><b>存檔</b>：進度會自動存在這台裝置，下次打開，主選單最下面會出現「接著上次的冒險」，按下去就繼續。想另外留一份，打開右上角「選單 → 系統 → 存檔」選一格，共有 10 格；「系統」上出現紅點，代表有新的進度還沒存進紀錄格。</p>
   <div class="help-grid">
    <p id="helpKeys"><b>電腦</b><br><span class="kbd">←</span><span class="kbd">→</span>／<span class="kbd">A</span><span class="kbd">D</span> 移動<br>
    <span class="kbd">空白</span>／<span class="kbd">W</span> 跳躍，空中再按一次二段跳（蝠、霧：上升，↑ 也可以）<span class="kbd">S</span> 蝠、霧下降<br>
@@ -252,7 +252,6 @@ if ("serviceWorker" in navigator) {
   </div>
   <div class="menu-main">
    <button type="button" data-ico="resume" id="menuResume" class="primary" onclick="closeMenu()">繼續遊戲</button>
-   <button type="button" data-ico="save" id="menuSave" onclick="menuGo(()=>openSlots('save'))">存檔</button>
    <button type="button" data-ico="equip" onclick="menuGo(()=>openTools('equip'))">裝備</button>
    <button type="button" data-ico="exp" id="menuStatus" onclick="menuGo(()=>openTools('status'))">狀態</button>
    <button type="button" data-ico="map" onclick="menuGo(()=>openTools('map'))">地圖</button>
@@ -261,10 +260,9 @@ if ("serviceWorker" in navigator) {
    <button type="button" data-ico="settings" id="menuSystem" class="in-boss" onclick="menuPage('sys')">系統</button>
   </div>
   <div class="menu-sys">
+   <button type="button" data-ico="save" id="menuSave" onclick="menuGo(()=>openSlots('save'))">存檔</button>
    <button type="button" data-ico="load" id="menuLoad" onclick="menuGo(()=>openSlots('load'))">讀取紀錄</button>
    <button type="button" data-ico="settings" id="menuSettings" class="in-boss" onclick="menuGo(openSettings)" title="按鍵・觸控鍵位置">設定</button>
-   <button type="button" data-ico="help" class="in-boss" onclick="menuGo(()=>toggleHelp(true))">操作說明</button>
-   <button type="button" data-ico="sound-on" id="btnMute" class="in-boss" onclick="toggleMute()" aria-pressed="false">聲音開</button>
    <button type="button" data-ico="fullscreen" class="btn-fullscreen in-boss" onclick="menuGo(goFullscreen,true)">全螢幕</button>
    <button type="button" data-ico="home" onclick="menuGo(backToTitle)">回主選單</button>
    <button type="button" data-ico="leave" class="menu-back in-boss" onclick="menuPage('main')">返回</button>
@@ -382,6 +380,7 @@ if ("serviceWorker" in navigator) {
   </div>
   <div class="set-body">
   <div id="setSound" class="set-sec set-sound" data-pane="sound">
+   <p class="set-line"><button type="button" data-ico="sound-on" id="btnMute" onclick="toggleMute()" aria-pressed="false">聲音開</button></p>
    <p class="set-line"><label for="vol-music">音樂音量</label><input id="vol-music" type="range" min="0" max="100" step="5" value="70"> <output id="vol-music-val">70%</output></p>
    <p class="set-line"><label for="vol-sfx">音效音量</label><input id="vol-sfx" type="range" min="0" max="100" step="5" value="100"> <output id="vol-sfx-val">100%</output></p>
    <p class="set-line"><label for="vol-amb">環境音量</label><input id="vol-amb" type="range" min="0" max="100" step="5" value="60"> <output id="vol-amb-val">60%</output></p>
