@@ -407,7 +407,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
       this.boss.clearTint();this.fxDissolve(this.boss.x,this.boss.y,true);
       this.fxPillar(this.boss.x,1.7);this.boss.play("boss-die",true);
       this.tweens.killTweensOf(this.boss);
-      setMsg("迷途信使被擊退了！（正式封印還是要靠全班問答喔）");
+      setMsg("迷途信使被擊退了！（真正的封印，要到主幹的魔王門才解得開）");
       this.time.delayedCall(1100,()=>this.boss.active&&this.boss.setAlpha(.35));
       this.dropLoot(this.boss.x,this.boss.y,{kind:"boss"}); /* 獎勵戰守衛必掉稀有以上 */
       this.earnXp(HERO_LEVEL.guard,this.boss.x,this.boss.y-150);

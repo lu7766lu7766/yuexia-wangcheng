@@ -362,7 +362,7 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await climb('clockhall', 'belfry2'); await liftUp(); await go('exit', 'ArrowRight', 'belfry3');
   await go('exit', 'ArrowRight', 'court'); await go('walk', 640); await go('leap', 420, 470); /* 貼著井口起跳，跳過井口 */
   await toBelfry(); await go('exit', 'ArrowLeft', 'court');
-  await go('vault', 440, 650); await go('vault', 1655, 1865); /* 往側廊要跳過兩個地板口 */
+  await go('walk', 420); await go('height', 470); await go('walk', 330); /* 會落在最高那階石台：往右走下來、踩到地面，再退回去助跑 */ await go('vault', 440, 650); await go('vault', 1655, 1865); /* 往側廊要跳過兩個地板口 */
   /* 內門機房 → 守衛廳 → 主幹 */
   await go('exit', 'ArrowRight', 'engine1'); /* v93 機房解完：前庭右邊的側廊 */ await go('exit', 'ArrowRight', 'engine2'); await go('exit', 'ArrowRight', 'engine3');
   await go('walk', 1100); await go('up', 'square');

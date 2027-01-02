@@ -123,7 +123,7 @@ const SCENE_V82={
       else if(state!=="locked"&&d.lock){d.lock.destroy();d.lock=null}
       const gold=recommended||state==="lit"||glowing;
       d.label.setColor(state==="locked"?"#9aa0bd":gold?"#f6d98a":rest?"#cfe8ff":"#eef2ff");
-      d.sub.setText(state==="locked"?u.reason.replace("，","\n"):recommended?"★ 推薦下一站・"+roomKind(d.id):rest?"補滿・存檔・轉職":state==="lit"?(boss?"✓ 封印完成":"✓ 已點亮"):boss?"全班封印戰":roomKind(d.id))
+      d.sub.setText(state==="locked"?u.reason.replace("，","\n"):recommended?"★ 推薦下一站・"+roomKind(d.id):rest?"補滿・存檔・轉職":state==="lit"?(boss?"✓ 封印完成":"✓ 已點亮"):boss?"封印戰":roomKind(d.id))
         .setColor(gold&&state!=="locked"?"#ffe8a8":"#c6cff0");
       const color=boss?0xb070ff:HALL_DOOR[d.id][1],add=Phaser.BlendModes.ADD;
       /* 點亮的門：背後一圈主題色柔光，地上一灘光 */
