@@ -1,6 +1,6 @@
 "use strict";
 /* 師父的字條是撿得起來的東西（使用者 2027-01-02：太多、太大，撿到應該收起來）。
-   這裡管：場景裡那張小字條、按上撿起來讀、撿完從場景消失、選單「信紙」裡的收集清單。
+   這裡管：場景裡那張小字條、按上撿起來讀、撿完從場景消失、地圖頁「信紙」裡的收集清單。
    不管：字條寫什麼、放在哪一間（story-beats.js 的 STORY_BEATS，kind 是 note 的那幾筆；一區最多一張）。
    撿過沒有就看 S.told 的 "beat:<id>"，跟其他劇情同一本：舊存檔讀過的直接算撿到，兩台裝置的進度也會合在一起。 */
 const MasterNotes={
@@ -28,12 +28,12 @@ const MasterNotes={
         playCue("loot-get");
         const items=[halo,im].filter(Boolean);
         s.tweens.add({targets:items,x:s.hero.x,y:s.hero.body.center.y,alpha:0,duration:s.fxReduced?120:260,ease:"Sine.In",onComplete:()=>items.forEach(o=>o.destroy())});
-        StoryBeats.read(room,this.NAME,StoryBeats.ART+"note.webp",b,()=>room.say0("字條收好了（"+this.count()+"）。想再看，打開選單的「信紙」。"));
+        StoryBeats.read(room,this.NAME,StoryBeats.ART+"note.webp",b,()=>room.say0("字條收好了（"+this.count()+"）。想再看，打開地圖，按「信紙」。"));
       }};
     room.things.push(thing);
   },
 
-  /* ---------- 選單「信紙」→ 師父的字條 ---------- */
+  /* ---------- 地圖頁「信紙」→ 師父的字條 ---------- */
   open(){
     this.close();
     const el=document.createElement("div");el.id="notesPanel";el.className="story-layer";

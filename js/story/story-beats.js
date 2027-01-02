@@ -11,7 +11,7 @@ const STORY_BEATS=[
     lines:["大門從裡面鎖死了。老守門人不敢開，我只好翻牆。","要是你跟來了，別學我。照規矩，把三把鑰匙找齊。","——羅恩"]},
   {id:"gate-roof",area:"pro-01",rooms:["rooftops"],kind:"aside",x:385,near:260,glint:true,
     lines:["從屋頂往下看，整條街沒有一個人。桌上的湯還擺著。","師父說三天就回來。今天已經是第四天了。"]},
-  {id:"gate-tomb",area:"pro-01",rooms:["catacomb"],kind:"aside",x:660,near:260,glint:true,
+  {id:"gate-tomb",area:"pro-01",rooms:["catacomb"],kind:"aside",x:660,near:600,glint:true,
     lines:["這些石棺裡沒有人，裝的全是沒人領的信。","最舊的那一格空了，灰塵上留著手印。很小的手。"]},
   {id:"gate-hum",area:"pro-01",rooms:["clockhall"],kind:"voice",sound:"hum",
     lines:["齒輪後面有人哼歌。師父修東西的時候，哼的就是這一首。","你喊了一聲。歌停了，只剩齒輪在轉。"]},

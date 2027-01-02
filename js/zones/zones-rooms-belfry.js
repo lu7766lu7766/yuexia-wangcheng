@@ -44,7 +44,7 @@ Object.assign(ZONES.rooms,{
     steps:[belfryStep(300,420,384,"post"),belfryStep(622,778,295,"high")],solve:"belfry3",show:"post",foes:["raven"],
     goal:textTable(
       [(w,room)=>!!room.thing("mail")?.slotLit("post"),"目標：上到中層，放出第二隻信鳥"],
-      "目標：走到右邊高台"),
+      "目標：放出地上的信鳥，等牠帶回信"),
     doneGoal:textTable(
       [w=>w.keys.includes("bell"),"目標：從右邊的地板口跳回前庭"],
       "目標：拿走鐘的鑰匙"),
@@ -54,10 +54,10 @@ Object.assign(ZONES.rooms,{
       {at:120,text:"窗越遠，回信越慢。別走開，等牠回來。",glow:"high",demo:"high",when:room=>room.thing("mail").slotLit("post")}],
     things:[
       {type:"door",id:"back",x:90,to:"belfry2",at:"next",label:"回上一間"},
-      {type:"bird-mail",id:"mail",flag:"belfry3",say:{post:"回信到了！石階伸出來，可以上中層了。"}},
+      {type:"bird-mail",id:"mail",flag:"belfry3",say:{post:"回信到了！石階伸出來，可以上中層了。",high:"遠方的回信到了！還差地上那一封。"}},
       {type:"bird-post",id:"post",x:215,gate:"mail",r:110,window:{x:390,y:150},stay:1,tone:"white",crows:[[400,"raven"]]},
       {type:"bird-post",id:"high",x:530,base:295,gate:"mail",r:85,window:{x:935,y:140},stay:3.4,tone:"blue",crows:[[760,"raven"],[900,"raven"]]},
       {type:"lamp",id:"lamp",x:1010},
-      {type:"key",id:"key",x:835,base:295,key:"bell",short:"belfry",need:"belfry3",needMsg:"鑰匙被扣著。要等遠方的回信到，橋接上了才拿得到。",way:"右邊地板的鐵柵打開了，跳下去就是前庭。"},
+      {type:"key",id:"key",x:835,base:295,key:"bell",short:"belfry",need:"belfry3",needMsg:"鑰匙被扣著。兩封回信都要到才拿得到。",way:"右邊地板的鐵柵打開了，跳下去就是前庭。"},
       {type:"door",id:"home",x:920,base:295,to:"court",at:"belfry",label:"回前庭",ready:room=>zoneWorld().keys.includes("bell"),needMsg:"台座上的鑰匙還沒拿。"}]}
 });

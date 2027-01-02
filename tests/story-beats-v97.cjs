@@ -285,7 +285,7 @@ test('重看劇情只列看過的；存檔不洗掉紀錄；打贏過的區不�
   await page.locator('#letterPanel [data-act="notes"]').tap();
   const list = await page.evaluate(() => [...document.querySelectorAll('#notesPanel section')].map(x => [x.querySelector('h3').textContent, x.querySelectorAll('p').length, x.classList.contains('is-missing')]));
   assert.deepEqual(list, [['城門', 3, false], ['信使大廳', 1, true], ['地圖室', 1, true], ['分揀室', 1, true], ['回信室', 1, true]]);
-  await shot(page, 'notes');
+  assert.equal(await page.evaluate(() => overlayOpen()), true, '字條面板開著要算有面板開著'); await shot(page, 'notes');
   await page.locator('#notesPanel button').tap(); assert.equal(await page.locator('#letterPanel').count(), 1);
   await page.evaluate(() => { Story.close(); S.told = S.told.filter(k => k !== 'beat:gate-note'); });
   await enter(page, 'engine1'); await enter(page, 'court'); assert.equal(await hasNote(), true);
