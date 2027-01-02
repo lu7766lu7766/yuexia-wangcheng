@@ -27,7 +27,7 @@ test('首頁資源、遊戲、預快取與離線首頁的版號一致',()=>{
 
 const root=path.resolve(__dirname,'..');
 const mime={'.json':'application/json','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png',
-  '.webmanifest':'application/manifest+json','.html':'text/html','.mp3':'audio/mpeg','.wav':'audio/wav','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain'};
+  '.webmanifest':'application/manifest+json','.html':'text/html','.mp3':'audio/mpeg','.wav':'audio/wav','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain','.md':'text/markdown'};
 const current=fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/CACHE_PREFIX \+ "([\d.]+)"/)[1];
 
 async function serveGame(t,{missing=()=>false,transform=(_file,bytes)=>bytes}={}){

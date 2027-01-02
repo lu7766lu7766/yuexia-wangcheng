@@ -39,6 +39,12 @@ const UpdateLog=(()=>{
   const l=body(),dir={ArrowDown:1,ArrowUp:-1}[e.code];if(!dir||dir>0&&l.scrollTop+l.clientHeight>=l.scrollHeight-2)return;
   e.preventDefault();l.scrollBy({top:dir*90});
  });
+ /* Tab 只在清單與「關閉」之間換，不會跑到背後的主選單 */
+ if(typeof document!=="undefined")panel()?.addEventListener("keydown",e=>{
+  if(e.key!=="Tab")return;
+  const stops=[body(),...panel().querySelectorAll("button")],i=stops.indexOf(document.activeElement);
+  e.preventDefault();stops[(i+(e.shiftKey?-1:1)+stops.length)%stops.length].focus({preventScroll:true});
+ });
  return {parse,html,open,close};
 })();
 if(typeof module!=="undefined")module.exports=UpdateLog;
