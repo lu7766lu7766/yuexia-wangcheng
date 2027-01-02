@@ -131,6 +131,7 @@ const CloudUI=(()=>{
   row.hidden=!show;$("slotCloudNote").textContent=statusText();
  }
  function refresh(){
+  CloudEntry.mark();
   const note=$("slotCloudNote");if(note)note.textContent=statusText();
   if(home&&shown()&&!body().querySelector("button:disabled"))renderHome();
  }

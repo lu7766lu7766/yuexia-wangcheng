@@ -165,13 +165,13 @@ if(typeof Castle!=="undefined"&&Castle.zone("pro-05")&&ZONES.rooms["reply-1"]&&C
   ZONES.rooms["reply-r3"].alias={"to-reply8":"to-ink"};
   Castle.setOpenings("pro-05","reply-r4",[edge("to-r3","right","reply-r3","to-r4",{y:140,land:[2290,140],toX:90,toY:GROUND_Y})]);
   /* 3、4、7 變成支線：在門口直接寫清楚往哪裡走 */
-  /* v97 回程捷徑：藏書高塔左端正下方就是上層迴廊。做成井（走路經過不會掉，跳起來才落進去），只下不上，
+  /* v97 回程捷徑：藏書高塔左端正下方就是上層迴廊。做成石階地道（走路經過不會掉，跳起來才落進去），只下不上，
      從回信室深處回主幹少走「一開一關」和「抄寫前廳」兩間 */
-  Castle.setOpenings("pro-05","reply-r1",[...zone.openings["reply-r1"],hole("short-trunk","down","trunk-upper","short-tower",200,[330,GROUND_Y],{oneWay:true})]);
+  Castle.setOpenings("pro-05","reply-r1",[...zone.openings["reply-r1"],hole("short-trunk","down","trunk-upper","short-tower",200,[330,GROUND_Y],{oneWay:true,stairs:true})]);
   Castle.setOpenings("trunk","trunk-upper",[...Castle.zone("trunk").openings["trunk-upper"],
     hole("short-tower","up","reply-r1","short-trunk",1800,[1680,GROUND_Y],{arriveOnly:true,needMsg:"這個缺口只能從上面下來，跳不回去。"})]);
   zone.textures["z-well-open"]=ZONE_TEX["z-well-open"];
-  ZONES.rooms["reply-r1"].things.push({type:"well",id:"art-well",x:200,op:"short-trunk",open:true},{type:"zone-sign",id:"sign-down",x:200,y:250,text:"↓ 跳進井：上層迴廊"});
+  ZONES.rooms["reply-r1"].things.push({type:"well",id:"art-well",x:200,op:"short-trunk",open:true},{type:"zone-sign",id:"sign-down",x:200,y:250,text:"↓ 跳下去：上層迴廊"});
   ZONES.rooms["trunk-upper"].things.push({type:"cut",id:"art-cut-tower",x:1800,op:"short-tower",open:()=>true});
   ZONES.rooms["reply-6"].things.push({type:"zone-sign",id:"sign-r3",x:697,y:110,text:"↑ 缺口：飛頁長廊"});
   ZONES.rooms["reply-4"].things.push({type:"run-reward",id:"reply-4-chest",x:430,flag:"reply-4"});

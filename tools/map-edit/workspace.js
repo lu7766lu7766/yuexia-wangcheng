@@ -383,6 +383,12 @@ window.MapWorkspace=(api,stage)=>{
     if(!img)return "";
     return '<image href="'+img+'" x="'+box.x1+'" y="'+box.y1+'" width="'+(box.x2-box.x1)+'" height="'+(box.y2-box.y1)+'"/>';
   }
+  /* 照遊戲裡的大小畫，腳踩在牠的站位上 */
+  function fixedFoe(i){
+    const art=C.art(i.foe.kind);if(!art)return V.rect("locked",i.b);
+    const s=art.sheet.s,k=C.tall(i.foe.kind,i.foe.elite)/s.stature,x=M.centre(i.b).x,y1=i.foot-s.foot*k;
+    return '<g class="ghost-foe">'+imageGhost({art},{x1:x-s.w*k/2,x2:x+s.w*k/2,y1,y2:y1+s.h*k})+"</g>";
+  }
   let recorded=null;
   function shapes(e){
     const chosen=selected(e),preview=drag?.preview,at=stage.seen();
@@ -398,8 +404,15 @@ window.MapWorkspace=(api,stage)=>{
     }
     for(const i of e.items){
       if(i.b.x2<at.x||i.b.x1>at.x+at.w||i.b.y2<at.y||i.b.y1>at.y+at.h)continue;
-      if(i.lock&&i!==chosen&&i.key!==hover?.key)continue;
       const sel=i===chosen,b=i.b,{x,y}=M.centre(b);
+      if(i.foe){ /* 連動的怪：半透明站在原地，腳下寫什麼時候出現 */
+        const on=sel||i.key===hover?.key;
+        html+=(on?V.rect("locked"+(sel?" selected":" hover"),b):"")+fixedFoe(i);
+        front+=V.words("when",x,Math.min(at.y+at.h-8,i.foot+17),i.when);
+        if(on)front+=V.words("hint",x,Math.max(at.y+18,i.foot-C.tall(i.foe.kind,i.foe.elite)-4),i.name);
+        continue;
+      }
+      if(i.lock&&!sel&&i.key!==hover?.key)continue;
       const bare=i.kind==="wave"?(i.off?"zone off":"zone"):i.off?"mob off":i.kind==="mob"?"mob":i.lock?"locked":"outline";
       const art=i.kind==="mob"&&!i.off&&imageGhost({art:C.art(i.geo.kind)},b);
       const shape=V.rect(bare+(sel?" selected":i.key===hover?.key?" hover":""),b)+(art||"");

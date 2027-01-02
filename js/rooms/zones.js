@@ -20,7 +20,8 @@ const ZONE_TEX={
   ...Object.fromEntries(["chandelier","chandelier-down","chandelier-chain","bridge-gear","engine-gear","water-pipe","water-surface"].map(n=>["z-"+n,"assets/hd83/"+n+".webp"])),
   ...Object.fromEntries(["mirror-right","mirror-up","mirror-wall","mirror-window","boards","lightstone-off","lightstone-on","lift",
     "valve-gold","valve-blue","crate","grate","slot","plate-off","plate-on","bell-sun","bell-moon","farbell-off","farbell-on"].map(n=>["z-"+n,ZONE_ART+n+".webp"])),
-  ...Object.fromEntries(["shutter","well-shut","well-open"].map(n=>["z-"+n,"assets/hd84/"+n+".webp"])),
+  ...Object.fromEntries(["shutter"].map(n=>["z-"+n,"assets/hd84/"+n+".webp"])),
+  ...Object.fromEntries(["shut","open"].map(n=>["z-well-"+n,"assets/hd98/passage/stairs-"+n+".webp"])),
   ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open",
     ...["drop","moon","bell"].flatMap(k=>["lock-"+k,"lock-"+k+"-open","key-"+k])].map(n=>["z-"+n,(n.startsWith("chest-")?"assets/hd83/":ZONE_ART)+n+".webp"]))};
 const SQUARE_Z_TEX=new Set(["z-bg-square","z-chandelier","z-chandelier-down","z-chandelier-chain","z-lever-off","z-lever-on"]);
@@ -80,7 +81,7 @@ const ZONES={
         "城門打開了！門上的獸印還暗著，化成狼鑽過門前的矮拱。"),
       keeperTalk:(w,room)=>S.lit.includes(ZONES.stage)?["石像認可你了。往城裡走吧。"]
         :room.gateOpen?zoneEngineDone()?["內門開了！石像守衛就在後面的守衛廳。","牠會先考你一題，答對了才肯跟你過招。"]:["城門開了，裡面還有一道內門。","不過門上的獸印要亮著才進得去。大門旁的石座收著疾行獸印，化成狼鑽過矮拱就亮了。"]
-        :["看到城門上的三道鎖了嗎？水滴的鑰匙在地下水道，月亮的在城樓，鐘的在鐘樓。","掀開井蓋跳下去是水道。石台往上跳：左邊是鐘樓，右邊是城樓。拿到第一把就回來看看大門旁邊。"],
+        :["看到城門上的三道鎖了嗎？水滴的鑰匙在地下水道，月亮的在城樓，鐘的在鐘樓。","拉開地上的鐵柵，往下跳就是水道。石台往上跳：左邊是鐘樓，右邊是城樓。拿到第一把就回來看看大門旁邊。"],
       things:[
         {type:"door",id:"toBridge",x:100,to:"bridge",at:"toCourt",label:"回吊橋"},
         {type:"rest-mark",id:"rest-mark",x:1760},
@@ -274,7 +275,7 @@ const Zones={
         const g=s.add.zone((x1+x2)/2,GROUND_Y+35,x2-x1,70);
         s.physics.add.existing(g,true);g.body.setSize(x2-x1,70);g.body.reset((x1+x2)/2,GROUND_Y+35);return g});
       s.ground=s.grounds[0];
-      s.buildFloor(spans);
+      s.buildFloor(Passage.floorArt(toKey,gaps,s.worldW));
       s.ledges=(nextDef.platforms||[]).map(p=>({...p}));
       s.arenaPlatforms=s.ledges.map(p=>{
         const w=p.x2-p.x1,cx=(p.x1+p.x2)/2;

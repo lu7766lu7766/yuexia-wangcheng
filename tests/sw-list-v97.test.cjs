@@ -10,7 +10,7 @@ test('sw.js 的兩份程式檔清單跟首頁一致（不一致就跑 node tools
 test('首頁多掛一支沒登記的檔：兩份清單都說出檔名；重新產生後就一致', t => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sw-list-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(tmp, 'index.html'), fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') + '<script src="brand-new.js?v=98.2"></script>');
+  fs.writeFileSync(path.join(tmp, 'index.html'), fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') + '<script src="brand-new.js?v=98.3"></script>');
   const files = codeFiles(tmp);
   assert.ok(files.includes('brand-new.js') && files.includes('js/core/game.js') && files.includes('manifest.webmanifest'));
   assert.ok(!files.some(f => f.startsWith('assets/')), 'assets/ 底下的手動列');

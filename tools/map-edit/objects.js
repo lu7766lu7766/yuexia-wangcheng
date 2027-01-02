@@ -22,6 +22,15 @@ window.MapObjects=(()=>{
     const y=mobY(m);
     return air(m.kind)&&m.kind!=="merman"?{x1:m.x-26,x2:m.x+26,y1:y-30,y2:y+30}:{x1:m.x-26,x2:m.x+26,y1:y-68,y2:y};
   };
+  function fixedMobs(room){
+    const as=(list,when)=>(list||[]).map(tuple=>({tuple,when}));
+    return [
+      ...(room.mobs||[]).map((tuple,i)=>({tuple,when:!room.mobWhen?"進房就在":room.mobWhen(i)?"現在進度會出現":"現在進度不出現"})),
+      ...as(room.afterMobs?.mobs,"解完謎才出現"),
+      ...as(room.ambush?.mobs,"伏擊時才出現"),...as(room.ambush?.wave2||room.wave2,"伏擊第二波"),
+      ...(room.things||[]).filter(t=>t.type!=="run-course"&&Array.isArray(t.mobs)).flatMap(t=>as(t.mobs,"伏擊時才出現"))
+    ];
+  }
   const airTop=(kind,y,room)=>defaultHover(kind)?limit(snap(y+ENTRY_CALM.hover),sky(room)+50,G):limit(snap(y),sky(room)+50,G-30);
   const terrainBox=(g,top,bottom)=>({x1:g.x1??g.from,x2:g.x2??g.to,y1:top,y2:bottom});
   const centre=b=>({x:(b.x1+b.x2)/2,y:(b.y1+b.y2)/2});
@@ -237,10 +246,11 @@ window.MapObjects=(()=>{
           at:src?.edit?.at||{wave:n,i,x:geo.x,kind:geo.kind}});
       });
     });
-    const lockedMobs=[...(room.mobs||[]),...(room.afterMobs?.mobs||[]),...(room.ambush?.mobs||[]),...(room.wave2||[]),...(room.ambush?.wave2||[])];
-    lockedMobs.forEach((tuple,i)=>{
-      const mob=MapEdits.mobAt(tuple);
-      lock("fixed-mob:"+i,mobBox(mob),MapCatalog.name(mob.kind),"這隻怪跟關卡流程連動，位置和出現時間固定。");
+    /* 跟關卡流程連動的怪：不能搬，但要看得到牠站哪裡、什麼時候才出現 */
+    fixedMobs(room).forEach(({tuple,when},i)=>{
+      const mob=MapEdits.mobAt(tuple),b=mobBox(mob);
+      lock("fixed-mob:"+i,b,MapCatalog.name(mob.kind)+(mob.elite?"（菁英）":""),"這隻怪跟關卡流程連動（"+when+"），位置和出現時間固定。");
+      Object.assign(result.at(-1),{foe:mob,when,foot:mobY(mob)+(air(mob.kind)?MapCatalog.tall(mob.kind,mob.elite)/2:0)}); /* foot＝腳底的高度 */
     });
     const seen=new Set();
     for(const [i,t] of room.things.entries()){

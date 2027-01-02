@@ -1,7 +1,7 @@
 /* 原 game.js 依原順序拆成 game.js 與 game-*.js（分工見 docs/程式地圖.md）；index.html 的載入順序不可調換。
    本檔：版號、職業與房間常數、能力與裝備接存檔、存檔狀態與班級分檔、主畫面與選角。 */
 "use strict";
-const GAME_VERSION="98.2";
+const GAME_VERSION="98.3";
 for(const el of document.querySelectorAll("[data-version]"))el.textContent="v"+GAME_VERSION; /* 主選單角落、遊戲選單標題旁 */
 /* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
@@ -466,7 +466,7 @@ function refreshTitle(){const n=readSlots().filter(Boolean).length,back=$("btnCo
  back.hidden=!hasLive()&&!auto;back.textContent=hasLive()?`回到剛才的冒險（${S.lit.length}/5 房）`:auto?`接著上次的冒險：${slotLine(auto)}`:"";
  const loc=$("resumeLocation"),source=hasLive()?S:auto?.data;
  loc.textContent=[journalLocationText(source),source?.fromPass?"由密語恢復":""].filter(Boolean).join("・");loc.hidden=!loc.textContent;
- $("btnLoad").disabled=false;$("loadNote").textContent=n||auto?`讀取紀錄（${n}/${SLOT_COUNT}${n?"":"・有自動存檔"}）`:"也可輸入旅誌密語";renderTeacher()}
+ $("btnLoad").disabled=false;$("loadNote").textContent=n||auto?`讀取紀錄（${n}/${SLOT_COUNT}${n?"":"・有自動存檔"}）`:"讀取紀錄";renderTeacher()}
 const SCREENS=["scr-title","scr-select","scr-game","scr-main","scr-student"];
 function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id))}
 function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}

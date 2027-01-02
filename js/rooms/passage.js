@@ -33,7 +33,7 @@ const PASSAGE_ART={
     "p93-slot":"step-slot-wall","p93-grate":"gate-gap-grate","p93-floor":"gap-floor-frame","p93-ceil":"gap-ceil-frame","p93-shaft":"gap-light-shaft",
     "p93-trim":"ceil-trim-stone","p93-arch":"arch-edge-stone","p93-arch-crypt":"arch-edge-crypt","p93-cage":"well-cage",
     "p93-boat":"ferry-boat","p93-shrine":"mana-shrine","p93-breach":"wall-breach",
-    "p93-pit":"/hd98/passage/hole-pit","p93-sky":"/hd98/passage/hole-sky"}, /* v98 洞裡的石牆：地板洞、天花板洞 */
+    "p93-pit":"/hd98/passage/hole-steps","p93-sky":"/hd98/passage/hole-sky"}, /* v98 洞裡的石牆：地板洞、天花板洞 */
   pending:[]
 };
 const Passage={
@@ -75,13 +75,15 @@ const Passage={
   /* 地面上被挖開（或蓋著鐵柵、停著升降籠）的範圍：這裡的地板另外鋪蓋子 */
   floorCuts(key,ops=this.openings(key)){return ops.filter(op=>this.isPass(op)&&!this.isBoat(op)&&op.dir==="down"&&op.pass!=="flight"&&this.y(op)>=GROUND_Y-1).map(op=>{const [from,to]=this.range(op);return {from,to}})},
   /* 要鋪實地的段落：扣掉致命深坑和地面缺口 */
-  spans(key,pits,width){
-    const cuts=[...(pits||[]),...this.floorCuts(key)].sort((a,b)=>a.from-b.from),out=[];
+  spans(key,pits,width,ops){
+    const cuts=[...(pits||[]),...this.floorCuts(key,ops)].sort((a,b)=>a.from-b.from),out=[];
     let x=0;
     for(const c of cuts){if(c.from>x)out.push([x,c.from]);x=Math.max(x,c.to)}
     if(x<width)out.push([x,width]);
     return out;
   },
+  /* 畫地板前緣的段落：石階地道（stairs）開在走道後面那片石板上，前緣不斷開 */
+  floorArt(key,pits,width){return this.spans(key,pits,width,this.openings(key).filter(op=>!op.stairs))},
   /* ---------- 通行判定：只有這一套，一律吃完整的開口。空字串＝過得去 ----------
      room＝人就在那一房（看伏擊、戰鬥、型態、這次進房做過的能力動作）；不給 room＝只照存檔看（地圖）。
      later＝日後可達：只看那一區開了沒，不看還可以解開的機關與能力動作。 */

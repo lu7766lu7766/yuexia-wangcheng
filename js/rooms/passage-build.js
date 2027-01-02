@@ -66,11 +66,13 @@ if(typeof Passage!=="undefined")Object.assign(Passage,{
       H.grate=this.grate(room,cx,26,x1-x0);
     }else{
       if(y>=GROUND_Y-1){ /* 地板缺口：看得到往下的石牆與下面透上來的光，不是致命深坑的黑 */
-        const h=540-GROUND_Y;
-        this.shaftWall(s,"p93-pit",x0,x1,GROUND_Y,h,1.9);
-        this.shade(s,x0,x1,GROUND_Y,h,2,{top:.6});
-        this.lining(s,x0,x1,GROUND_Y,h,2.1);
-        s.textures.exists("dress-glow")&&s.add.image(cx,GROUND_Y+h,"dress-glow").setDisplaySize(x1-x0,44).setDepth(2.05) /* 下面那一房透上來的光 */
+        const h=540-GROUND_Y,cut=!op.stairs; /* 石階地道畫在走道後面（zones-city.js 的 well），這裡只留踏得住的地面 */
+        if(cut){
+          this.shaftWall(s,"p93-pit",x0,x1,GROUND_Y,h,1.9);
+          this.shade(s,x0,x1,GROUND_Y,h,2,{top:.6});
+          this.lining(s,x0,x1,GROUND_Y,h,2.1);
+        }
+        cut&&s.textures.exists("dress-glow")&&s.add.image(cx,GROUND_Y+h,"dress-glow").setDisplaySize(x1-x0,44).setDepth(2.05) /* 下面那一房透上來的光 */
           .setBlendMode(Phaser.BlendModes.ADD).setTint(op.light??0x6f9be0).setAlpha(.34);
         const zone=s.add.zone(cx,GROUND_Y+35,x1-x0,70);
         s.physics.add.existing(zone,true);(s.grounds||(s.grounds=[])).push(zone);H.lid=zone;
@@ -78,7 +80,7 @@ if(typeof Passage!=="undefined")Object.assign(Passage,{
         if(op.shaft)this.chute(room,x0,x1,y);
         H.lid=this.ledgeZone(room,x0,x1,y).zone;
       }
-      if(op.pass==="hole"){
+      if(op.pass==="hole"&&!op.stairs){
         this.frame(s,"p93-floor",x0,x1,y,15/84,2.4);
         H.grate=this.grate(room,cx,y+5,x1-x0);
       }

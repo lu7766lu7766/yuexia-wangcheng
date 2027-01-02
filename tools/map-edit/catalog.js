@@ -35,6 +35,8 @@ window.MapCatalog=(()=>{
     const steps=[...motion.walk[0],...["wind","go","rest"].flatMap(act=>motion[act]?.[0]||[])];
     return {url:foeFile(motion.art,true),sheet,frames:steps.map(p=>sheet.names.indexOf(p)).filter(i=>i>=0)};
   }
+  /* 遊戲裡站著有多高（跟 game-scene-spawn.js 的 mh 同一組數字） */
+  const tall=(kind,elite)=>(MORE_FOES[kind]?.height??STONE_FOES[kind]?.height??{skeleton:128,grimoire:112,gargoyle:124,imp:96}[kind]??110)*(elite?ELITE_RULE.size:1);
   const name=kind=>MORE_FOES[kind]?.name||MapCheck.MOB_NAME[kind]||kind;
   const baseAbout={
     skeleton:"提刀靠近後揮砍。放在有空間交手的平地。",
@@ -73,5 +75,5 @@ window.MapCatalog=(()=>{
         !baseAbout[kind]?(placement[kind]||(flies?"放在能跳起來交手的空曠處。":"放在有空間交手的平地或寬石台。")):null].filter(Boolean).join("")
     };
   }
-  return {categories,entries,kinds,name,stats,art};
+  return {categories,entries,kinds,name,stats,art,tall};
 })();

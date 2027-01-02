@@ -31,8 +31,15 @@ const CloudEntry=(()=>{
  else if(stored())load().catch(()=>{});
  addEventListener("online",()=>{if(!ready&&stored())load().catch(()=>{})});
 
+ /* 主選單右上角的 Google 圖示：登入過就亮綠點 */
+ function mark(){
+  const b=$("btnCloudIco"),on=stored();if(!b)return;
+  b.classList.toggle("on",on);b.title=on?"線上存檔："+(ready?CloudUI.statusText():"已登入"):"用 Google 登入，換一台也能接著玩";b.setAttribute("aria-label",b.title);
+ }
+ mark();
+
  return {
-  open,load,
+  open,load,mark,
   teacher(button){
    teacher||=loader(button.dataset.lazy.split(/\s+/));
    return teacher();
@@ -46,6 +53,7 @@ const CloudEntry=(()=>{
   },
   /* 教師清除本機紀錄 */
   forget(){
+   setTimeout(mark);
    if(ready){Cloud.forget();return}
    try{localStorage.removeItem("wangcheng-cloud");sessionStorage.removeItem("wangcheng-cloud");indexedDB.deleteDatabase("firebaseLocalStorageDb")}catch(e){}
    Playtime.forget();

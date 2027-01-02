@@ -1,7 +1,8 @@
-/* 城門（pro-01）自己的井蓋、捷徑樣子與分區註冊。房間內容在 zones-rooms*.js。 */
+/* 城門（pro-01）自己的地道口、捷徑樣子與分區註冊。房間內容在 zones-rooms*.js。 */
 "use strict";
-/* ===== v84 城門換房／v93 走得通的城／v95 拆掉電梯：井口是真的缺口，上下用石台往上跳、從地板口往下掉（資料在下面的 openings）。
-   這裡只剩前庭自己的東西：井蓋，和鑰匙捷徑的樣子 ===== */
+/* ===== v84 城門換房／v93 走得通的城／v95 拆掉電梯：地道口是真的缺口，上下用石台往上跳、從地板口往下掉（資料在下面的 openings）。
+   這裡只剩前庭自己的東西：石階地道口，和鑰匙捷徑的樣子 ===== */
+const STAIRS={w:236,h:48}; /* 石階地道畫多大：跟背景那片石板地一樣深 */
 const CITY_THINGS={court:{water:{type:"well",op:"water"}}};
 const zoneCityFlag=id=>!!zonePeek(ZONES.stage)?.solved?.includes(id); /* 只看不寫：別區問路時不能生出空的紀錄 */
 const zoneCityShort=id=>zoneWorld(ZONES.stage).short.includes(id);
@@ -12,7 +13,7 @@ const CITY_EXTRA={court:[
      往上的洞口貼著畫面上緣，會被血條和目標蓋住，所以放在洞口下面最高那階石台上；row＝圖案和字排成一列 */
   {type:"sign",id:"sign-belfry",x:164,y:116,row:true,icon:"bell",text:"往上：鐘樓"},{type:"sign",id:"sign-water",x:545,y:385,icon:"drop",text:"往下：地下水道"},
   {type:"sign",id:"sign-tower",x:1262,y:116,row:true,icon:"moon",text:"往上：城樓"},
-  /* 歇腳口做成跟引水口同一種井（沒有蓋子）：走路經過不會掉，跳起來才落進去 */
+  /* 歇腳口跟引水口同一種石階地道（沒有鐵柵）：走路經過不會掉，跳起來才落進去 */
   {type:"well",id:"art-rest-well",x:1760,op:"rest",open:true},
   {type:"grate-tip",id:"art-tip"}]};
 const zoneExtra=key=>castleOn()&&CITY_EXTRA[key]||[];
@@ -24,26 +25,31 @@ Object.assign(ZONE_PARTS,{
     room.plate(d.x,GROUND_Y-192,castleOn()?"歇腳間・跳下去":"歇腳間");
     return {update:time=>glow.setAlpha(s.fxReduced?.45:.45+.12*Math.sin(time/520))};
   },
-  /* 井口：先按上掀蓋子（只要一次），之後從地面跳起來落進去。走路經過、從高台走下來都掉不進去，
-     沿路直走不會誤掉（缺口本身由 passage.js 管，這裡只決定這一刻井口上有沒有蓋子） */
+  /* 石階地道口（well）：開在走道後面那片石板地上，地板前緣不斷開，所以走過去不會掉。
+     先按上拉開鐵柵（只要一次），之後從地面跳起來落進去；從高台走下來也掉不進去
+     （開口要寫 stairs:true；缺口本身由 passage.js 管，這裡畫地道、決定這一刻踏不踏得住） */
   well(room,d){
     const s=room.s,B=d.base,open=()=>!!d.open||room.opened("well-open"),tex=()=>open()?"z-well-open":"z-well-shut";
-    softShadow(s,d.x,B+5,150,16,.6);
-    const im=zoneImg(s,tex(),d.x,B+6,68,6.4,124);
+    const im=s.add.image(d.x,B+1,tex()).setOrigin(.5,1).setDisplaySize(STAIRS.w,STAIRS.h).setDepth(3.2);
+    /* 人沉下去、冒上來時，走道前緣要擋在人前面：照原本那塊地板的花紋疊一條 */
+    const tile=s.floorTiles.find(f=>Math.abs(f.x-d.x)<f.width/2),W=STAIRS.w+80;
+    const front=tile&&s.add.tileSprite(d.x,tile.y,W,tile.height,"raw-floor").setTileScale(tile.tileScaleX,tile.tileScaleY)
+      .setTilePosition((d.x-W/2-(tile.x-tile.width/2))/tile.tileScaleX,0).setDepth(10.6).setVisible(false);
     let fromFloor=false,high=false;
     const t={r:62,mark:()=>open()?"":"new",
       use:()=>{
         if(open())return;
         zoneWorld(room.zoneId).solved.push("well-open");save(true);
-        if(s.textures.exists(tex()))im.setTexture(tex()).setScale(68/s.textures.get(tex()).getSourceImage().height);
-        playCue("prop-stamp",.7);room.say0("井蓋掀開了。跳起來，落進井裡！");t.use=null;
+        im.setTexture(tex()).setDisplaySize(STAIRS.w,STAIRS.h);
+        playCue("prop-stamp",.7);room.say0("鐵柵拉開了。跳起來，就會落進地道。");t.use=null;
       },
       update:()=>{
         const h=s.hero,b=h.body,H=room.passage?.holes.find(o=>o.op.id===d.op);
+        front?.setVisible(Math.abs(h.x-d.x)<W/2&&b.bottom>B+1);
         if(!H?.lid)return;
-        if(H.grate.length){for(const g of H.grate)g.destroy();H.grate=[]} /* 井蓋就是這張圖，不再蓋鐵柵 */
+        if(H.grate.length){for(const g of H.grate)g.destroy();H.grate=[]} /* 鐵柵畫在地道那張圖上，不再另外蓋 */
         const inside=h.x>H.x0&&h.x<H.x1;
-        /* 卡頓時可能只看到「在空中」和「已經落地」兩格：從地面跳起、又落回井口上，一樣要掉下去 */
+        /* 卡頓時可能只看到「在空中」和「已經落地」兩格：從地面跳起、又落回地道口上，一樣要掉下去 */
         if(b.blocked.down&&open()&&fromFloor&&high&&inside&&Math.abs(b.bottom-B)<14){H.lid.body.enable=false;return}
         if(b.blocked.down){fromFloor=Math.abs(b.bottom-B)<14;high=false}
         else if(b.bottom<B-20)high=true;
@@ -112,8 +118,8 @@ if(typeof Castle!=="undefined"){
         {id:"edge-bridge",dir:"left",to:"bridge",at:"toCourt",label:"吊橋外",toX:1526,toY:GROUND_Y},
         {id:"to-belfry",dir:"up",to:"belfry1",at:"to-court",pass:"hole",x:190,land:[420,GROUND_Y]}, /* 三階石台跳上鐘樓 */
         {id:"to-tower",dir:"up",to:"tower1",at:"to-court",pass:"hole",x:1325,land:[1130,GROUND_Y]}, /* 三階石台跳進城樓 */
-        {id:"water",dir:"down",to:"water1",at:"to-court",pass:"hole",x:545,need:"well-open",needMsg:"井蓋蓋著。站到旁邊按上掀開。",land:[430,GROUND_Y]},
-        {id:"rest",dir:"down",to:"court-rest",at:"exit",pass:"hole",x:1760,land:[1640,GROUND_Y]}, /* 地板口掉進歇腳間 */
+        {id:"water",dir:"down",to:"water1",at:"to-court",pass:"hole",x:545,need:"well-open",stairs:true,needMsg:"鐵柵蓋著。站到旁邊按上拉開。",land:[430,GROUND_Y]},
+        {id:"rest",dir:"down",to:"court-rest",at:"exit",pass:"hole",stairs:true,x:1760,land:[1640,GROUND_Y]}, /* 地板口掉進歇腳間 */
         {id:"gate",dir:"right",to:"engine1",at:"back",kind:"door",ready:()=>zoneCityFlag("gate")||zoneEngineDone(),needRoute:()=>zoneEngineDone()?"":"court-arch"}, /* 城門大門：鎖解開、獸印亮了按上走進去 */
         {id:"side-engine",dir:"right",to:"engine1",at:"to-court",grate:true,ready:()=>zoneEngineDone(),needMsg:"側廊的鐵柵還關著。內門機房的機關解完才會開。",toX:80,toY:GROUND_Y}, /* 機房解完，右邊的側廊也通了 */
         /* 鑰匙捷徑：只能從上面掉回前庭（水道那條改走歇腳間） */

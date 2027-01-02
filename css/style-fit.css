@@ -10,9 +10,8 @@
  .card{margin:0;padding:8px 12px}
  /* 主選單 */
  .title-screen{min-height:0;height:100%;padding:4px;justify-content:center;gap:2px}
- .title-moon{width:44px;height:44px;margin:0}
  .game-title{font-size:44px;letter-spacing:8px;text-indent:8px;margin:0;line-height:1.1}
- .title-sub{margin:0;font-size:12px}.title-chapter{margin:0;font-size:13px}.title-rule{display:none}
+ .title-chapter{margin:0;font-size:13px}
  .title-foot{display:none}
  /* 選角重做 */
  #scr-select{display:flex;flex-direction:column}
@@ -445,7 +444,6 @@ input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-sel
 @media(min-width:900px) and (hover:hover) and (pointer:fine){
  /* 主畫面：選單兩欄齊寬、頁腳不裁 */
  .title-screen{justify-content:center;padding:14px 16px;gap:2px}
- .title-moon{width:54px;height:54px}
  .game-title{font-size:clamp(54px,9dvh,92px);margin:0;line-height:1.12}
  .title-chapter{margin:2px 0 12px}
  .title-foot{display:block;margin:10px 0 0;font-size:14.5px}
