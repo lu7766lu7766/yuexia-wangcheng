@@ -345,21 +345,22 @@ const Castle={
     return Array.isArray(ids)&&ids.includes(doorId);
   },
   /* 單一老師開關檢查：沒有 gateKey 的區（如主幹）永遠開放；
-     新章節欄位可缺，缺＝未開；老師身分、已通關、已進入者放行。 */
-  /* v90 可以缺欄的老師開關（第 1 章）：欄不存在時，測試模式（Teacher.trial()）算開放，平時算沒開。
+     新章節欄位可缺，缺＝開放；老師身分、已通關、已進入者放行。 */
+  /* v98.4 可以缺欄的老師開關（第 1 章）：試算表沒有那一欄、或讀不到表，都算開放；要關就加欄、不打勾。
+     （以前是「缺欄＝沒開、測試模式才開」，測試模式改成只有老師能開以後，學生會全被擋在第 1 章外）
      column＝試算表欄名、stageId＝這一關的 id；還沒註冊成區的關（例如 Boss 房）也能問。 */
   stageStatus(column,stageId){
-    const yes={open:true,reason:""},no={open:false,reason:"老師還沒開放這一區"},trial=typeof Teacher!=="undefined"&&Teacher.trial();
-    if(trial)return yes;
+    const yes={open:true,reason:""},no={open:false,reason:"老師還沒開放這一區"};
+    if(typeof Teacher!=="undefined"&&Teacher.trial())return yes;
     if(typeof S!=="undefined"&&Array.isArray(S.lit)&&S.lit.includes(stageId))return yes;
     if(typeof Gates!=="undefined"&&typeof S!=="undefined"&&Gates.entered?.has(S.cls+"/"+stageId))return yes;
     /* 第 1 章打贏的紀錄在各區自己的存檔，不在 S.lit */
     if(typeof Chapter1!=="undefined"&&(stageId==="ch1-boss"?Chapter1.beaten():Chapter1.cleared(stageId)))return yes;
     const d=typeof Gates!=="undefined"?Gates.partial||Gates.data:null;
-    if(!d)return trial?yes:no;
+    if(!d)return yes;
     const cls=typeof gateClass==="function"?(gateClass(S.cls)||S.cls):String(S?.cls||"");
     if(!Object.hasOwn(d.classes,cls))return {open:false,reason:"老師還沒開放給「"+cls+"」班，班級選對了嗎？"};
-    if(!Array.isArray(d.columns)||!d.columns.includes(column))return trial?yes:no;
+    if(!Array.isArray(d.columns)||!d.columns.includes(column))return yes;
     const open=d.classes[cls];
     return !open||open.includes(stageId)?yes:no;
   },

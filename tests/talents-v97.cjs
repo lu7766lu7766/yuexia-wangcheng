@@ -131,7 +131,7 @@ test('v97 不倒：先用它、下一次才輪到鳳凰羽；泉水和存檔燈�
     Talents.refill(); out.refilled = !('spent' in S.hero); run(200); out.third = lethal();
     const lamp = { s, x: s.hero.x, base: s.hero.body.bottom, lastX: s.hero.x, inside: false, lit: false, shine() {}, touch() { out.saved = !S.hero.spent; } };
     SaveLampPost.prototype.update.call(lamp, s.time.now); out.lamp = !S.hero.spent;
-    S.trialHeroLv = 20; S.trialPicks = { 15: 'a' }; run(200); ready(); s.hp = 5; s.invulnUntil = 0; s.hurtHero(9999, s.hero.x + 60); out.trial = [s.dead, s.hp, !!S.hero.spent];
+    Teacher.trial = () => true; S.trialHeroLv = 20; S.trialPicks = { 15: 'a' }; run(200); ready(); s.hp = 5; s.invulnUntil = 0; s.hurtHero(9999, s.hero.x + 60); out.trial = [s.dead, s.hp, !!S.hero.spent];
     return out;
   });
   assert.deepEqual(r.first, [false, 1, true, false]);

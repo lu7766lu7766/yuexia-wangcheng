@@ -29,6 +29,9 @@
 #pausePanel .ui-char-nav[data-page="sys"]>.menu-sys{display:contents}
 #pausePanel.is-boss :is(.menu-main,.menu-sys)>button:not(.in-boss),#pausePanel .ui-char-nav [hidden]{display:none!important}
 
+/* 測試模式多一項「換職業」：矮手機擺八項會低於 44px，這時不放，照學生的路到歇腳間換 */
+@media (max-height:340px){#pausePanel #menuJob{display:none!important}}
+
 /* ---------- 花牌斜排 ---------- */
 #pausePanel .ui-char-nav{--step:min(calc(var(--u)*56),calc((var(--room) - var(--u)*158)/max(1,var(--n,6) - 1)));
  height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
