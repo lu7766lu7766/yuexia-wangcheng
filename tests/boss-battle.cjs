@@ -1,17 +1,12 @@
 require('./helpers/corridor.cjs'); /* v84：這支測的是長廊（大地圖的備援），見 helpers/corridor.cjs */
 /* v50/v82 正式 Boss 戰與探索介面迴歸。
-   v82 改由 #bossUi 點選面板作答、暫停與離場收進右上選單、學生直進戰場（黑板僅限教師版）。
+   v82 改由 #bossUi 點選面板作答、暫停與離場收進右上選單（直進戰場，已移除舊版黑板與教師密碼）。
    戰場內先讓 Phaser 迴圈休眠、由測試直接推進（headlessStep），不靠真實時間等待。 */
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
-const crypto = require('node:crypto');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-
-const PW = 'Test-pass 99', SALT = '00112233445566778899aabbccddeeff';
-const TEACHER_KEY = JSON.stringify({ salt: SALT, rounds: 1000, hash: crypto.pbkdf2Sync('testpass99', Buffer.from(SALT, 'hex'), 1000, 32, 'sha256').toString('hex') });
-const teacherSource = fs.readFileSync(path.join(__dirname, '..', 'js/story/teacher.js'), 'utf8');
 
 const ROSTER = ['builder', 'appraiser', 'mechanic'].flatMap(job => ['男版', '女版'].map(gender => [job, gender]));
 const browsers = new WeakMap();
@@ -35,25 +30,12 @@ async function open(t, { viewport = { width: 1280, height: 720 }, touch = false,
     if (url.origin !== 'http://localhost') return route.abort();
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (block.includes(file)) return route.abort();
-    if (file === 'js/story/teacher.js' && !rewrite[file]) {
-      return route.fulfill({ contentType: 'text/javascript; charset=utf-8', body: teacherSource.replace(/\/\*KEY\*\/.*?\/\*KEY\*\//, TEACHER_KEY) });
-    }
     const name = path.join(__dirname, '..', file);
     if (rewrite[file]) return route.fulfill({ contentType: (file.endsWith('.css') ? 'text/css' : 'text/javascript') + '; charset=utf-8', body: rewrite[file](fs.readFileSync(name, 'utf8')) });
     return fs.existsSync(name) ? route.fulfill({ path: name }) : route.fulfill({ status: 404, body: '' });
   });
   await page.goto('http://localhost');
   return { page, errors, context };
-}
-
-async function asTeacher(page) {
-  await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async pw => {
-    openTeacher();
-    document.getElementById('teacherPw').value = pw;
-    await teacherLogin({ preventDefault() {} });
-    closeTeacher();
-  }, PW);
 }
 
 /* 頁面內的小工具：推進遊戲、等條件、站位、按一次普攻並等它結算。 */
@@ -267,10 +249,6 @@ async function start(page, job = 'builder', gender = '男版', { tutorialDone = 
 
 async function enterBoss(page) {
   await page.evaluate(() => { T.wake(); showBoss(); });
-  const isTeacher = await page.evaluate(() => Teacher.is());
-  if (isTeacher && await page.locator('#btnBossBattle').isVisible().catch(() => false)) {
-    await page.locator('#btnBossBattle').click();
-  }
   await bossReady(page);
 }
 
@@ -346,7 +324,6 @@ test('六角色破盾並點選 #bossUi 各卡／選項／送出／重排／追�
 test('真實按鍵與點選完整通關第一階段：過追問才扣 30，不動座號 EXP、碎片與長廊座標', { timeout: 300000 }, async t => {
   const { page, errors } = await open(t);
   await start(page);
-  await asTeacher(page);
   await page.evaluate(() => { T.stand(1500); });
   await enterBoss(page);
   const before = await page.evaluate(() => ({ posX: S.posX, exp: JSON.stringify(S.exp), shards: S.moonShards }));
@@ -376,20 +353,19 @@ test('真實按鍵與點選完整通關第一階段：過追問才扣 30，不�
   assert.match(await page.locator('#bfConfirm').textContent(), /迎戰第二階段/);
   assert.deepEqual(await page.evaluate(() => ({ posX: S.posX, exp: JSON.stringify(S.exp), shards: S.moonShards })), before);
 
-  /* 暫停／返回黑板／離場改收進右上選單（教師版見返回黑板） */
+  /* 離場改收進右上選單（已移除返回黑板） */
   await page.evaluate(() => T.wake());
   await page.locator('#btnMenu').click();
-  assert.ok(await page.locator('#menuBossBoard').isVisible() && await page.locator('#menuBossLeave').isVisible());
-  await page.locator('#menuBossBoard').click();
-  await page.waitForFunction(() => !$('view-boss').classList.contains('hidden'));
-  assert.ok(await page.locator('#bossUi').isHidden());
+  assert.ok(!(await page.locator('#menuBossBoard').count()) && await page.locator('#menuBossLeave').isVisible());
+  await page.locator('#menuBossLeave').click();
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero.body.blocked.down);
+  await installHelpers(page);
   /* 再開戰：第一階段已封印，從第二階段破盾打起，不再扣血 */
-  await page.locator('#btnBossBattle').click();
-  await page.waitForFunction(() => battleScene?.mode === 'boss' && battleScene.bossFight?.phase === 'break' &&
-    !$('bossTop').hidden);
+  await enterBoss(page);
   assert.equal(await page.evaluate(() => battleScene.bossFight.stage), 1);
   assert.match(await page.locator('#bossToast').textContent(), /第二階段/);
   assert.deepEqual(await formal(page), { boss: 70, stages: [0] });
+  await page.evaluate(() => T.wake());
   await page.locator('#btnMenu').click();
   await page.locator('#menuBossLeave').click();
   await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero.body.blocked.down);
@@ -618,10 +594,9 @@ test('兩招可受傷、信件可打碎回 MP；倒下原地復活且保留進�
   assert.deepEqual(errors, []);
 });
 
-test('離場、返回黑板、回主選單、重整都清掉舊事件；與黑板和教師結算互通', { timeout: 420000 }, async t => {
+test('離場、回主選單、重整都清掉舊事件；階段完成與獎勵只記一次', { timeout: 420000 }, async t => {
   const { page, errors } = await open(t);
   await start(page);
-  await asTeacher(page);
   const corridor = async (x = 1500) => {
     /* 長廊本來就有怪：場景一就緒、人還沒落地就開無敵，忙碌時才不會先被怪推走 */
     await page.waitForFunction(() => {
@@ -646,10 +621,9 @@ test('離場、返回黑板、回主選單、重整都清掉舊事件；與黑�
   await page.locator('#btnMenu').click();
   await page.locator('#menuBossLeave').click();
   await corridor();
-  /* 破盾演出中（700ms 延遲事件）返回黑板 */
+  /* 破盾演出中（700ms 延遲事件）離場 */
   await enterBoss(page);
-  await page.evaluate(() => { T.shatter(); T.wake(); returnBossToBoard(); });
-  await page.evaluate(() => closeTools());
+  await page.evaluate(() => { T.shatter(); T.wake(); quitBossArena(); });
   await corridor();
   /* 答題中回主選單再繼續 */
   await enterBoss(page);
@@ -679,10 +653,8 @@ test('離場、返回黑板、回主選單、重整都清掉舊事件；與黑�
   await page.locator('#menuBossResume').click();
   await page.waitForFunction(() => !battleScene.scene.isPaused());
 
-  /* 暫停過再返回黑板 */
-  await page.evaluate(() => { T.wake(); returnBossToBoard(); });
-  await page.waitForFunction(() => !$('view-boss').classList.contains('hidden') && battleScene.mode === 'explore');
-  await page.evaluate(() => closeTools());
+  /* 暫停過再離場 */
+  await page.evaluate(() => { T.wake(); quitBossArena(); });
   await corridor();
 
   /* 重整 */
@@ -693,25 +665,14 @@ test('離場、返回黑板、回主選單、重整都清掉舊事件；與黑�
   await page.evaluate(() => { if (!battleScene) continueGame(); });
   await page.waitForFunction(() => battleScene?.hero?.body.blocked.down && battleScene.kbReady);
   await installHelpers(page);
-  await asTeacher(page);
   await corridor();
   assert.deepEqual(await formal(page), untouched);
 
-  /* 跨模式：教師結算 50% → 實戰第一階段 → 復原結算 → 黑板第二、三階段 */
-  await page.evaluate(() => { showBoss(); $('submitRate').value = 50; bossSubmit(); });
-  assert.equal((await formal(page)).boss, 50);
-  await enterBoss(page);
-  await page.evaluate(async () => { await T.toAnswer(); T.f.enterFollowup(); await T.hit(c => c.option?.ok); });
-  assert.deepEqual(await formal(page), { boss: 20, stages: [0] });
-  await page.evaluate(() => { T.wake(); returnBossToBoard(); bossUndoSubmit(); });
-  assert.deepEqual(await formal(page), { boss: 70, stages: [0] });
+  /* 階段完成不重複扣血、碎片只領一次 */
   await page.evaluate(() => { const real = setMsg; window.said = []; window.setMsg = text => { window.said.push(text); real(text); }; });
-  assert.deepEqual(await page.evaluate(() => [completeBossStage(0, '重複'), completeBossStage(1, '黑板二'),
-    completeBossStage(2, '黑板三'), S.boss, S.bossShardGranted, S.moonShards]), [false, true, true, 0, true, 3]);
-  assert.equal(await page.evaluate(() => window.said.filter(x => x.includes('取得月光碎片 ×3（擊退序章 Boss）')).length), 1,
-    '黑板完成的碎片提示維持原樣');
-  assert.ok(await page.locator('#btnBossBattle').isDisabled());
-  await page.evaluate(() => closeTools());
+  assert.deepEqual(await page.evaluate(() => [completeBossStage(0, '一'), completeBossStage(0, '重複'), completeBossStage(1, '二'),
+    completeBossStage(2, '三'), S.boss, S.bossShardGranted, S.moonShards]), [true, false, true, true, 0, true, 3]);
+  assert.equal(await page.evaluate(() => window.said.filter(x => x.includes('取得月光碎片 ×3（擊退序章 Boss）')).length), 1);
 
   /* 切班：各班進度與已見題分開 */
   const other = await page.evaluate(() => {
@@ -723,7 +684,7 @@ test('離場、返回黑板、回主選單、重整都清掉舊事件；與黑�
   assert.deepEqual(errors, []);
 });
 
-test('獎勵戰不影響正式血量；無 Phaser 教師版保留黑板、學生版顯示重載／回長廊', { timeout: 240000 }, async t => {
+test('獎勵戰不影響正式血量；無 Phaser 時顯示重載／回長廊而不開黑板', { timeout: 240000 }, async t => {
   const { page, errors } = await open(t);
   await start(page);
   await page.evaluate(() => startBattle('', ''));
@@ -742,12 +703,8 @@ test('獎勵戰不影響正式血量；無 Phaser 教師版保留黑板、學生
 
   const bare = await open(t, { block: ['assets/phaser.min.js'] });
   await bare.page.evaluate(() => { S.lit = ROOMS.map(r => r.id); save(); showScreen('scr-game'); showBoss(); });
-  assert.ok(await bare.page.locator('#bossMissingPanel').isVisible(), '學生端無 Phaser 不退回黑板');
+  assert.ok(await bare.page.locator('#bossMissingPanel').isVisible(), '無 Phaser 不開黑板');
   await bare.page.evaluate(() => closeBossMissing());
-  await asTeacher(bare.page);
-  await bare.page.evaluate(() => showBoss());
-  assert.ok(await bare.page.locator('#btnBossBattle').isHidden());
-  assert.ok(await bare.page.locator('#bossInteractiveHost').isVisible());
 });
 
 for (const [width, height, touch] of [[1280, 720, false], [740, 360, true]]) {
@@ -1106,9 +1063,8 @@ test('長廊提示跟著目標換句子', { timeout: 120000 }, async t => {
   assert.deepEqual(errors, []);
 });
 
-test('Boss 已見題隨班級存檔與 CSV 往返；舊 CSV 可匯入、未知 id 濾掉', { timeout: 120000 }, async t => {
+test('Boss 已見題隨班級存檔過濾未知 id', { timeout: 120000 }, async t => {
   const { page, errors } = await open(t);
-  await asTeacher(page);
   await start(page);
   const seen = () => page.evaluate(() => [...classState(S.cls).bossSeen]);
   assert.deepEqual(await seen(), []);
@@ -1118,24 +1074,7 @@ test('Boss 已見題隨班級存檔與 CSV 往返；舊 CSV 可匯入、未知 i
     return classState(S.cls).bossSeen;
   }), ['p1-dns-fail', 'p1-offline']);
   await page.evaluate(() => { classState(S.cls).bossSeen = ['p1-dns-fail', 'p1-offline']; S.lit = ROOMS.map(r => r.id); S.boss = 70; save(); });
-  const [file] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
-  const csv = fs.readFileSync(await file.path(), 'utf8');
-  assert.match(csv, /^Boss已見題,p1-dns-fail\|p1-offline$/m);
-  const load = async text => {
-    await page.evaluate(() => { classState(S.cls).bossSeen = ['p1-got-html']; S.boss = 100; save(); });
-    const [dialog] = await Promise.all([page.waitForEvent('dialog'),
-      page.setInputFiles('#csvFile', { name: 's.csv', mimeType: 'text/csv', buffer: Buffer.from(text) })]);
-    const message = dialog.message();
-    await dialog.accept();
-    assert.match(message, /已還原/);
-    assert.equal(await page.evaluate(() => S.boss), 70);
-  };
-  await load(csv);
   assert.deepEqual(await seen(), ['p1-dns-fail', 'p1-offline']);
-  await load(csv.replace(/^Boss已見題,.*\n/m, ''));
-  assert.deepEqual(await seen(), [], '舊 CSV 沒有這列也能匯入');
-  await load(csv.replace('p1-dns-fail|p1-offline', 'nope|p1-offline|<b>'));
-  assert.deepEqual(await seen(), ['p1-offline']);
   assert.deepEqual(errors, []);
 });
 
@@ -1270,7 +1209,6 @@ test('提示不帶進答題、題幹註明前提、剩餘步驟在 #bfChoices �
   const { page, errors } = await open(t, { viewport: { width: 740, height: 360 }, touch: true });
   await start(page);
   await unlockForms(page);
-  await asTeacher(page);
   await enterBoss(page);
   const tip = () => page.evaluate(() => [$('tutorialMsg').textContent, getComputedStyle($('tutorialMsg')).display]);
   await page.evaluate(async () => {
@@ -1304,9 +1242,6 @@ test('提示不帶進答題、題幹註明前提、剩餘步驟在 #bfChoices �
   await page.evaluate(async () => { await T.hit(c => c.kind === 'submit'); });
   assert.equal(await page.evaluate(() => T.f.phase), 'followup');
   assert.ok((await text()).startsWith(premise));
-  await page.evaluate(() => { T.wake(); returnBossToBoard(); });
-  await page.waitForFunction(() => !$('view-boss').classList.contains('hidden'));
-  assert.ok((await page.locator('#bossInteractiveHost .ls-q').first().textContent()).startsWith(premise), '黑板題幹也註明');
   assert.deepEqual(errors, []);
 });
 
@@ -1449,19 +1384,12 @@ test('boss.js 或 lesson.js 單檔載入失敗：長廊正常、學生端不退�
     await page.keyboard.down('ArrowRight');
     await page.waitForFunction(x => battleScene.hero.x > x + 60, x);
     await page.keyboard.up('ArrowRight');
-    /* 學生端：絕不退回黑板 */
+    /* 缺檔一律顯示重載／回長廊，不退回黑板 */
     await page.evaluate(() => showBoss());
-    assert.ok(await page.locator('#bossMissingPanel').isVisible(), file + ' 學生端顯示重載／回長廊');
-    assert.ok(await page.locator('#view-boss').isHidden(), file + ' 學生端不開黑板');
+    assert.ok(await page.locator('#bossMissingPanel').isVisible(), file + ' 顯示重載／回長廊');
+    assert.equal(await page.locator('#view-boss').count(), 0, file + ' 已無黑板');
     await page.evaluate(() => closeBossMissing());
-    /* 教師端：黑板照常 */
-    await asTeacher(page);
-    await page.evaluate(() => showBoss());
-    assert.ok(await page.locator('#view-boss').isVisible(), file + ' 黑板開得了');
-    assert.ok(await page.locator('#btnBossBattle').isHidden(), file + ' 沒有開戰鈕');
     assert.equal(await page.evaluate(() => { startBossBattle(); return bossArenaOn; }), false);
-    if (file === 'js/foes/boss.js') assert.ok(await page.locator('#bossInteractiveHost button').first().isVisible(), '黑板互動照常');
-    /* 直接呼叫開戰也只會跳出缺檔提示；從提示回長廊就能繼續走 */
     assert.ok(await page.locator('#bossMissingPanel').isVisible());
     await page.evaluate(() => closeBossMissing());
     await page.waitForFunction(() => !battleScene.scene.isPaused());
@@ -1558,13 +1486,8 @@ test('新版 game.js 配舊版 lesson.js（沒有 Boss 題庫）：學生不退�
     return classState(S.cls).bossSeen;
   }), ['p1-dns-fail', 'bogus'], '沒有題庫時原樣保留，不丟紀錄');
   await page.evaluate(() => { const n = $('updateNotice'); if (n.open) n.close(); battleScene.invulnUntil = Infinity; showBoss(); });
-  assert.ok(await page.locator('#bossMissingPanel').isVisible(), '學生不退回黑板');
+  assert.ok(await page.locator('#bossMissingPanel').isVisible(), '無題庫不退回黑板');
   await page.evaluate(() => closeBossMissing());
-  await asTeacher(page);
-  await page.evaluate(() => showBoss());
-  assert.ok(await page.locator('#view-boss').isVisible());
-  assert.ok(await page.locator('#bossInteractiveHost button').first().isVisible(), '黑板互動照常');
-  assert.ok(await page.locator('#btnBossBattle').isHidden(), '沒有題庫就沒有開戰鈕');
   assert.deepEqual(errors, []);
 });
 
@@ -1634,39 +1557,10 @@ test('六角色依序打完三階段：100→70→40→0，階段間由按鈕或
     assert.deepEqual([end.confirm, end.board, end.again, end.shards], [[true, end.confirm[1], true], '雲城重光', [false, false, false], 3]);
     assert.deepEqual(end.lamps, ['#ffe8a3', '#ffe8a3', '#ffe8a3'], '三燈全亮');
     await leave(page);
-    /* 全部完成後學生端不再開戰；教師版開戰鈕停用 */
+    /* 全部完成後不再開戰 */
     await page.evaluate(() => showBoss());
     assert.equal(await page.evaluate(() => bossArenaOn), false);
-    await asTeacher(page);
-    await page.evaluate(() => showBoss());
-    assert.ok(await page.locator('#btnBossBattle').isDisabled());
-    await page.evaluate(() => { closeTools(); teacherLeave(); });
-    await page.waitForFunction(() => !battleScene.scene.isPaused());
   }
-  assert.deepEqual(errors, []);
-});
-
-test('跨模式接續：教師結算 50% → 實戰第一階段 → 黑板第三階段 → 復原得 30 → 實戰接第二階段', { timeout: 420000 }, async t => {
-  const { page, errors } = await open(t);
-  await start(page);
-  await asTeacher(page);
-  await page.evaluate(() => { showBoss(); $('submitRate').value = 50; bossSubmit(); });
-  assert.equal((await formal(page)).boss, 50);
-  await enterBoss(page);
-  await page.evaluate(async () => { await T.toAnswer(); await T.solve(); });
-  assert.deepEqual(await formal(page), { boss: 20, stages: [0] });
-  await page.evaluate(() => { T.wake(); returnBossToBoard(); });
-  await page.locator('#bossInteractiveHost [data-boss-phase="2"]').click();
-  await page.locator('#bossInteractiveHost [data-boss-html="ok"]').click();
-  assert.deepEqual(await formal(page), { boss: 0, stages: [0, 2] });
-  await page.evaluate(() => bossUndoSubmit());
-  assert.deepEqual(await formal(page), { boss: 30, stages: [0, 2] });
-  await enterBoss(page);
-  assert.equal(await page.evaluate(() => T.f.stage), 1, '跳過黑板做過的階段');
-  await page.evaluate(async () => { await T.toAnswer(); await T.solve(); });
-  assert.deepEqual(await formal(page), { boss: 0, stages: [0, 1, 2] });
-  assert.equal(await page.evaluate(() => S.moonShards), 3, '獎勵只領一次');
-  await leave(page);
   assert.deepEqual(errors, []);
 });
 
@@ -1888,29 +1782,12 @@ test('題庫：單一正解、錯項都有原因、卡片 2–10 字、變體足
   }
   assert.ok(bank.diagnosis.followups.length >= 3 && bank.html.followups.length >= 3);
   assert.equal(new Set(await page.evaluate(() => window.LessonEngine.BOSS_BANK.ids)).size, sets.length - bank.diagnosis.questions.flatMap(q => q.variants).length);
-  /* 黑板三階段看得到的題目與選項（教師版） */
-  await asTeacher(page);
-  await page.evaluate(() => showBoss());
-  const board = [];
-  for (const phase of [0, 1, 2]) {
-    await page.locator(`#bossInteractiveHost [data-boss-phase="${phase}"]`).click();
-    board.push(await page.locator('#bossInteractiveHost').innerText());
-  }
-  const text = board.join('\n');
-  assert.match(text, /prize\.example/);
-  const battle = [...bank.diagnosis.followups, ...bank.html.followups, ...bank.diagnosis.questions.flatMap(q => q.variants)];
-  for (const q of battle) {
-    assert.ok(!text.includes(q.text), q.id);
-    for (const piece of [q.code, ...(q.text.match(/https:\/\/[\w./-]+|\/\w+/g) || [])].filter(s => s && s.length > 3))
-      assert.ok(!text.includes(piece), q.id + ' ' + piece);
-  }
   assert.deepEqual(errors, []);
 });
 
-test('第二、三階段中斷：倒下、離場、返回黑板後接回同一階段，無殘留事件、補間與貼圖', { timeout: 420000 }, async t => {
+test('第二、三階段中斷：倒下、離場後接回同一階段，無殘留事件、補間與貼圖', { timeout: 420000 }, async t => {
   const { page, errors } = await open(t);
   await start(page);
-  await asTeacher(page);
   await startAt(page, [0]);
   const textures = () => page.evaluate(() => Object.keys(phaserGame.textures.list).length);
   const quiet = async () => {
@@ -1936,20 +1813,19 @@ test('第二、三階段中斷：倒下、離場、返回黑板後接回同一�
   await enterBoss(page);
   await page.evaluate(async () => { await T.toAnswer(); await T.diag(false, false); T.wake(); quitBossArena(); });
   await quiet();
-  /* 重創演出中返回黑板：第二階段已記錄，下次從第三階段開始 */
+  /* 重創演出中離場：第二階段已記錄，下次從第三階段開始 */
   await enterBoss(page);
   await page.evaluate(async () => {
     await T.toAnswer(); await T.diag(); await T.diag(); await T.answer();
-    T.wake(); returnBossToBoard(); closeTools();
+    T.wake(); quitBossArena();
   });
   await quiet();
   assert.deepEqual(await formal(page), { boss: 40, stages: [0, 1] });
   await enterBoss(page);
   assert.equal(await page.evaluate(() => T.f.stage), 2);
-  /* HTML 組到一半返回黑板 */
-  await page.evaluate(async () => { await T.toAnswer(); await T.fill(['<h1>雲城公告']); T.wake(); returnBossToBoard(); });
+  /* HTML 組到一半離場 */
+  await page.evaluate(async () => { await T.toAnswer(); await T.fill(['<h1>雲城公告']); T.wake(); quitBossArena(); });
   await page.waitForFunction(() => battleScene?.mode === 'explore');
-  await page.evaluate(() => closeTools());
   await quiet();
   /* 封印收尾演出中離場（燈與公告板的延遲事件） */
   await enterBoss(page);
@@ -2444,37 +2320,26 @@ test('新首頁配到 v96.1 的整包 game.js：跳出更新提示，按重新�
   errors.length = 0;
 });
 
-/* 上線版 v49 的真正檔案混搭（service worker 更新到一半時會發生）：黑板答對照樣扣血，一次只扣一條路、獎勵只領一次。 */
+/* 上線版 v49 的真正檔案混搭（service worker 更新到一半時會發生）：completeBossStage 一次只扣一條路、獎勵只領一次。 */
 const v49 = file => require('node:child_process').execFileSync('git', ['show', 'cdffc6d:' + path.basename(file)] /* 那時候檔案都在根目錄 */, { cwd: path.join(__dirname, '..'), maxBuffer: 64 << 20 }).toString().replaceAll('url("assets/', 'url("../assets/'); /* 樣式表搬進 css/ 以後相對位置多一層 */
 for (const file of ['js/story/lesson.js', 'css/style.css']) {
-  test(`新舊檔混用：只有 ${file} 還是 v49，教師黑板三階段照樣扣血、不重複、不顯示開戰鈕`, { timeout: 240000 }, async t => {
+  test(`新舊檔混用：只有 ${file} 還是 v49，completeBossStage 三階段照樣扣血、不重複`, { timeout: 240000 }, async t => {
     const { page, errors } = await open(t, { rewrite: { [file]: () => v49(file) } });
     await page.waitForFunction(() => preloadState.done);
-    await asTeacher(page);
     await page.evaluate(() => {
       $('updateNotice').close();
-      S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; save(); showScreen('scr-game'); showBoss();
+      S.lit = ROOMS.map(r => r.id); S.boss = 100; S.bossStages = []; save();
     });
-    const state = () => page.evaluate(() => ({ boss: S.boss, stages: [...S.bossStages].sort(), shards: S.moonShards || 0,
-      start: !!$('btnBossBattle') && $('btnBossBattle').getClientRects().length > 0 }));
-    const tab = n => page.locator(`[data-boss-phase="${n}"]`).click();
-    const solve = [
-      async () => { for (const s of ['輸入網址', '查 DNS', '送出請求', '伺服器處理', '回傳 HTML', '畫出畫面']) await page.locator(`[data-seq="${s}"]`).click(); },
-      async () => { for (const q of ['q1', 'q2']) await page.locator(`[data-boss-diag="${q}:ok"]`).click(); },
-      () => page.locator('[data-boss-html="ok"]').click()
-    ];
-    assert.deepEqual(await state(), { boss: 100, stages: [], shards: 0, start: false });
-    await tab(2); await solve[2]();
-    assert.deepEqual(await state(), { boss: 60, stages: [2], shards: 0, start: false });
-    await tab(0); await solve[0]();
-    assert.deepEqual(await state(), { boss: 30, stages: [0, 2], shards: 0, start: false });
-    await tab(1); await solve[1]();
-    assert.deepEqual(await state(), { boss: 0, stages: [0, 1, 2], shards: 3, start: false });
-    /* 重開黑板再點一輪：已完成的不再扣、不再給 */
-    await page.evaluate(() => showBoss());
-    for (const n of [0, 1, 2]) { await tab(n); assert.match(await page.locator(`[data-boss-phase="${n}"]`).textContent(), /✓/); }
-    assert.deepEqual(await state(), { boss: 0, stages: [0, 1, 2], shards: 3, start: false });
-    /* 新 boss.js 的鍵盤監聽遇到舊 game.js 也不可以報錯 */
+    const state = () => page.evaluate(() => ({ boss: S.boss, stages: [...S.bossStages].sort(), shards: S.moonShards || 0 }));
+    assert.deepEqual(await state(), { boss: 100, stages: [], shards: 0 });
+    await page.evaluate(() => completeBossStage(2, 't2', true));
+    assert.deepEqual(await state(), { boss: 60, stages: [2], shards: 0 });
+    await page.evaluate(() => completeBossStage(0, 't0', true));
+    assert.deepEqual(await state(), { boss: 30, stages: [0, 2], shards: 0 });
+    await page.evaluate(() => completeBossStage(1, 't1', true));
+    assert.deepEqual(await state(), { boss: 0, stages: [0, 1, 2], shards: 3 });
+    await page.evaluate(() => { completeBossStage(0, 'dup', true); completeBossStage(1, 'dup', true); completeBossStage(2, 'dup', true); });
+    assert.deepEqual(await state(), { boss: 0, stages: [0, 1, 2], shards: 3 });
     for (const key of ['ArrowRight', 'Space', 'z', 'Enter']) await page.keyboard.press(key);
     assert.deepEqual(errors, []);
   });
@@ -2672,22 +2537,15 @@ for (const missing of [false, true]) {
   });
 }
 
-test('戰場新圖還沒載完就離場或回黑板：不會跳回戰場，圖不留下', { timeout: 300000 }, async t => {
+test('戰場新圖還沒載完就離場：不會跳回戰場，圖不留下', { timeout: 300000 }, async t => {
   const { page, errors } = await open(t);
   await start(page);
   await page.route('**/assets/hd50/boss-*', async route => { await new Promise(r => setTimeout(r, 600)); await route.fallback(); });
-  for (const action of ['quitBossArena()', 'returnBossToBoard()']) {
-    if (action === 'returnBossToBoard()') {
-      await asTeacher(page); /* v82 僅教師可回黑板，學生一律進戰場 */
-      await page.evaluate(() => { T.wake(); showBoss(); startBossBattle(); });
-    } else {
-      await page.evaluate(() => { T.wake(); showBoss(); });
-    }
-    assert.ok(await page.evaluate(action => { const loading = phaserGame.scene.getScene('Explore').load.isLoading(); eval(action); return loading; }, action), '趁載入中離開');
-    await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body);
-    assert.deepEqual(await page.evaluate(() => [bossArenaOn, $('bossUi').hidden, $('scr-game').classList.contains('boss-mode')]), [false, true, false], action);
-    assert.deepEqual(await loadedArt(page), { textures: [], anims: [] });
-  }
+  await page.evaluate(() => { T.wake(); showBoss(); });
+  assert.ok(await page.evaluate(() => { const loading = phaserGame.scene.getScene('Explore').load.isLoading(); quitBossArena(); return loading; }), '趁載入中離開');
+  await page.waitForFunction(() => battleScene?.mode === 'explore' && battleScene.hero?.body);
+  assert.deepEqual(await page.evaluate(() => [bossArenaOn, $('bossUi').hidden, $('scr-game').classList.contains('boss-mode')]), [false, true, false]);
+  assert.deepEqual(await loadedArt(page), { textures: [], anims: [] });
   assert.deepEqual(errors, []);
 });
 

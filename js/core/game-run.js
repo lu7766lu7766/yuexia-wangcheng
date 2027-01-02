@@ -156,7 +156,6 @@ function leaveBossArena(){
   phaserGame.scene.start("Explore",sceneData("explore"));
   return true;
 }
-function returnBossToBoard(){if(bossArenaOn)showBoss()}
 function quitBossArena(){if(leaveBossArena()){journalLocation("hall");save(true);refreshChar();requestAnimationFrame(()=>refreshScale())}}
 function endBattle(result){
   resetBattleInput();bossArenaOn=false;

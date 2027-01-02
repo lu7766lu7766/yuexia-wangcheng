@@ -191,42 +191,10 @@ body:is([data-tab="map"],[data-tab="equip"],[data-tab="status"]) #charCard .char
  background:radial-gradient(circle,#fffbe6 12%,#ffdf6b 42%,#c98a12 100%);filter:drop-shadow(0 0 3px rgba(255,205,96,.9));
  clip-path:polygon(50% 0,61% 24%,85% 15%,76% 39%,100% 50%,76% 61%,85% 85%,61% 76%,50% 100%,39% 76%,15% 85%,24% 61%,0 50%,24% 39%,15% 15%,39% 24%)}
 
-/* ===== v67 教師版：學生版看不到老師工具 ===== */
-body:not([data-role="teacher"]) .teacher-only{display:none!important}
+/* 舊課堂工具與密碼登入已移除；老師面板改在 #cloudPanel */
 [hidden].ls-battle-btn{display:none!important}
-#teacherBadge{display:inline-block;margin-left:8px;padding:1px 10px;border:1px solid #d9b14a;border-radius:9px;background:#3a1620;color:#ffe3a0;font-size:14px;letter-spacing:.1em;text-indent:0;vertical-align:middle}
-#teacherBadge[hidden]{display:none}
-#teacherPanel{background:rgba(3,4,14,.72)}
-.teacher-card{width:min(560px,94vw)}
-#teacherLogin label{display:block;margin:6px 0 8px;font-size:17px}
-#teacherPw{width:100%;box-sizing:border-box;min-height:48px;font-size:22px;letter-spacing:.12em;text-align:center;background:#0a0c1c!important;color:#fff3cf}
-.teacher-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-#teacherInfo{margin:0 0 8px;color:var(--gold2);font-size:16px;text-align:center}
-#teacherZone section{display:grid;grid-template-columns:172px 1fr;gap:12px;align-items:center;margin-top:8px}
-#teacherZone section p{margin:0;font-size:15px;line-height:1.45}
-#teacherZone .danger{background:linear-gradient(180deg,#8f2a3c,#5a1424)!important;color:#ffeccd!important}
-#btnTrial[aria-pressed="true"]{color:#ffe9a8;box-shadow:0 0 0 2px #d9b14a inset}
-.teacher-pages{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:12px;padding-top:8px;border-top:1px solid rgba(201,162,39,.45);font-size:15px}
-.teacher-pages span{color:var(--gold2)}.teacher-pages a{color:#f3e3b8;padding:6px 0}
-#teacherStatus{margin:8px 0 0;min-height:1.4em;text-align:center;color:#ffd08a;font-size:15.5px}
-#teacherStatus:empty{display:none}
 .gear-relic .gear-lv{flex-wrap:wrap}
 #equip .gear-lv .up{flex:1 1 auto;padding:0 8px;letter-spacing:0;white-space:nowrap}.gear-lv .up::before{content:none}
-#teacherZone section p{text-align:left}
-@media(max-height:520px){
- .teacher-card{width:min(640px,94vw)}
- #teacherZone{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}
- #teacherZone>:not(section){grid-column:1/-1}
- #teacherInfo{margin:0}
- #teacherZone section{grid-template-columns:126px 1fr;gap:8px;margin:0}
- #teacherZone section p{font-size:13px;line-height:1.35}
- .teacher-pages{margin-top:2px;padding-top:4px;gap:0 12px;font-size:14.5px}
- .teacher-row{margin-top:4px}
-}
-.teacher-pw{display:grid;grid-template-columns:1fr auto;gap:8px}
-#teacherPwShow{width:auto;min-width:72px}
-#teacherPwShow[aria-pressed="true"]{color:#ffe9a8;box-shadow:0 0 0 2px #d9b14a inset}
-#teacherPw::selection{background:#d9b14a;color:#14100a}
 .slot-card{width:min(860px,95vw)}
 .slot-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0 10px}
 .slot-list .slot{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center;min-height:54px;margin:0;padding:4px 10px;white-space:normal;text-align:left;letter-spacing:0;font-size:15.5px;line-height:1.35}
@@ -250,32 +218,7 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 }
 .slot-card #slotClose{position:sticky;bottom:0;z-index:1}
 
-/* v71 教師專區的關卡開關：一列一班，亮起來的是已開放 */
-.gate-box ul{grid-column:1/-1;list-style:none;margin:4px 0 0;padding:0;max-height:150px;overflow:auto;font-size:14.5px}
-.gate-box li{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;padding:3px 0}
-.gate-box li b{min-width:4.6em;color:var(--gold2)}
-.gate-box li span{padding:1px 7px;border:1px solid #56618f;border-radius:4px;color:#98a2c9}
-.gate-box li span.is-open{border-color:#d9b14a;color:#1a1230;background:#e9c766}
-.gate-box a{color:#f3e3b8}
-.gate-box .is-error{color:#ff9ca8;font-weight:700}
-#btnGates{letter-spacing:.02em}
-/* 矮螢幕：一班一行、班級多就在清單裡捲動；最下面的按鈕固定看得到 */
-@media(max-height:520px){
- #teacherZone .gate-box{grid-column:1/-1}
- .gate-box ul{max-height:54px}.gate-box li{gap:2px 6px;font-size:13.5px;padding:2px 0}.gate-box li b{min-width:5em}.gate-box li span{padding:0 7px}
- .teacher-card{padding:5px 16px 7px}.teacher-card h2{margin:0;font-size:19px;line-height:1.3}
- #teacherInfo{font-size:14.5px;line-height:1.3}#teacherZone button{min-height:44px;margin:0;padding-top:4px;padding-bottom:4px}
- #teacherZone .teacher-row{margin-top:0}
- #teacherZone{gap:5px 16px}
- #teacherZone>.teacher-pages{grid-column:auto;align-content:center;margin:0;padding:0;border:0;gap:0 7px;font-size:13px}.teacher-pages span{width:100%}.teacher-pages a{padding:3px 0}
-}
-#teacherZone .teacher-row{grid-template-columns:repeat(3,minmax(0,1fr))} /* 投入狀況、關閉、離開：班級再多也看得到 */
-#teacherZone .teacher-row button{padding-left:4px;padding-right:4px;letter-spacing:0}
-#teacherZone .teacher-row{position:sticky;bottom:0;z-index:1;background:#0c1134}
-
-.hud-ico.needs-save::after{content:"";position:absolute;top:0;right:2px;width:12px;height:12px;border-radius:50%;background:#c22a3f;border:1px solid #ffd9a0}
-.help-save{margin:0 0 10px;padding:7px 12px;border:1px solid #d9b14a;border-radius:6px;background:rgba(217,177,74,.14);text-align:left}
-/* v71 主選單：只留開始與讀取兩件事；說明、安裝、設定在右上角小圖示，教師入口是右下角的鑰匙 */
+/* v71 主選單：只留開始與讀取兩件事；Google 登入、全螢幕、安裝、設定在右上角小圖示 */
 .title-main{display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.5dvh,12px);width:min(100%,620px);max-width:100%;margin:clamp(6px,1.6dvh,14px) auto 0}
 .title-main button{display:grid;gap:1px;justify-items:center;align-content:center;width:min(360px,80vw);max-width:100%;margin:0;min-height:clamp(54px,12.5dvh,76px);padding:4px 16px;line-height:1.2}
 .title-main b{font-size:clamp(20px,4.8dvh,27px);letter-spacing:.32em;text-indent:.32em;font-weight:700}
@@ -289,12 +232,8 @@ body:not([data-role="teacher"]) .teacher-only{display:none!important}
 .google-ico svg{width:17px;height:17px}.google-ico.on::after{content:"";position:absolute;right:1px;bottom:1px;width:10px;height:10px;border-radius:50%;background:#5fd08a;box-shadow:0 0 0 2px #0c1220}.google-ico.warn::after{background:#f0a63c}.google-ico{position:relative}
 .tool-ico svg{width:19px;height:19px}.tool-ico.hidden{display:none!important}
 @media(pointer:coarse){.title-tools{right:calc(64px + env(safe-area-inset-right))}.tool-ico,.gear-ico{width:44px;height:44px;border-radius:50%}.tool-fs{display:none!important}}
-.key-ico{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;display:grid;place-items:center;width:44px;height:44px;min-height:0;margin:0;padding:0;background:none!important;border:0!important;box-shadow:none!important;color:#e9d7a4;opacity:.32}
 /* 小版號：副標右下、遊戲選單標題旁 */
 .ver-tag{font-size:13px;font-weight:400;letter-spacing:.04em;color:#cfd6ee;opacity:.6;pointer-events:none}
 #scr-title .title-chapter>.ver-tag{position:absolute;left:calc(100% + 4px);bottom:-2px;margin:0;white-space:nowrap;text-indent:0;letter-spacing:.04em;line-height:1;font-size:clamp(11px,2.1dvh,13px);text-shadow:0 1px 3px #000}
-.key-ico::before,.key-ico::after,.title-back::before,.title-back::after{content:none!important}
-.key-ico:not(:focus-visible),.title-main .title-back:not(:focus-visible){outline:0!important}
-.key-ico svg{width:22px;height:22px}
-.key-ico:hover,.key-ico:focus-visible{opacity:.85}
-.key-ico[aria-pressed="true"]{opacity:1;color:#ffd76a}
+.title-main .title-back::before,.title-main .title-back::after{content:none!important}
+.title-main .title-back:not(:focus-visible){outline:0!important}

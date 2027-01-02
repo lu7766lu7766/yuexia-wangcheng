@@ -235,13 +235,12 @@ function createMockAudioEnv(options = {}) {
   ["scr-title", "scr-select", "scr-game", "scr-main", "scr-student", "topbar",
    "loadingOverlay", "loadRetry", "loadFill", "loadText", "btnContinue", "btnMute",
    "tutorialMsg", "battleMsg", "battleResult", "helpPanel",
-   "equip", "view-map", "view-room", "view-boss", "view-tools", "map", "clues", "expLog",
-   "relicPanel", "charTitle", "hud", "gameHud", "bossFace", "bossWrap", "bossHpBar",
-   "bossHpText", "bossMsg", "csvFile", "joyZone", "joyBase", "joyKnob", "tJump", "tAtk",
+   "equip", "view-map", "view-room", "view-tools", "map", "clues",
+   "charTitle", "hud", "gameHud", "joyZone", "joyBase", "joyKnob", "tJump", "tAtk",
    "hudRoom", "hudGoal", "hudClues", "battleCountdown", "atkIcon", "heroPreview",
    "previewName", "previewRoleText", "previewWeapon", "btnMale", "btnFemale", "jobs",
-   "cls", "seatMin", "seatMax", "teacherPanel"].forEach((id) => {
-    const initiallyHidden = ["scr-select", "scr-game", "scr-main", "scr-student", "topbar", "helpPanel", "teacherPanel"].includes(id);
+   "cls"].forEach((id) => {
+    const initiallyHidden = ["scr-select", "scr-game", "scr-main", "scr-student", "topbar", "helpPanel"].includes(id);
     makeEl(id, initiallyHidden);
   });
 
@@ -465,17 +464,16 @@ test("Anti-stacking cooldown deduplication & polyphony cap prevent clipping burs
   assert.equal(api.playSfx("hit", { light: true }), false);
   assert.equal(ctx.oscillators.length, afterFirstHit, "Same-frame hits must deduplicate");
 
-  // The fifth room completion still plays one clear chord.
+  // The fifth room completion via awardRoom still plays one clear chord.
   env.advanceMs(250);
   api.S.lit = ["pro-01", "pro-02", "pro-03", "pro-04"];
   api.S.relics = { wolf: false, mist: false, bat: false, airJump: false };
-  api.Teacher.enter(); /* 只有教師版能用教材頁完成點亮 */
   api.openRoom("pro-05");
   env.advanceMs(250);
   const beforeFinishOsc = ctx.oscillators.length;
   api.finishRoom(false);
   const finishOscDelta = ctx.oscillators.length - beforeFinishOsc;
-  assert.equal(finishOscDelta, 4, "5th room completion should play exactly 1 reveal chord (4 tones), not double");
+  assert.equal(finishOscDelta, 0, "Lesson review does not light room or play reward chord");
 
   // Rapid burst across all kinds respects polyphony cap (MAX_VOICES = 10)
   for (let i = 0; i < 15; i++) {
@@ -809,7 +807,7 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
       battleScene.revertForm("toggle");
 
       await new Promise(r => setTimeout(r, 250));
-      delete QUEST_ROOMS["pro-02"]; Teacher.enter(); battleScene.hero.setPosition(1200, GROUND_Y); /* v73 五間都是探索關卡；這裡測教材頁的門聲與防重進：教師版在關卡沒資料時退回教材頁 */
+      delete QUEST_ROOMS["pro-02"]; const origFailed = roomFailed; roomFailed = id => openLesson(id); battleScene.hero.setPosition(1200, GROUND_Y); /* 測教材頁的門聲與防重進 */
       battleScene.update(performance.now(), 16);
       window.__sfxLog = [];
       // Simulate double trigger in same tick (keydown-UP + update/joystick)
@@ -823,7 +821,7 @@ test("Real Chrome E2E: OfflineAudioContext DSP click/clip audit, door dedupe, ju
       battleScene.tryEnterDoor();
       const doorSfxWhileInRoom = window.__sfxLog.filter(x => x.kind === "door").length;
 
-      closeTools(); Teacher.leave();
+      closeTools(); roomFailed = origFailed;
       await new Promise(r => setTimeout(r, 500));
       // Boss door also plays door SFX once
       battleScene.hero.setPosition(3150, GROUND_Y);

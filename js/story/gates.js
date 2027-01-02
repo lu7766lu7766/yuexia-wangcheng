@@ -1,7 +1,7 @@
 "use strict";
 /* v71 關卡開關：老師在試算表的「關卡開關」分頁打勾，每一列一個班、每一欄一關；遊戲只讀不寫，也不送出任何學生資料。
    讀不到有效資料時沿用上次有效的表；若只有能辨識班級的個別列有問題，其他列即時套用。
-   沒有上次的內容就暫時開放，原因寫在教師專區。 */
+   沒有上次的內容就暫時開放，原因寫在老師面板。 */
 const GATE_SHEET="13NWYtA8Q-Bs7eO6dGXVsHPcdPT3KjgS0V62-oA36uo4",GATE_TAB="關卡開關",GATE_STORE="wangcheng-gates";
 const GATE_COLUMNS={"城門":"pro-01","信使大廳":"pro-02","地圖室":"pro-03","分揀室":"pro-04","回信室":"pro-05","Boss":"boss"};
 /* v90 第 1 章的欄：老師還沒加這一欄時不算錯，整張表照讀（開不開放由 Castle.stageStatus 決定） */
@@ -63,10 +63,10 @@ const Gates={
    finally{clearTimeout(timer);this.busy=null}
    gatesChanged();
   })()},
- /* 關著就回傳原因，開著回傳空字串。老師、已經點亮的、這次已經進去的都不擋 */
+ /* 關著就回傳原因，開著回傳空字串。測試模式、已經點亮的、這次已經進去的都不擋 */
  closed(id){
   const d=this.partial||this.data;
-  if(!d||Teacher.is()||(id==="boss"?S.boss<=0:S.lit.includes(id))||this.entered.has(S.cls+"/"+id))return "";
+  if(!d||Teacher.trial()||(id==="boss"?S.boss<=0:S.lit.includes(id))||this.entered.has(S.cls+"/"+id))return "";
   const cls=gateClass(S.cls)||S.cls;
   if(!Object.hasOwn(d.classes,cls))return "老師還沒開放給「"+cls+"」班，班級選對了嗎？";
   const open=d.classes[cls];return !open||open.includes(id)?"":"老師還沒開放這一關";},
@@ -77,10 +77,10 @@ function gatesChanged(){
  battleScene?.syncDoors?.();battleScene?.quest?.syncFogWalls?.();battleScene?.quest?.syncGates?.();renderMap();renderGates();
  if(Gates.note&&roomUnlock(Gates.note.id).open){for(const id of ["tutorialMsg","courseMsg"])if($(id).textContent===Gates.note.text)$(id).textContent="";Gates.note=null}
 }
-/* 教師專區：看得到每一班現在開了哪幾關；要改就到試算表打勾 */
+/* 老師面板：看得到每一班現在開了哪幾關；要改就到試算表打勾 */
 function renderGates(){
  const box=$("gateInfo");if(!box||!Teacher.is())return;
- const d=Gates.partial||Gates.data,has=n=>!GATE_OPTIONAL[n]||!!d?.columns?.includes(n),trial=typeof TRIAL!=="undefined"&&TRIAL.on;
+ const d=Gates.partial||Gates.data,has=n=>!GATE_OPTIONAL[n]||!!d?.columns?.includes(n),trial=Teacher.trial();
  const names=Object.entries({...GATE_COLUMNS,...GATE_OPTIONAL}).filter(([n])=>has(n)),unbuilt=Object.keys(GATE_OPTIONAL).filter(n=>!has(n));
  $("gateList").innerHTML=!d?"":Object.entries(d.classes).map(([cls,open])=>`<li><b>${htmlText(cls)} 班</b>${names.map(([n,id])=>`<span class="${!open||open.includes(id)?"is-open":""}">${n}</span>`).join("")}</li>`).join("");
  const wrong=Gates.error?"「"+GATE_TAB+"」分頁"+Gates.error+"。":Gates.failed?"現在連不上試算表。":"";
@@ -88,7 +88,7 @@ function renderGates(){
  box.textContent=wrong?wrong+(Gates.partial?"有問題的班級沿用上次，沒有紀錄就先全開；其他班級已更新。":d?"沿用上次讀到的內容。":"先全部開放。"):d?"":"試算表的「"+GATE_TAB+"」分頁還沒填班級，目前每一關都開放。";
  if(d)box.textContent+="亮起來的是已開放，"+slotTime(d.at)+" 讀取。"+(unbuilt.length?"第 1 章的欄"+(unbuilt.length<4?"缺 "+unbuilt.length+" 欄":"還沒建")+(trial?"（測試期間算開放）。":"（算沒開放）。"):"");
 }
-async function reloadGates(){const b=$("btnGates");b.disabled=true;$("gateInfo").textContent="讀取中…";await Gates.refresh(0);b.disabled=false;renderGates()}
+async function reloadGates(){const b=$("btnGates");if(!b)return;b.disabled=true;$("gateInfo").textContent="讀取中…";await Gates.refresh(0);b.disabled=false;renderGates()}
 addEventListener("load",()=>{Gates.restore();gatesChanged();Gates.refresh();
  setInterval(()=>{if(!document.hidden)Gates.refresh()},180000)});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)Gates.refresh()});

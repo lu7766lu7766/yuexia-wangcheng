@@ -3,7 +3,7 @@
 "use strict";
 const GAME_VERSION="98.3";
 for(const el of document.querySelectorAll("[data-version]"))el.textContent="v"+GAME_VERSION; /* 主選單角落、遊戲選單標題旁 */
-/* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/命運骰/EXP/Boss/學生模式/CSV）＋ Phaser ARPG 戰鬥 */
+/* 《雲城協奏曲》DOM 課程層（選角/地圖/房間/Boss/學生模式）＋ Phaser ARPG 戰鬥 */
 const SVG_JOB={
 builder:`<svg viewBox="0 0 120 130"><path d="M60 8 L92 22 V58 C92 88 78 108 60 122 C42 108 28 88 28 58 V22 Z" fill="#24306e" stroke="#f3d27a" stroke-width="4"/><path d="M60 18 V112 M36 34 H84" stroke="#c9a227" stroke-width="3"/><circle cx="60" cy="46" r="15" fill="#e8c39a"/><path d="M45 44 a15 15 0 0 1 30 0 l0-8 a15 12 0 0 0-30 0z" fill="#3a2a1a"/><path d="M86 96 L108 40 l7 3 L96 104z" fill="#cfd8ff"/><path d="M82 100 l14 8" stroke="#c9a227" stroke-width="6"/></svg>`,
 mechanic:`<svg viewBox="0 0 120 130"><g fill="#c9a227"><circle cx="60" cy="34" r="24"/><g><rect x="55" y="2" width="10" height="14"/><rect x="55" y="52" width="10" height="14"/><rect x="28" y="29" width="14" height="10"/><rect x="78" y="29" width="14" height="10"/><rect x="36" y="10" width="10" height="14" transform="rotate(-45 41 17)"/><rect x="74" y="10" width="10" height="14" transform="rotate(45 79 17)"/></g></g><circle cx="60" cy="34" r="13" fill="#10163c"/><circle cx="60" cy="34" r="8" fill="#7ab8ff"/><path d="M28 122 V78 C28 64 42 58 60 58 C78 58 92 64 92 78 V122 Z" fill="#1f4d7a" stroke="#f3d27a" stroke-width="3"/><path d="M38 84 h44 M38 98 h44" stroke="#7ab8ff" stroke-width="4"/></svg>`,
@@ -44,11 +44,11 @@ const RELICS={
   {entry:10,riseDrain:20,glideDrain:8,cap:300,riseSpeed:300,speedMul:1.25,desc:"自由飛行，比走路快四分之一。變身 10 魔，往上飛每秒 20、平飛 8"},
   {entry:10,riseDrain:16,glideDrain:6.5,cap:300,riseSpeed:330,speedMul:1.32,desc:"飛得更快更省。變身 10 魔，往上飛每秒 16、平飛 6.5"},
   {entry:8,riseDrain:13,glideDrain:5,cap:300,riseSpeed:360,speedMul:1.4,desc:"飛得最快最省。變身 8 魔，往上飛每秒 13、平飛 5"}]}};
-/* 教師測試開關；關卡開放仍讀 TRIAL.on。 */
-const AIR_JUMP={name:"月影之靴",trial:true};
-const TRIAL={on:true};
-const gearTrial=()=>TRIAL.on&&Teacher.is(); /* v78 學生版的裝備一律打到才有；測試期間「全部可換」只留在教師版 */
-{const saved=Teacher.savedTrial();if(saved!==null)TRIAL.on=AIR_JUMP.trial=saved} /* 教師專區切換過就照這台裝置記的 */
+/* 測試模式唯一判斷來源：Teacher.trial()（預設關，只有老師 Google 帳號登入後打開才算數）。
+   TRIAL.on、AIR_JUMP.trial 保留唯讀轉接，避免舊測試誤讀不同來源。 */
+const AIR_JUMP={name:"月影之靴",get trial(){return Teacher.trial()}};
+const TRIAL={get on(){return Teacher.trial()}};
+const gearTrial=()=>Teacher.trial();
 /* ===== v65 紙娃娃裝備：清單與純邏輯在 gear.js，這裡接上存檔。每班一份 S.loot＝{own 打到的, wear 各部位穿的, scraps 鍛造碎片, …} ===== */
 function gearOwned(g){
  if(!g)return false;
@@ -85,7 +85,7 @@ const abilityName=key=>key==="airJump"?AIR_JUMP.name:RELICS[key]?.name;
 const emptyAbilities=()=>({wolf:false,mist:false,bat:false,airJump:false});
 function abilityOwned(key,c=S){return ABILITY_KEYS.includes(key)&&c?.relics?.[key]===true}
 function abilityAvailable(key,c=S){
- return abilityOwned(key,c)||Teacher.is()&&ABILITY_KEYS.includes(key)&&(key==="airJump"?AIR_JUMP.trial:TRIAL.on)
+ return abilityOwned(key,c)||Teacher.trial()&&ABILITY_KEYS.includes(key)
 }
 function relicUnlocked(key){return Object.hasOwn(RELICS,key)&&abilityAvailable(key)}
 function airJumpEarned(){return abilityOwned("airJump")}
@@ -132,10 +132,10 @@ function migrateAbilities(c,legacy=c){
 }
 
 function abilityStatus(key){
- return abilityOwned(key)?"已取得":abilityAvailable(key)?"教師試用":"還沒拿到"
+ return abilityOwned(key)?"已取得":abilityAvailable(key)?"測試試用":"還沒拿到"
 }
 function refreshAbilityUI(){
- updateSkillUI();renderKeyHints();renderRelicPanel();showMainEquipRefresh();refreshChar();
+ updateSkillUI();renderKeyHints();showMainEquipRefresh();refreshChar();
 }
 function reconcileAbilities(notifyRoom=true){
  const key=FORM_RELIC[battleScene?.form];
@@ -221,7 +221,7 @@ function relicStats(key){
  const o={...st};for(const f of ["entry","drain","riseDrain","glideDrain"])if(o[f])o[f]=f==="entry"?Math.round(o[f]*k):o[f]*k;return o}
 function formStats(form){const k=FORM_RELIC[form];return k?relicStats(k):null}
 function grantMoonShards(n,why,announce=true){
- if(!n)return;S.moonShards=(S.moonShards||0)+n;save();renderRelicPanel();
+ if(!n)return;S.moonShards=(S.moonShards||0)+n;save();
  if(announce)setMsg("取得月光碎片 ×"+n+"（"+why+"），目前 "+S.moonShards+" 枚；3 枚可升一階遺物。")}
 function isRecord(value){return value!==null&&typeof value==="object"&&!Array.isArray(value)}
 let S;
@@ -466,7 +466,7 @@ function refreshTitle(){const n=readSlots().filter(Boolean).length,back=$("btnCo
  back.hidden=!hasLive()&&!auto;back.textContent=hasLive()?`回到剛才的冒險（${S.lit.length}/5 房）`:auto?`接著上次的冒險：${slotLine(auto)}`:"";
  const loc=$("resumeLocation"),source=hasLive()?S:auto?.data;
  loc.textContent=[journalLocationText(source),source?.fromPass?"由密語恢復":""].filter(Boolean).join("・");loc.hidden=!loc.textContent;
- $("btnLoad").disabled=false;$("loadNote").textContent=n||auto?`讀取紀錄（${n}/${SLOT_COUNT}${n?"":"・有自動存檔"}）`:"讀取紀錄";renderTeacher()}
+ $("btnLoad").disabled=false;$("loadNote").textContent=n||auto?`讀取紀錄（${n}/${SLOT_COUNT}${n?"":"・有自動存檔"}）`:"讀取紀錄"}
 const SCREENS=["scr-title","scr-select","scr-game","scr-main","scr-student"];
 function showScreen(id){SCREENS.forEach(s=>$(s).classList.toggle("hidden",s!==id))}
 function showTitle(){setBg("title");showScreen("scr-title");$("topbar").classList.add("hidden");refreshTitle()}

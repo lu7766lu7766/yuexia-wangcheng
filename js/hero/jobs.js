@@ -1,6 +1,6 @@
 /* 換職業：在歇腳間的月光泉隨時可以換，不必先打贏守衛（使用者 2026-12-30 決定）。換之前把三個職業的武器與數值擺在一起比。
    S.jobPass 是舊版「打贏才有一次機會」的紀錄，只為了舊存檔與旅誌密語照樣讀寫而留著，不再影響能不能換。 */
-function canSwapJob(){return Teacher.is()||atSpring()}
+function canSwapJob(){return Teacher.trial()||atSpring()}
 /* 這個職業現在拿得出什麼：best＝最稀有的那把；use＝換過去會拿的（換過武器就尊重原本的選擇） */
 function jobKit(job){
  const all=GEAR.filter(g=>g.slot==="weapon"&&g.job===job),own=all.filter(gearOwned);

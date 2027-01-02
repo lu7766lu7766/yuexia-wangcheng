@@ -14,8 +14,7 @@ const MenuNav=(()=>{
  }
  const busy=t=>t?.matches?.('input:not([type=range]):not([type=radio]):not([type=checkbox]),select,textarea,[contenteditable]')||document.querySelector(".key-slot.capturing");
  function pick(root,from,[dx,dy]){
-  /* 教師入口要隱蔽：方向鍵不會走到，用點的或 Tab */
-  const items=[...root.querySelectorAll(ITEM)].filter(e=>e!==from&&e.id!=="btnTeacher"&&e.tabIndex>=0&&seen(e)),a=from.getBoundingClientRect();
+  const items=[...root.querySelectorAll(ITEM)].filter(e=>e!==from&&e.tabIndex>=0&&seen(e)),a=from.getBoundingClientRect();
   const ax=a.left+a.width/2,ay=a.top+a.height/2;let best=null,score=1e9,back=null,far=1e9;
   for(const e of items){
    const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
@@ -44,13 +43,13 @@ const MenuNav=(()=>{
  return {scope,pick};
 })();
 
-/* v97 暫停選單一排只放一個，放不下的收到第二層：main 第一層、sys 系統、class 課堂工具（老師）。
+/* v97 暫停選單一排只放一個，放不下的收到第二層：main 第一層、sys 系統。
    樣式在 css/menu-v97.css；這裡只換頁、數出目前看得見幾項，讓斜排的間距跟著項數走。 */
 function menuPage(page,focus=true){
  const nav=$("menuNav");if(!nav)return;
- const from=nav.dataset.page;nav.dataset.page=page;menuPage.lay();
+ nav.dataset.page=page;menuPage.lay();
  if(!focus)return;
- const entry=page==="main"?$(from==="class"?"menuTeach":"menuSystem"):nav.querySelector(page==="sys"?".menu-sys":".menu-class");
+ const entry=page==="main"?$("menuSystem"):nav.querySelector(".menu-sys");
  (page==="main"?entry:[...entry.querySelectorAll("button")].find(b=>b.getClientRects().length))?.focus({preventScroll:true});
 }
 menuPage.lay=()=>{

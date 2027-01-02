@@ -687,7 +687,7 @@ const CastleMap=(()=>{
       const done=claimed.has(p.chapter+":"+at),ready=p.claimable.includes(+at);
       return `<li data-milestone="${at}" class="${done?"is-done":ready?"is-ready":""}"><img src="${gearIcon(g)}" alt=""><span><b>${at}%</b>${esc(g.name)}</span>${done?"<em>已領取</em>":ready?`<button type="button" class="primary" data-claim="${at}">領取</button>`:"<em>未達成</em>"}</li>`;
     }).join("");
-    const lit=Teacher.is()?[]:ROOMS.filter(r=>S.lit.includes(r.id));
+    const lit=ROOMS.filter(r=>S.lit.includes(r.id));
     return `<p class="cm-total">本章已探索 <b>${p.explored}</b>／${p.total} 間<span>${p.pct}%</span></p>
       <div class="cm-bar" role="progressbar" aria-label="本章探索度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}"><i style="width:${p.pct}%"></i></div>
       <ul class="cm-zones">${zones}</ul>
@@ -709,15 +709,13 @@ const CastleMap=(()=>{
     return true;
   }
 
-  /* 地圖頁的內容：開著大地圖時換成全圖（老師另外保留直達房間的卡片） */
+  /* 地圖頁的內容：開著大地圖時換成全圖 */
   function render(){
     const on=active();
     document.body.classList.toggle("castle-map",on);
     if(!build())return;
-    const teacher=Teacher.is();
     ui.wrap.classList.toggle("hidden",!on);
     $("view-map").classList.toggle("cm-on",on);
-    $("view-map").classList.toggle("cm-teacher",on&&teacher);
     $("cmNotes").hidden=!on;$("cmClose").hidden=!on;$("cmBoss").hidden=!on||!roomUnlock("boss").open;
     if(!on||!visible())return;
     view.model=model();

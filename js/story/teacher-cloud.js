@@ -10,7 +10,7 @@ const TeacherCloud=(()=>{
  const messages={offline:"這次連不上，請確認網路再試。",quota:"今天的讀取額度用完了，請明天再試。",
   auth:"登入過期了，請重新登入。",denied:"這個帳號看不到學生資料",storage:"這台的空間不足，沒辦法登入。",
   other:"這次讀不到學生資料，請稍後再試。"};
- const panel=()=>$("teacherPanel"),card=()=>$("teacherCloudCard"),body=()=>$("teacherCloudBody");
+ const panel=()=>$("cloudPanel"),card=()=>$("teacherCloudCard"),body=()=>$("teacherCloudBody");
  let cache=null,owner="",inFlight=null,issue="",view=0;
  let cls="",sort="seat",dir=1,archived=false,display=[],archiveDownloads=null;
  const savedDate=()=>{
@@ -31,7 +31,7 @@ const TeacherCloud=(()=>{
  function mount(){
   if(card())return;
   panel().insertAdjacentHTML("beforeend",`<div class="help-card menu-card teacher-cloud-card hidden" id="teacherCloudCard">
-   <header><h2 id="teacherCloudTitle">學生投入狀況</h2>${btn("back","返回教師專區")}</header>
+   <header><h2 id="teacherCloudTitle">學生投入狀況</h2>${btn("back","返回")}</header>
    <div id="teacherCloudBody"></div>
   </div>`);
   card().addEventListener("click",action);
@@ -42,7 +42,7 @@ const TeacherCloud=(()=>{
  }
  function open(){
   mount();
-  panel().querySelector(".teacher-card").classList.add("hidden");
+  panel().querySelector(".cloud-card").classList.add("hidden");
   card().classList.remove("hidden");panel().setAttribute("aria-labelledby","teacherCloudTitle");
   card().querySelector('[data-cloud-act="back"]').focus({preventScroll:true});
   issue=""; /* 上次沒讀成的（例如剛在主控台設好老師）：重新打開就再試 */
@@ -52,8 +52,8 @@ const TeacherCloud=(()=>{
   view++;
   if(!card())return;
   card().classList.add("hidden");body().replaceChildren();display=[];archiveDownloads=null;
-  panel().querySelector(".teacher-card").classList.remove("hidden");
-  panel().setAttribute("aria-labelledby","teacherTitle");
+  panel().querySelector(".cloud-card").classList.remove("hidden");
+  panel().setAttribute("aria-labelledby","cloudTitle");
  }
  function draw(html){body().innerHTML=html;body().scrollTop=0}
  function signIn(text="請用老師的 Google 帳號登入。"){
@@ -194,7 +194,7 @@ const TeacherCloud=(()=>{
   const el=event.target.closest("button[data-cloud-act]");
   if(!el)return;
   const key=el.dataset.cloudAct;
-  if(key==="back"){close();$("btnTeacherCloud").focus({preventScroll:true});return}
+  if(key==="back"){close();$("btnTeacherCloud")?.focus({preventScroll:true});return}
   if(key==="login"){login();return}
   if(key==="retry"||key==="refresh"){load(true);return}
   if(!cache)return;

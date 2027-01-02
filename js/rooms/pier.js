@@ -57,7 +57,7 @@
   }
   const WAIT="先往右，城門在等你。";
   /* v94 城門開著、還沒打贏第一次：船先不開，免得新生一下船就跳過城門 */
-  const boatReady=()=>!!Teacher.is?.()||S.lit.includes("pro-01")||!Castle.gateStatus("pro-01").open;
+  const boatReady=()=>Teacher.trial()||S.lit.includes("pro-01")||!Castle.gateStatus("pro-01").open;
   const board=()=>"要去主幹大廳，站到右邊的船上"+useHint()+"就開船。";
   Object.assign(ZONE_PARTS,{
     ferryman(room,d){

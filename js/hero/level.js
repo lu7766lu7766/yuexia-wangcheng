@@ -49,7 +49,7 @@ const ELITES={
 const ELITE_RULE={size:1.32,leash:300,door:100,slash:140,slashHigh:74,dash:320,dashSpeed:620,dashHigh:74,dive:240,diveHalf:78,diveHigh:70,lock:200,bolt:230,mana:4};
 /* ---- 接上存檔 ---- */
 /* 測試期間可直接切等級試用（另外存，不改真正練到的等級） */
-function trialHeroLv(){return TRIAL.on&&HERO_LEVEL.trial.includes(S.trialHeroLv)?S.trialHeroLv:0}
+function trialHeroLv(){return Teacher.trial()&&HERO_LEVEL.trial.includes(S.trialHeroLv)?S.trialHeroLv:0}
 function heroLv(){return trialHeroLv()||S.hero.lv}
 /* 還沒打贏守衛的各區：機關解開幾間、總共幾間 */
 function capZones(){
