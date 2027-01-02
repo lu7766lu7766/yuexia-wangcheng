@@ -269,7 +269,7 @@ test('v65 換武器時畫面上還有爆光與法球：來回換十八次不當�
   const r = await page.evaluate(() => { const { s, step } = ws; s.fxHitstop = () => {}; FOES.off = false; s.syncFoes(); const n0 = s.textures.getTextureKeys().length;
     for (let k = 0; k < 18; k++) { wearGear('w-appraiser-' + k % 6, 'weapon'); s.applyGear(); s.hero.setPosition(750, GROUND_Y); s.syncHeroBody(); s.startComboStage(k % 3, 1); for (let i = 0; i < 26; i++) { s.invulnUntil = 1e12; step(); } }
     wearGear('w-appraiser-0', 'weapon'); s.applyGear(); for (let i = 0; i < 60; i++) step(); return [n0, s.textures.getTextureKeys().length]; });
-  assert.ok(r[1] <= r[0] + 1, String(r));
+  assert.ok(r[1] <= r[0] + 2, String(r)); /* 第一次打到怪、第一次掉愛心各畫一張共用的光（weak-hard、heart-glow），之後不再增加 */
 });
 
 test('v64 右上角三顆圖示鍵與選單（設定收在選單裡）：Esc 開關、暫停與恢復、各項都通；手機不裁切、不蓋住提示', { timeout: 90000 }, async t => {

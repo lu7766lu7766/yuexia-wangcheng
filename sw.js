@@ -260,7 +260,7 @@ const PRECACHE = [
   "assets/hd94/props/moon.webp",
   "assets/hd94/ui/menu-castle.webp",
   "assets/hd97/ui/select-hall.webp",
-  "assets/hd13/floor-hd.webp",
+  "assets/hd98/floor/floor-stone.webp",
   "assets/hd98/floor/floor-edge.webp",
   "assets/hd98/item/heart.webp",
   "assets/hd13/ui-stone.webp",
