@@ -232,6 +232,7 @@ function scramble() {
     else if (o.type === 'boards') { o.broken = true; moved++; }
     else if (o.type === 'lift' && o.locked === null && !o.def.cycle) { o.start(30); moved++; }
     else if (o.type === 'span') { o.extend(30); moved++; }
+    else if (o.type === 'bird-mail') { const posts = q.things.filter(p => p.type === 'bird-post'); if (posts.length > 1) { o.receive(posts[0].id, posts[0].def.x, 300, 'white'); moved++; } } /* 收到一封、還差一封；只有一座鳥架的收到就解開了，沒有半途 */
   }
   return moved ? 'live' : 'none';
 }
@@ -245,7 +246,7 @@ const layoutNow = () => {
   if (q.puzzle) { const o = { ...q.puzzle.host.logic.save(q.puzzle.host.state) }; for (const k of ['ws', 'fh', 'position', 'p', 'z']) delete o[k]; return JSON.stringify(o); }
   if (boardPart) { const st = (boardPart.board || boardPart).state; return JSON.stringify([Object.entries(st.at).sort(), Object.keys(st.on).filter(k => st.on[k]).sort()]); }
   if (q.stack) return JSON.stringify([Object.entries(q.stack.state.at).sort(), Object.keys(q.stack.state.on).sort()]);
-  return JSON.stringify(q.things.map(o => [o.id, o.index, o.full, o.slot, o.broken, o.on, o.target]));
+  return JSON.stringify(q.things.map(o => [o.id, o.index, o.full, o.slot, o.broken, o.on, o.target, o.type === 'bird-mail' && q.things.filter(p => p.type === 'bird-post').map(p => [o.slotLit(p.id), o.stepOut(p.id)])]));
 };
 
 /* 重置之後盤面照邏輯模組還解得出來；城門那幾房沒有邏輯模組，靠「跟剛進房一樣」把關（各區自己的正解走法另有測試） */

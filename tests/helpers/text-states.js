@@ -17,7 +17,7 @@ module.exports = page => page.evaluate(() => {
     get gateOpen() { return bool('gateOpen'); }, get ambushOn() { return bool('ambushOn'); }, get up() { return bool('up'); },
     zoneId: 'z', s: { hero: { get x() { return ask('hero.x', [0, 991, 1699, 1700, 1936, 2479, 2501, 2651, 3000]); } } },
     done: f => bool('done:' + f), routeDone: f => bool('route:' + f), opened: f => bool('opened:' + f), pickupGoal: () => '（拿能力）',
-    thing: id => ({ isOpen: () => bool('open:' + id) }), giant: { state: { on: { get latch_down() { return bool('latch_down'); } } } }
+    thing: id => ({ isOpen: () => bool('open:' + id), slotLit: k => bool('lit:' + id + ':' + k) }), giant: { state: { on: { get latch_down() { return bool('latch_down'); } } } }
   });
   function stub() {
     const keep = [window.zoneWorld, window.zonePeek, window.abilityAvailable, window.useHint, Castle.world, Castle.gateStatus, SortBelts.load, Ch1Route.passed, S, window.isDesktop, MapRosterUI.hasOpened];
