@@ -542,6 +542,16 @@ window.MapWorkspace=(api,stage)=>{
       if(fn){fn();return true}return false;
     },
     clear(){key=null;guide="";cancel()},
+    /* 點「檢查」裡的一項：畫面捲到出問題的地方，選到那一個。兩個舊工具開著、或跑圖房的怪和東西，照舊由它們接手（回傳 false） */
+    focus(issue){
+      if(!enabled()||M.isRun(api.room()))return false;
+      const item=M.culprit(getItems(env()).items,issue),b=item?.b,box=issue.box;
+      const x=Number.isFinite(issue.x)?issue.x:b&&(b.x1+b.x2)/2,y=box?(box.top+box.bottom)/2:b?(b.y1+b.y2)/2:undefined,c=stage.cam();
+      cancel();select(item||null);
+      if(Number.isFinite(x))stage.scrollTo(x-c.width/2,y===undefined?undefined:y-c.height/2);
+      feedback(issue.level==="red"?issue.text:"",issue.text);api.render();
+      return true;
+    },
     leaving(){viewBack=!playBack&&enabled()&&stage.held()?snapshot():null},
     entered(same){cache=null;hover=null;if(!same){key=null;guide="";inform("");$("zoom").textContent="100%"}else if(viewBack)restore(viewBack);viewBack=null},
     playing:()=>!!playBack

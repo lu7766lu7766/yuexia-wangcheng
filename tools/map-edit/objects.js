@@ -53,7 +53,7 @@ window.MapObjects=(()=>{
   };
   const WIDE=/^run-(spikes|crumble|mover)$/; /* 拉左右兩邊可以改寬度 */
   const label=t=>t.type==="edit-item"?EditLoot.ITEMS[t.item].name:t.type==="edit-gate"?gateName(t.id||"edit-gate-新")
-    :TRIGGER.test(t.type)?thingName(t.type)+(t.gate?" → "+gateName(t.gate):""):thingName(t.type,t.name);
+    :TRIGGER.test(t.type)?thingName(t.type)+(t.gate?" → "+gateName(t.gate):""):thingName(t.type,t.name,t);
   /* 移動台的另一頭 */
   const endBox=t=>{
     if(t.type!=="run-mover")return null;
@@ -200,7 +200,9 @@ window.MapObjects=(()=>{
           return {...t,x1,x2:x1+w};
         }
         const spec=MapEdits.spec(t.type),loose=/^(run-lamp|run-mover|run-crumble)$/.test(t.type)||t.name==="banner"||spec.hang;
-        const y=t.type==="edit-gate"||!spec.y?G:loose?limit(snap(want),sky(env.room),G):anchored(env,x,x+(t.x2-t.x1||0),want)??snap(want);
+        /* 腳下的石台不在房間資料裡（謎題盤面畫的）：左右搬就留在原本的高度，不要吸到地面 */
+        const own=!snap(dy)&&a.y<G&&!steps(env.room).some(p=>Math.abs(p.top-a.y)<4&&a.x>=p.x1-20&&a.x<=p.x2+20);
+        const y=own?a.y:t.type==="edit-gate"||!spec.y?G:loose?limit(snap(want),sky(env.room),G):anchored(env,x,x+(t.x2-t.x1||0),want)??snap(want);
         return MapEdits.shifted(t,x-a.x,y-a.y);
       },
       add(env,edits,g){
@@ -208,7 +210,7 @@ window.MapObjects=(()=>{
         edits.push({kind:"thing",op:"add",id,to:g});return "thing:"+id;
       },
       edit(env,edits,item,next){
-        let to=next&&MapEdits.anchor(next);
+        let to=next&&spotOf(next);
         if(next&&item.edit?.op==="add"&&next.floor!==undefined&&Object.hasOwn(item.edit.to,"floor"))to={...to,floor:next.floor};
         if(next&&item.edit?.op==="add"&&Object.hasOwn(item.edit.to,"hang"))to={...to,hang:next.y};
         /* 寬度、節奏、內容這些：新增的只寫這次改的；原有的寫「跟原本不同的全部」 */
@@ -262,7 +264,7 @@ window.MapObjects=(()=>{
       const why=MapLocked.thing(t,room);
       if(!why&&Number.isFinite(t.x??t.x1)){
         const src=MapEdits.source(t);
-        add("thing","thing:"+t.id,t,{id:t.id,type:t.type,t,edit:src?.edit,orig:src?.edit?.op==="add"?undefined:MapEdits.anchor(src?.orig||t),
+        add("thing","thing:"+t.id,t,{id:t.id,type:t.type,t,edit:src?.edit,orig:src?.edit?.op==="add"?undefined:spotOf(src?.orig||t),
           origin:src?.orig||t,end:endBox(t),at:src?.edit?.at||spotOf(t)});
         continue;
       }
@@ -321,6 +323,15 @@ window.MapObjects=(()=>{
     return {edits,key,error:(blocker||wall)?.text,
       warning:[warn?.text,MapEdits.spec(geo?.type)?.note,...found.filter(i=>/^(puzzle-retry|squad-entry)$/.test(i.code)).map(i=>i.text)].filter(Boolean).join(" ")};
   }
+  /* 一條檢查說的是哪一個物件：有寫代號、地形就照著找；怪和其他沒寫代號的，找同一個位置的那一個 */
+  function culprit(items,issue){
+    const near=i=>issue.x>=i.b.x1-4&&issue.x<=i.b.x2+4,y=issue.box?.bottom??issue.top;
+    if(issue.thing)return items.find(i=>i.kind==="thing"&&i.id===issue.thing);
+    if(issue.item)return items.find(i=>i.key===terrainKey(issue.item.kind,geometry(issue.item.kind,issue.item.geo)));
+    if(!Number.isFinite(issue.x))return undefined;
+    const mobs=/mob|squad/.test(issue.code),far=i=>(i.lock?1e4:0)+(Number.isFinite(y)?Math.abs(i.b.y2-y):0)+Math.abs((i.b.x1+i.b.x2)/2-issue.x);
+    return items.filter(i=>near(i)&&(i.lock?!mobs:i.kind===(mobs?"mob":"thing"))).sort((a,b)=>far(a)-far(b))[0]; /* 門這類搬不動的排後面 */
+  }
   /* 大件的框本來就可能超出房間：原有的東西只看中心 */
   const spotBox=t=>{const a=MapEdits.anchor(t);return {x1:t.x1??a.x-20,x2:t.x2??a.x+20,y1:a.y,y2:a.y}};
   function accepts(env,kind,g,opts){
@@ -344,5 +355,5 @@ window.MapObjects=(()=>{
     if(kind==="mob"&&g.some((m,i)=>g.slice(i+1).some(n=>Math.abs(m.x-n.x)<ENTRY_CALM.spread)))return "這裡太窄，放不下這麼多隻。";
     return "";
   }
-  return {G,STEP,snap,limit,width,sky,centre,has,steps,anchored,isRun,editable,crew,types,waves,items,trial,staged,accepts,buildThing,mobY,endBox,gates,gateName};
+  return {G,STEP,snap,limit,width,sky,centre,has,steps,anchored,isRun,editable,crew,types,waves,items,trial,staged,culprit,accepts,buildThing,mobY,endBox,gates,gateName};
 })();

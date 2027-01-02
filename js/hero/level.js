@@ -126,7 +126,7 @@ const LEVEL_SCENE={
     if(hide)return;
     const beat=this.fxReduced?.5:.5+.5*Math.sin(this.time.now/260);
     e.glow.setPosition(m.x,m.body.center.y).setAlpha(m.alpha*(.42+.16*beat));
-    e.ring.setPosition(m.x,GROUND_Y+3).setAlpha(m.alpha*(.55+.3*beat));
+    e.ring.setPosition(m.x,FoeLedge.floor(m)+3).setAlpha(m.alpha*(.55+.3*beat));
     e.label.setPosition(m.x,m.y-(m.getData("fly")?82:94)).setAlpha(m.alpha)},
   /* 收招：被打斷、倒下都走這裡 */
   endEliteAct(m,wait){
@@ -181,7 +181,7 @@ const LEVEL_SCENE={
     a.age+=dt;
     if(fly)m.setVelocity(0,0);else m.setVelocityX(0);
     if(a.stage==="rest"){if(!a.eased&&a.age>90){a.eased=true;this.foeAct?.(m,"rest")}if(a.age>=e.rest)this.endEliteAct(m,e.every);return}
-    const low=foot=>h.body.bottom>GROUND_Y-foot; /* 跳起來就躲得過 */
+    const floor=FoeLedge.floor(m),low=foot=>h.body.bottom>floor-foot&&(floor===GROUND_Y||h.body.bottom<floor+40); /* 跳起來就躲得過；站在石台上的打不到底下的人 */
     if(a.stage==="wind"){
       const open=a.age<e.wind-R.lock; /* 最後 0.2 秒方向與落點不再改 */
       if(open){a.dir=Math.sign(h.x-m.x)||a.dir;m.setFlipX(a.dir>0)}
@@ -194,8 +194,8 @@ const LEVEL_SCENE={
       a.age=0;a.x=m.x;a.y0=m.y;if(!this.foeAct?.(m,"go"))m.anims.timeScale=1.5;m.setData("telegraphUntil",0);m.clearTint();
       if(e.move==="slash"){
         const x=m.x+a.dir*78;
-        this.fxDust(x,GROUND_Y+2,1.5,.8);this.fxShake(130,.005);playCue("foe-blade");
-        this.fxBurst(x,GROUND_Y-20,{n:12,dir:a.dir>0?-.7:Math.PI+.7,spread:1.6,speed:[90,320],grav:420,colors:[0xffe2a0,0xffb84d,0xd2c4a0]});
+        this.fxDust(x,floor+2,1.5,.8);this.fxShake(130,.005);playCue("foe-blade");
+        this.fxBurst(x,floor-20,{n:12,dir:a.dir>0?-.7:Math.PI+.7,spread:1.6,speed:[90,320],grav:420,colors:[0xffe2a0,0xffb84d,0xd2c4a0]});
         const d=(h.x-m.x)*a.dir;
         if(d>-24&&d<R.slash&&low(R.slashHigh))this.eliteHit(m,e.extra);
         if(m.elite.act===a)a.stage="rest";
@@ -229,7 +229,7 @@ const LEVEL_SCENE={
       g.lineStyle(2,0xff8090,.25+.4*p).lineBetween(m.x,m.y,a.to,GROUND_Y);
       return}
     const slash=e.move==="slash",from=m.x-a.dir*(slash?24:46),end=slash?m.x+a.dir*R.slash:a.to+a.dir*46,high=slash?R.slashHigh:R.dashHigh,x0=Math.min(from,end),w=Math.abs(end-from); /* 身後那一小截也打得到，一起畫 */
-    dangerBand(g,x0,GROUND_Y-high,w,high+4,.3+.7*p);
+    dangerBand(g,x0,FoeLedge.floor(m)-high,w,high+4,.3+.7*p);
     if(e.move==="dash")dangerArrows(g,m.x+a.dir*54,end-a.dir*20,a.dir,GROUND_Y-40,{gap:62,size:11,k:.5+.5*p})},
   throwEliteBolt(m,a){
     const x=m.x+a.dir*34,y=m.body.center.y-6,ang=Math.atan2((a.aim?.y??y)-y,(a.aim?.x??x+a.dir)-x),right=Math.cos(ang)>0,l=this.makeBolt(x,y,false,right?1:-1);

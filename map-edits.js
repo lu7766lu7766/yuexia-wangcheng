@@ -34,6 +34,8 @@ const MapEdits={
   /* 全部能搬的：上面那張加 js/rooms/edit-movable.js。回傳 {y 高度欄位, rest, hang, along, rise…}，不能搬的回 null */
   movable(){return typeof EDIT_MOVABLE!=="undefined"?EDIT_MOVABLE:require("./js/rooms/edit-movable.js").EDIT_MOVABLE},
   spec(type){return Object.hasOwn(this.THINGS,type)?{y:this.THINGS[type]}:Object.hasOwn(this.movable(),type)?this.movable()[type]:null},
+  /* 這一個東西的樣子：同一種零件有好幾種畫法時（斷鍊、廢齒輪），以它自己的為準 */
+  look(t){const s=this.spec(t.type),own=s?.look?.(t);return own?{...s,...own}:s},
   SQUADS:{after:["afterMobs","mobs"],ambush:["ambush","mobs"],ambush2:["ambush","wave2"]}, /* 怪的組別 → 寫在房間的哪裡 */
   DRESS:["candle","run-decor"], /* 可放進一般房的擺設；陷阱限跑圖房 */
   ADD_THINGS:{
@@ -224,9 +226,10 @@ const MapEdits={
     for(const key of keys){
       if(!Object.prototype.hasOwnProperty.call(data,key))continue;
       const entry=data[key];
+      if(!Array.isArray(entry?.edits)){out.push({room:key,index:-1,kind:"skipped",reason:"這間的修改讀不懂"});continue}
       if(!Object.prototype.hasOwnProperty.call(rooms,key)){out.push({room:key,index:-1,kind:"skipped",reason:"找不到這間房"});continue}
       const room=rooms[key],stale=this.fingerprint(room)!==entry.base;
-      const skipped=this._applyRoom(room,entry.edits||[]);
+      const skipped=this._applyRoom(room,entry.edits);
       for(const item of skipped)out.push({room:key,kind:"skipped",...item});
       if(stale&&!skipped.length)out.push({room:key,index:-1,kind:"stale",reason:"這間後來有變，請再看一次"});
     }
@@ -237,13 +240,34 @@ const MapEdits={
     const blocked=new Set(),skipped=[];
     edits.forEach((e,index)=>{
       const copy=e?.op==="add"?added++:0,w=e?.op==="add"?e.wave:e?.at?.wave;
-      const reason=e?.kind==="mob"&&blocked.has(w)?"原本那個出現區沒有套上":this._one(room,e,copy);
+      const reason=!this._whole(e)?"這一項缺了資料，讀不懂":e.kind==="mob"&&blocked.has(w)?"原本那個出現區沒有套上":this._one(room,e,copy);
       if(reason){
         if(e?.kind==="wave"&&e.op==="add")blocked.add(e.wave);
         skipped.push({index,reason});
       }
     });
     return skipped;
+  },
+  /* 這一項該有的欄位都在、數字是數字。動手前先看，缺一樣就整項不套：遊戲啟動時不可以因為一條壞掉的修改停住。
+     只看「套得下去」，值合不合理由 validate() 管；認不得的種類交給 _one 講 */
+  _whole(e){
+    const box=v=>v!==null&&typeof v==="object"&&!Array.isArray(v),nums=(o,keys)=>box(o)&&keys.every(k=>Number.isFinite(o[k])),text=v=>typeof v==="string"&&v!=="";
+    if(!box(e))return false;
+    if(!Object.hasOwn(this.OPS,e.kind)||!this.OPS[e.kind].includes(e.op))return true;
+    const spot={wall:["x","top"],step:["x1","x2","top"],gap:["from","to"],wave:["x1","x2"],mob:["x"],thing:["x","y"]}[e.kind];
+    if(e.op!=="delete"&&e.op!=="hide"&&!nums(e.to,spot))return false;
+    if(e.op!=="add"&&!nums(e.at,spot))return false;
+    if(e.kind==="wall")return text(e.id);
+    if(e.kind==="wave")return Number.isInteger(e.wave);
+    if(e.kind==="mob"){
+      const from=e.op==="add"?e:e.at; /* 第幾波或哪一組 */
+      return (from.set!==undefined?text(from.set):Number.isInteger(from.wave))&&(e.op==="delete"||text(e.to.kind))&&(e.op==="add"||text(e.at.kind)&&Number.isInteger(e.at.i))
+        &&(e.to?.top===undefined||Number.isFinite(e.to.top));
+    }
+    if(e.kind!=="thing")return true;
+    if(!text(e.id)||!text(e.op==="add"?e.to.type:e.type))return false;
+    /* 新東西自己的欄位：規則跟存檔時同一份（寬、終點、內容…），少一個就做不出來 */
+    return e.op!=="add"||!Object.hasOwn(this.ADD_THINGS,e.to.type)||Object.keys(this.ADD_THINGS[e.to.type].fields).every(k=>e.to[k]!==undefined&&e.to[k]!==null);
   },
   _one(room,e,addNo){
     if(!this.OPS[e?.kind]?.includes(e.op))return "這一版還不會套用這種修改（"+e?.op+" "+e?.kind+"）";
@@ -321,7 +345,7 @@ const MapEdits={
     if(!old||Math.abs(a.x-e.at.x)>this.NEAR||Math.abs(a.y-e.at.y)>this.NEAR)return "找不到原本那一個東西";
     if(e.op==="hide"){list.splice(i,1);return ""}
     if(old.flag&&this.LOOT_KEYS.some(k=>k in e.to))return "這個寶箱跟主線連動，內容不能改";
-    const made=this.tune(this.shifted(old,e.to.x-a.x,e.to.y-a.y),e.to);
+    const dy=e.to.y-a.y,made=this.tune(this.shifted(old,e.to.x-a.x,Math.abs(dy)<1?0:dy),e.to); /* 修改裡只記整數：差不到 1＝沒有上下搬 */
     this._made.add(made);this._src.set(made,{edit:e,orig:old});list[i]=made;return "";
   },
 

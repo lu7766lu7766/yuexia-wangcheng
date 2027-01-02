@@ -11,7 +11,7 @@ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const esc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const airborne=kind=>MapCheck.AIRBORNE.test(kind);
 const mobName=kind=>MapCheck.MOB_NAME[kind]||"怪";
-const thingName=(type,name)=>type==="run-decor"?DECOR_NAME[name]||"擺設":(typeof MapEdits!=="undefined"&&MapEdits.spec(type)?.name)||(typeof MapLocked!=="undefined"&&MapLocked.NAME[type])||MapCheck.nameOf(type);
+const thingName=(type,name,t)=>type==="run-decor"?DECOR_NAME[name]||"擺設":(typeof MapEdits!=="undefined"&&(t?MapEdits.look(t):MapEdits.spec(type))?.name)||(typeof MapLocked!=="undefined"&&MapLocked.NAME[type])||MapCheck.nameOf(type);
 /* 鐵柵用代號尾巴的號碼認：鐵柵 1、鐵柵 2 */
 const gateName=id=>"鐵柵 "+String(id).split("-").pop();
 /* 怪在畫面上的位置：走路的看腳，會飛的看中心（沒寫高度＝遊戲預設的高度） */
@@ -30,14 +30,15 @@ function thingBox(t){
   if(t.type==="edit-plate")return {x1:t.x-45,x2:t.x+45,y1:y-32,y2:y+4};
   if(t.type==="run-decor"&&t.name==="banner")return {x1:t.x-24,x2:t.x+24,y1:y,y2:y+90};
   if(t.type==="candle")return {x1:t.x-18,x2:t.x+18,y1:y-64,y2:y};
-  const size=MapEdits.spec(t.type)?.size;
+  const {size,box}=MapEdits.look(t)||{};
+  if(box)return {x1:t.x+box[0],x2:t.x+box[2],y1:box[1],y2:box[3]}; /* 掛著、垂下來的：照真的畫出來的位置 */
   if(size)return {x1:(t.x1??t.x)-size[0],x2:(t.x2??t.x)+size[0],y1:y-size[1],y2:y+size[2]};
   if(t.type==="run-decor")return {x1:t.x-30,x2:t.x+30,y1:y-84,y2:y};
   return {x1:t.x-36,x2:t.x+36,y1:y-66,y2:y};
 }
-/* 隱藏掉的擺設是哪一種：修改裡只有代號，回那間房原本的資料查 */
-function decorName(e,key){
-  try{return MapEdits.original(ZONES.rooms[key]).things.find(t=>t.id===e.id&&t.type===e.type)?.name}catch(err){return undefined}
+/* 擺設是哪一種：修改裡只有代號，回那間房原本的資料查 */
+function sourceOf(e,key){
+  try{return MapEdits.original(ZONES.rooms[key]).things.find(t=>t.id===e.id&&t.type===e.type)}catch(err){return undefined}
 }
 /* 清單上要講出來的設定：寶箱裡有什麼、機關調成多少 */
 const SETTING={w:"寬",off:"縮回秒數",on:"伸出秒數",dx:"終點左右",dy:"終點上下",period:"一趟秒數",arc:"擺幅",n:"數量"};
@@ -63,7 +64,7 @@ function describe(e,key){
       const named=e.to.type==="edit-item"&&typeof EditLoot!=="undefined"?EditLoot.ITEMS[e.to.item].name:e.to.type==="edit-gate"?gateName(e.id):thingName(e.to.type,e.to.name);
       return "新增"+named+"　x="+e.to.x+height(e.to.y)+settings(e.to);
     }
-    const name=thingName(e.type,decorName(e,key));
+    const was=sourceOf(e,key),name=thingName(e.type,was?.name,was);
     if(e.op==="hide")return "隱藏"+name+"　x="+e.at.x;
     const stayed=e.to.x===e.at.x&&e.to.y===e.at.y;
     return (stayed?"調整"+name+"　x="+e.at.x+height(e.at.y):"搬動"+name+"　x="+e.at.x+height(e.at.y)+" → x="+e.to.x+height(e.to.y))+settings(e.to);
@@ -150,7 +151,7 @@ root.MapThings=function(api,stage){
     return [...things,...mobs];
   }
   const boxOf=item=>item.kind==="mob"?mobBox(item.m):thingBox(item.t);
-  const nameOf=item=>item.kind==="mob"?mobName(item.m.kind):thingName(item.type,item.t.name);
+  const nameOf=item=>item.kind==="mob"?mobName(item.m.kind):thingName(item.type,item.t.name,item.t);
   const find=key=>items().find(i=>i.key===key);
   const selected=()=>sel&&sel.room===api.key()?find(sel.key)||null:null;
   const added=item=>item.edit?.op==="add";

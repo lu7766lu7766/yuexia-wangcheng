@@ -168,3 +168,87 @@ test('搬到過不了關的地方會擋下並說原因；有機關的房間提�
   }
   await inRoom(page, 'belfry1');
 });
+
+test('驗收退回的重現（真的房間資料）：高台搬開門浮空、守門人離地 10、蒸汽口蓋落點、缺角的門過石樑，全是紅的；懸掛的牌子不誤報', { timeout: 120000 }, async t => {
+  const { page } = await editor(t);
+  const r = await page.evaluate(() => {
+    /* 照編輯器的做法套到暫時的房間，回傳改了才冒出來的問題 */
+    const run = (key, edits) => {
+      const real = ZONES.rooms[key], room = { ...real }; MapEdits.fingerprint(room);
+      const skipped = MapEdits._applyRoom(room, edits).map(s => s.reason);
+      return skipped.length ? skipped : MapCheck.changed(MapCheck.context(key, room), MapCheck.context(key)).map(i => i.level + ':' + i.code + ':' + i.text);
+    };
+    const thing = (key, type) => ZONES.rooms[key].things.find(d => d.type === type && (d.base ?? 470) < 470) || ZONES.rooms[key].things.find(d => d.type === type);
+    const under = (key, d) => { const p = MapObjects.steps(ZONES.rooms[key]).find(p => Math.abs(p.top - d.base) < 4 && d.x >= p.x1 - 20 && d.x <= p.x2 + 20); return p && { op: 'delete', kind: 'step', at: { x1: p.x1, x2: p.x2, top: p.top } }; };
+    const move = (d, to) => { const a = MapEdits.anchor(d); return { op: 'move', kind: 'thing', id: d.id, type: d.type, at: { x: Math.round(a.x), y: Math.round(a.y) }, to: { x: Math.round(to.x ?? a.x), y: to.y ?? Math.round(a.y) } }; };
+    const float = (key, type) => { const d = thing(key, type), e = under(key, d); return e ? run(key, [e]).filter(x => /:float:/.test(x)) : ['沒找到 ' + type + ' 腳下的石台']; };
+    const gap = ZONES.rooms.bridge.things.find(d => d.type === 'bridge'), pit = ZONES.rooms.bridge.gaps[0] || gap, mid = (pit.from + pit.to) / 2;
+    const steam = thing('sort-r2', 'b-steam'), ground = ZONES.rooms['sort-r2'].things.find(d => d.type === 'b-steam' && (d.top ?? 470) === 470 && d.x2 - d.x1 === 70) || steam, chip = thing('frames-6', 'fr-chip');
+    const signs = [];
+    for (const [key, room] of Object.entries(ZONES.rooms)) if (!room.arena) for (const i of MapCheck.terrain(MapCheck.context(key))) if (i.code === 'float' && i.level === 'red') signs.push(key + ' ' + i.text);
+    return { door: float('belfry1', 'door'), bell: float('mailtower', 'bird-bell'), keeper: run('bridge', [move(thing('bridge', 'keeper'), { x: mid, y: 460 })]),
+      steam: run('sort-r2', [move(ground, { x: 2240, y: 470 })]), chip: run('frames-6', [move(chip, { x: 900 })]), line: run('frames-6', [move(chip, { x: 720 })]), signs };
+  });
+  const has = (list, re) => assert.ok(list.some(x => re.test(x)), re + '｜' + list.join('｜'));
+  has(r.door, /^red:float:.*門/); has(r.bell, /^red:float:喚鳥鈴/); has(r.keeper, /^red:(float|gap-thing):.*老守門人/);
+  has(r.steam, /^red:trap-landing:蒸汽口/); has(r.chip, /^red:thing-crossed:缺角的門/); has(r.line, /^red:thing-crossed:缺角的門/);
+  t.diagnostic('全城本來就有的浮空紅字：' + (r.signs.join('、') || '沒有'));
+  assert.ok(!r.signs.some(x => /牌/.test(x)), '牌子是掛著的');
+});
+
+test('垂掛的東西：框跟真正畫出來的位置一樣，名字寫對；盤面石台上的寶箱左右搬不會掉到地面', { timeout: 200000 }, async t => {
+  const { page } = await editor(t);
+  const bad = [];
+  for (const key of ['sort-r3', 'frames-1', 'giant-1', 'stack-1', 'stack-10']) {
+    await page.evaluate(k => {
+      window.__was = battleScene.quest; window.__drawn = {};
+      for (const type of ['b-scrap', 'c1-theme']) {
+        const part = ZONE_PARTS[type].plain || ZONE_PARTS[type];
+        (ZONE_PARTS[type] = function (room, d) { const kids = room.s.children.list, had = new Set(kids), made = part.apply(this, arguments); window.__drawn[d.id] = kids.filter(o => !had.has(o) && o.type !== 'Graphics').map(o => o.getBounds()); return made; }).plain = part;
+      }
+      Zones.enter(k, '', {});
+    }, key);
+    await page.waitForFunction(k => battleScene?.quest !== window.__was && battleScene?.quest?.key === k && battleScene.hero?.body && !enteringExplore, key, { timeout: 40000 });
+    bad.push(...await page.evaluate(key => ZONES.rooms[key].things.filter(d => MapEdits.look(d)?.box && window.__drawn[d.id]?.length).flatMap(d => {
+      const list = window.__drawn[d.id], b = MapThings.geometry.thingBox(d), real = { x1: Math.min(...list.map(r => r.left)), x2: Math.max(...list.map(r => r.right)), y1: Math.min(...list.map(r => r.top)), y2: Math.max(...list.map(r => r.bottom)) };
+      if (d.type === 'c1-theme' && d.set === 'parts') real.y1 = 0; /* 吊鍊是線條，從天花板畫下來 */
+      return Object.keys(real).filter(k => Math.abs(real[k] - b[k]) > 14).map(k => key + ' ' + d.id + ' ' + k + ' 框 ' + b[k] + ' 畫 ' + Math.round(real[k]));
+    }), key));
+  }
+  assert.deepEqual(bad, []);
+  await goRoom(page, 'sort-r3'); await page.waitForSelector('#me-direct-layer', { state: 'visible' });
+  const chain = await page.evaluate(() => { const d = ZONES.rooms['sort-r3'].things.find(d => d.id === 'chain2150'); return d.x; });
+  await go(page, chain - 60);
+  assert.match((await hover(page, chain, 150))[1], /斷鍊/); await shot(page, '斷鍊');
+  assert.doesNotMatch((await hover(page, chain, 440))[1], /斷鍊/, '地面上沒有它的框');
+  await page.keyboard.press('Escape');
+
+  const kept = await page.evaluate(() => {
+    const key = 'stack-7', room = ZONES.rooms[key], t = room.things.find(d => d.id === 'stack-7-chest'), env = { room, key, live: { things: [], s: {} }, edits: [], pits: EntryCalm.pits(key) };
+    const item = MapObjects.items(env).find(i => i.id === t.id), T = MapObjects.types.thing, next = T.move(item, -40, 3, 'body', env), tried = MapObjects.trial(env, list => T.edit(env, list, item, next), 'thing', next);
+    const back = [...tried.edits], placed = { ...item, geo: next, edit: back[0], origin: t }; T.edit(env, back, placed, T.move(placed, 40, 0, 'body', env));
+    return { base: [t.base, next.base], to: tried.edits[0]?.to, error: tried.error || '', back: back.length, far: MapObjects.trial(env, list => T.edit(env, list, item, T.move(item, -300, 0, 'body', env)), 'thing', T.move(item, -300, 0, 'body', env)).error,
+      low: T.move(item, 0, 300, 'body', env).base };
+  });
+  assert.equal(kept.base[1], kept.base[0]); assert.deepEqual(kept.to, { x: 1290, y: 169 }); assert.equal(kept.error, '');
+  assert.equal(kept.back, 0, '搬回原位就沒有修改'); assert.match(kept.far, /浮在半空/); assert.equal(kept.low, 470, '往下拖照樣放得到地面');
+});
+
+test('一般房：點「檢查」的項目，畫面捲到出問題的位置並選到那個東西', { timeout: 120000 }, async t => {
+  const { page, edits } = await editor(t);
+  /* 直接寫進一條會出問題的修改（畫面上放不下去的，舊檔案裡可能有） */
+  const [x, text] = await page.evaluate(() => {
+    const room = ZONES.rooms.bridge, d = room.things.find(d => d.type === 'keeper'), g = room.gaps[0] || room.things.find(d => d.type === 'bridge'), x = Math.round((g.from + g.to) / 20) * 10;
+    return [x, MapEdits.serialize({ bridge: { base: MapEdits.fingerprint(room), edits: [{ op: 'move', kind: 'thing', id: d.id, type: d.type, at: { x: d.x, y: d.base ?? 470 }, to: { x, y: 460 } }] } })];
+  });
+  fs.writeFileSync(edits, fs.readFileSync(edits, 'utf8').replace('const MAP_EDITS={};', 'const MAP_EDITS=' + text + ';'));
+  await page.reload(); await ready(page); await goRoom(page, 'bridge'); await page.waitForSelector('#me-direct-layer', { state: 'visible' }); await stand(page, 120);
+  const row = page.locator('#me-issues li.red', { hasText: '老守門人' }).first();
+  await row.click({ timeout: 5000 }); await frames(page, 6);
+  assert.match(await page.textContent('#me-selection-info'), new RegExp('老守門人.*x ' + x));
+  const seen = await page.evaluate(() => { const c = battleScene.cameras.main; return [c.scrollX, c.scrollX + c.width, c.clampX(-1e5), c.clampX(1e5)]; });
+  assert.ok(x > seen[0] && x < seen[1], '看得到：' + x + ' 在 ' + seen);
+  const want = await page.evaluate(x => { const c = battleScene.cameras.main; return c.clampX(x - c.width / 2); }, x);
+  assert.ok(Math.abs(seen[0] - want) < 3, '捲到正中間（房間邊緣除外）');
+  await shot(page, '點檢查項目');
+});

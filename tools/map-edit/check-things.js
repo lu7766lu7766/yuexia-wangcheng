@@ -11,15 +11,17 @@ const MapThingRules={
     for(const t of list){
       if(t.hang)continue; /* 掛在牆上的不擋路 */
       const add=(level,code,text)=>out.push(issue(ctx,level,code,t.label+text,t.x,t.y,{thing:t.id,tag:[t.id,Math.round(t.x),t.y,code].join(",")}));
-      const level=y=>Math.abs(y-t.y)<40,near=(x,y,d)=>level(y)&&Math.abs(x-t.x)<d;
-      if(t.x<20||t.x>ctx.width-20){add("red","thing-outside","超出房間了");continue}
-      const land=(ctx.landings||[]).find(l=>near(l.x,l.y,24+HERO));
+      /* 有寬度的（輸送帶）看整段 [x1,x2]，不是只看左端 */
+      const long=Number.isFinite(t.x2),x1=long?t.x1:t.x,x2=long?t.x2:t.x,edge=long?0:20,pad=long?0:24;
+      const level=y=>Math.abs(y-t.y)<40,near=(x,y,d)=>level(y)&&x1-x<d&&x-x2<d;
+      if(x1<edge||x2>ctx.width-edge){add("red","thing-outside","超出房間了");continue}
+      const land=(ctx.landings||[]).find(l=>near(l.x,l.y,pad+HERO));
       if(land)add("red","thing-landing","壓在從"+land.label+"進來的落點上");
-      const exit=(ctx.exits||[]).find(e=>level(e.y)&&(e.dir==="left"?t.x<EXIT_NEAR:t.x>ctx.width-EXIT_NEAR));
+      const exit=(ctx.exits||[]).find(e=>level(e.y)&&(e.dir==="left"?x1<EXIT_NEAR:x2>ctx.width-EXIT_NEAR));
       if(exit)add("red","thing-exit","壓在"+exit.label+"上");
-      const hole=(ctx.holes||[]).find(h=>h.dir==="down"&&level(GROUND)&&t.x>h.from-20&&t.x<h.to+20);
+      const hole=(ctx.holes||[]).find(h=>h.dir==="down"&&level(GROUND)&&x2>h.from-20&&x1<h.to+20);
       if(hole)add("red","thing-hole","蓋住了"+hole.label);
-      if(Number.isFinite(ctx.lamp)&&near(ctx.lamp,ctx.lampY??GROUND,56))add("red","thing-lamp","和存檔燈擠在一起");
+      if(Number.isFinite(ctx.lamp)&&near(ctx.lamp,ctx.lampY??GROUND,long?30:56))add("red","thing-lamp","和存檔燈擠在一起");
       if(t.press&&list.some(o=>o!==t&&o.press&&near(o.x,o.y,64)))add("yellow","thing-crowd","和旁邊要按上的東西太近，可能分不出按到哪一個");
     }
     return out;
@@ -39,7 +41,9 @@ const MapThingRules={
       if(wall)out.push(issue(now,"red","squad-crossed",m.label+"被"+wall.label+"隔在另一邊，打不到牠，門就不會開",m.x,m.top??GROUND,{tag:[m.set,m.i].join(",")}));
     }
     for(const t of now.placed||[]){
-      const was=(before.placed||[]).find(o=>o.id===t.id),wall=was&&between(was.x,t.x);
+      const was=(before.placed||[]).find(o=>o.id===t.id),from=was?.reach||[was?.x],ends=t.reach||[t.x];
+      /* 過關要用的連觸發線一起看：線在石樑後面，伏擊就叫不出來 */
+      const wall=was&&(between(was.x,t.x)||t.need&&ends.map((x,i)=>between(from[i]??was.x,x)).find(Boolean));
       if(wall&&!t.hang)out.push(issue(now,t.need?"red":"yellow","thing-crossed",t.label+(t.need?"搬到"+wall.label+"的另一邊，就用不到、過不了關":"搬到"+wall.label+"的另一邊了，要過了那裡才碰得到"),t.x,t.y,{thing:t.id,tag:t.id}));
     }
     return out;

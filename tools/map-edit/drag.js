@@ -106,8 +106,9 @@ root.MapDrag=function(api){
     const out=[];
     for(const t of api.room().things||[]){
       if(/^(run-(course|veil|abyss|stars|webs)|b-mood|c1-mood|edit-wall)$/.test(t.type))continue;
-      const label=MapCheck.nameOf(t.type),base=t.base??t.floor??GROUND;
+      const look=MapEdits.look(t),label=look?.name||MapCheck.nameOf(t.type),base=t.base??t.floor??GROUND;
       let b=null;
+      if(look?.box){const q=MapThings.geometry.thingBox(t);b=[q.x1,q.x2,q.y1,q.y2]}else
       if(Number.isFinite(t.x1)&&Number.isFinite(t.x2)){const top=t.top??GROUND;b=/spikes|belt|steam/.test(t.type)?[t.x1,t.x2,top-30,top+8]:[t.x1,t.x2,top-6,top+28]}
       else if(Number.isFinite(t.x)){const y=t.type==="run-blade"?(t.floor??GROUND):t.y??base,half=/blade|lamp/.test(t.type)?48:28;b=[t.x-half,t.x+half,y-(t.type==="run-lamp"?120:80),y+4]}
       if(b)out.push({label,movable:!!t.id&&Object.prototype.hasOwnProperty.call(MapEdits.THINGS,t.type),x1:b[0],x2:b[1],y1:b[2],y2:b[3]});
