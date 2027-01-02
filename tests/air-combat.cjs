@@ -20,7 +20,7 @@ async function open(browser, job, gender, mobile, reduced = false, missing = fal
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const file = path.join(root, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1)));
-    return (!missing || !url.pathname.startsWith('/assets/hd-air/')) && fs.existsSync(file)
+    return (!missing || !/-attack\.webp$/.test(url.pathname)) && fs.existsSync(file)
       ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost');
@@ -372,10 +372,10 @@ test('跳攻圖延遲抵達暫停中的場景，已開始的攻擊播完，下�
   let respond;
   const pending = new Promise(resolve => { respond = resolve; });
   t.after(() => respond());
-  const asset = '**/assets/hd-air/hero-builder-f-attack.webp';
+  const asset = '**/assets/hd98/hero/hero-builder-f-attack.webp';
   await page.route(asset, async route => {
     await pending;
-    await route.fulfill({ path: path.join(root, 'assets/hd-air/hero-builder-f-attack.webp') });
+    await route.fulfill({ path: path.join(root, 'assets/hd98/hero/hero-builder-f-attack.webp') });
   });
   const gotRequest = page.waitForRequest(asset);
   await input.down('Space');
