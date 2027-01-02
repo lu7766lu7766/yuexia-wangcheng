@@ -27,7 +27,7 @@ const Volume=(()=>{
 /* 現在該放哪一首：直接看畫面狀態，不靠各處通知，讀檔、重開、中途離場都不會放錯 */
 function musicCue(){
   const on=id=>{const e=$(id);return !!e&&!e.classList.contains("hidden")};
-  const menu=on("cloudPanel")||on("pausePanel")||on("settingsPanel")||on("slotPanel")||on("helpPanel")||on("jobPanel");
+  const menu=on("cloudPanel")||on("pausePanel")||on("settingsPanel")||on("slotPanel")||on("jobPanel");
   if($("introLayer")||on("scr-title")||on("scr-select"))return{name:"title",soft:false};
   if(on("scr-student"))return{name:null};
   if(on("scr-main"))return on("view-room")?{name:null}:{keep:true,soft:true}; /* 老師講課時安靜；看地圖、裝備時沿用原曲轉小聲 */

@@ -28,7 +28,7 @@ async function open(t, { seed } = {}) {
   return page;
 }
 
-test('舊的密碼登入、課堂工具與主選單？圖示都已移除；設定面板保留操作說明', { timeout: 60000 }, async t => {
+test('舊的密碼登入、課堂工具與主選單？圖示都已移除；操作說明整頁移除（使用者 2027-01-02）', { timeout: 60000 }, async t => {
   const page = await open(t);
   const removed = await page.evaluate(() => ({
     selectors: ['#btnTeacher', '#teacherBadge', '#teacherPanel', '#menuTeach', '#menuBossBoard', '.menu-class',
@@ -47,10 +47,9 @@ test('舊的密碼登入、課堂工具與主選單？圖示都已移除；設�
   assert.equal(fs.existsSync(path.join(ROOT, 'tools/teacher-password.cjs')), false);
 
   await page.click('#btnTitleSettings');
-  assert.equal(await page.locator('#btnSettingsHelp').isVisible(), true);
-  await page.click('#btnSettingsHelp');
-  assert.equal(await page.locator('#settingsPanel').isVisible(), false);
-  assert.equal(await page.locator('#helpPanel').isVisible(), true);
+  assert.equal(await page.locator('#settingsPanel').isVisible(), true);
+  assert.equal(await page.locator('#keyReset').isVisible(), true, '鍵位設定照常在');
+  assert.equal(await page.evaluate(() => !!document.querySelector('#helpPanel, #btnSettingsHelp') || typeof toggleHelp !== 'undefined' || document.body.textContent.includes('操作說明')), false);
 });
 
 test('舊的教師存檔讀進來當成一般存檔，EXP/座號等舊欄位不遺失；學生線索與月光碎片升級正常', { timeout: 60000 }, async t => {

@@ -12,7 +12,7 @@
      4 極短按（keydown+keyup 同一幀內）跳躍／攻擊（鍵盤＋觸控）不會被吞
      5 焦點在按鈕時按空白不會誤觸按鈕（靜音／地圖）
      6 暫停面板期間放開方向鍵、恢復後不卡鍵滑行
-     7 視窗失焦／分頁隱藏重置輸入；說明面板開著時回到分頁不偷偷恢復遊戲
+     7 視窗失焦／分頁隱藏重置輸入；設定面板開著時回到分頁不偷偷恢復遊戲
 */
 "use strict";
 const fs=require("fs"),path=require("path"),http=require("http"),os=require("os");
@@ -198,20 +198,20 @@ async function boot(pw,url,opts){
     check("6b 暫停面板中放開方向鍵：恢復後停得下來、不持續滑行",!!rest&&!rest.right&&Math.abs(xEnd-rest.x)<4,
       rest?`停下後再位移=${(xEnd-rest.x).toFixed(1)}px`:"恢復後 12 格仍在移動");
 
-    /* ---------- 7 失焦/隱藏重置輸入；說明面板期間不偷偷恢復 ---------- */
+    /* ---------- 7 失焦/隱藏重置輸入；設定面板期間不偷偷恢復 ---------- */
     await page.evaluate(()=>{BattleInput.right=true;BattleInput.attack=true;window.dispatchEvent(new Event("blur"))});
     const blurred=await page.evaluate(()=>({r:BattleInput.right,a:BattleInput.attack}));
     check("7a 視窗失焦重置觸控輸入",!blurred.r&&!blurred.a,JSON.stringify(blurred));
-    await page.evaluate(()=>toggleHelp(true));await page.waitForTimeout(200);
+    await page.evaluate(()=>openSettings());await page.waitForTimeout(200);
     const paused1=await page.evaluate(()=>phaserGame.scene.isPaused("Explore"));
     await page.evaluate(()=>{Object.defineProperty(document,"hidden",{configurable:true,get:()=>true});document.dispatchEvent(new Event("visibilitychange"))});
     await page.evaluate(()=>{Object.defineProperty(document,"hidden",{configurable:true,get:()=>false});document.dispatchEvent(new Event("visibilitychange"))});
     await page.waitForTimeout(200);
     const paused2=await page.evaluate(()=>phaserGame.scene.isPaused("Explore"));
-    check("7b 說明面板開著時回到分頁，遊戲仍維持暫停",paused1&&paused2,`開面板後暫停=${paused1} 回到分頁後暫停=${paused2}`);
-    await page.evaluate(()=>toggleHelp(false));await page.waitForTimeout(200);
+    check("7b 設定面板開著時回到分頁，遊戲仍維持暫停",paused1&&paused2,`開面板後暫停=${paused1} 回到分頁後暫停=${paused2}`);
+    await page.evaluate(()=>closeSettings());await page.waitForTimeout(200);
     const resumed=await page.evaluate(()=>!phaserGame.scene.isPaused("Explore"));
-    check("7c 關閉說明面板後恢復遊戲",resumed,"");
+    check("7c 關閉設定面板後恢復遊戲",resumed,"");
 
     check("無頁面例外",errors.length===0,errors.slice(0,3).join(" | "));
   }catch(e){check("測試執行未例外",false,e&&e.stack||String(e))}

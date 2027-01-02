@@ -234,13 +234,13 @@ function createMockAudioEnv(options = {}) {
 
   ["scr-title", "scr-select", "scr-game", "scr-main", "scr-student", "topbar",
    "loadingOverlay", "loadRetry", "loadFill", "loadText", "btnContinue", "btnMute",
-   "tutorialMsg", "battleMsg", "battleResult", "helpPanel",
+   "tutorialMsg", "battleMsg", "battleResult",
    "equip", "view-map", "view-room", "view-tools", "map", "clues",
    "charTitle", "hud", "gameHud", "joyZone", "joyBase", "joyKnob", "tJump", "tAtk",
    "hudRoom", "hudGoal", "hudClues", "battleCountdown", "atkIcon", "heroPreview",
    "previewName", "previewRoleText", "previewWeapon", "btnMale", "btnFemale", "jobs",
    "cls"].forEach((id) => {
-    const initiallyHidden = ["scr-select", "scr-game", "scr-main", "scr-student", "topbar", "helpPanel"].includes(id);
+    const initiallyHidden = ["scr-select", "scr-game", "scr-main", "scr-student", "topbar"].includes(id);
     makeEl(id, initiallyHidden);
   });
 

@@ -270,7 +270,7 @@ button,.main-tabs button,.sub-tabs button,.game-top button,.head-in button,
 button.primary{
  background-image:linear-gradient(180deg,rgba(255,244,200,.32),rgba(122,86,8,.28)),url("../assets/hd13/ui-stone.webp")!important;
  background-size:auto,340px 340px!important;border-color:rgba(255,244,214,.9)!important}
-input,select,textarea,header,.kbd{background-image:url("../assets/hd13/ui-stone.webp")!important;background-size:340px 340px!important}
+input,select,textarea,header{background-image:url("../assets/hd13/ui-stone.webp")!important;background-size:340px 340px!important}
 .job .portrait,.arch-wrap{background-image:linear-gradient(180deg,rgba(7,8,24,.18),rgba(7,8,24,.5)),url("../assets/hd97/ui/select-hall.webp")!important;background-size:auto,cover!important}
 .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff4d6,#e5484d 45%,#7a0f24 100%)!important;border-radius:50%}
 .mp-bar .bar-gem{background-image:radial-gradient(circle at 35% 30%,#fff,#a87ef0 45%,#3b1d7a 100%)!important}
@@ -420,8 +420,6 @@ input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-sel
 .help-card{width:min(860px,96vw);max-height:92dvh;overflow-y:auto;background:linear-gradient(180deg,#141a44,#0a0f2e);
  border:2px solid var(--gold);border-radius:10px;padding:18px 22px;box-shadow:0 18px 60px #000c;text-align:center}
 .help-card h2{margin:2px 0 12px}
-.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;text-align:left}
-.help-grid p{background:rgba(7,11,30,.55);border:1px solid rgba(201,162,39,.4);border-radius:8px;padding:12px;margin:0;line-height:1.75}
 .relic-pane-card{width:min(980px,98%)!important}
 .relic-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}
 .relic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;width:100%}
@@ -437,7 +435,7 @@ input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-sel
 .relic-actions button{min-height:40px;font-size:15px;padding:4px 10px;margin:0}
 @media(orientation:landscape) and (max-height:520px){
  .relic-card .small{font-size:13.5px!important}
- .help-card{padding:12px 16px}.help-grid p{line-height:1.55}
+ .help-card{padding:12px 16px}
 }
 
 /* ===== v23 電腦版全面修版（1366x768/1920x1080/1280x720/1024x768 不重疊不裁切） ===== */
@@ -494,7 +492,6 @@ input,textarea,select,[contenteditable="true"]{user-select:text;-webkit-user-sel
  .map .room{min-height:150px;justify-content:center}
  #equip{gap:12px;align-content:center;overflow-y:auto}
  .help-card{width:min(920px,94vw)}
- .help-grid p{font-size:17px}
 }
 @media(min-width:900px) and (max-width:1180px) and (hover:hover) and (pointer:fine){
  /* 1024x768：頂欄不擠爆，次要資訊收起 */
@@ -546,8 +543,8 @@ body[data-input="touch"] .touch{display:block}
 
 }
 
-/* 熱鍵鍵帽色統一：hotkey-row與help .kbd同金底深字 */
-.hotkey-row i,.help-card .kbd,.kbd{background:linear-gradient(180deg,#fff3c4,#e8c65a)!important;
+/* 熱鍵鍵帽色統一：hotkey-row 金底深字 */
+.hotkey-row i{background:linear-gradient(180deg,#fff3c4,#e8c65a)!important;
  color:#201503!important;border:1px solid #fff0b8!important;border-bottom:3px solid #b97f14!important;
  border-radius:5px;font-weight:900;text-shadow:none}
 

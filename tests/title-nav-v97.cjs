@@ -13,7 +13,5 @@ for (const [w, h] of [[1280, 720], [844, 390], [1180, 820]]) test(`${w}×${h} �
   await p.evaluate(() => document.getElementById('btnContinue').focus());
   assert.deepEqual((await walk('ArrowUp')).slice(0, 2), ['btnLoad', 'btnNew']); /* 再往上是右上角的設定那一排 */
   await p.click('#btnTitleSettings');
-  assert.equal(await p.locator('#btnSettingsHelp').isVisible(), true);
-  await p.click('#btnSettingsHelp');
-  assert.equal(await p.locator('#helpPanel').isVisible(), true);
+  assert.equal(await p.locator('#settingsPanel').isVisible(), true);
 });

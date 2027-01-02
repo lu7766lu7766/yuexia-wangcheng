@@ -88,7 +88,7 @@ function syncAuto(){
  try{
   if(midTask())alert("這一局剛才在另一個分頁玩得比較新。\n按「確定」會換成最新的進度。");
   const playing=!$("scr-game").classList.contains("hidden")&&!bossArenaOn,title=!$("scr-title").classList.contains("hidden");
-  closeMenu(false);toggleHelp(false);closeSettings();closeSlots(false);closeRoomPanel();closeBossMissing();
+  closeMenu(false);closeSettings();closeSlots(false);closeRoomPanel();closeBossMissing();
   if(typeof closeJobPanel==="function")closeJobPanel();if(typeof closeProof==="function")closeProof();
   if(!playing&&!title)backToTitle();
   if(battleScene)battleScene.stale=true; /* 背後的場面是舊進度的，回遊戲時要重開 */

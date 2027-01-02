@@ -197,7 +197,7 @@ const Cloud=(()=>{
 
  /* ---- 換成線上那一份 ---- */
  function closePanels(){
-  closeMenu(false);toggleHelp(false);closeSettings();closeSlots(false);closeRoomPanel();closeBossMissing();
+  closeMenu(false);closeSettings();closeSlots(false);closeRoomPanel();closeBossMissing();
   if(typeof closeJobPanel==="function")closeJobPanel();if(typeof closeProof==="function")closeProof();
  }
  async function takeCloud(uid,remote,local,mustBackup,merged=false){
