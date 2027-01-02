@@ -174,7 +174,10 @@ test('互動點與可敲的機關相鄰：站在誰旁邊就動誰，背對互�
     await page.evaluate(() => { v91.freeze(); battleScene.mobs.clear(true, true); battleScene.invulnUntil = Infinity; v91.put(600); v91.step(60); });
   };
   await enter('water3');
-  assert.deepEqual([await aim(320, 1), await aim(320, -1)], ['lamp', 'lamp'], '提燈左右都點得到');
+  assert.deepEqual([await aim(165, 1), await aim(165, -1)], ['lamp', 'lamp'], '提燈左右都點得到');
+  /* 提燈 v98.4 為了讓開水池石牆移到 165；這裡搬回閥門旁邊，專門考「互動點緊貼機關」 */
+  await page.evaluate(() => { battleScene.quest.things.find(t => t.id === 'lamp').x = 320; });
+  assert.equal(await aim(310, 1), 'lamp', '緊貼閥門的提燈照樣點得到');
   assert.equal(await aim(290, -1), null, '面向閥門、提燈在背後：敲閥門');
   await page.evaluate(() => v91.wake());
   await enter('engine2');
