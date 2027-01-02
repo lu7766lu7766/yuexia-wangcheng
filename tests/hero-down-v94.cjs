@@ -207,14 +207,14 @@ test('手機、平板、電腦：倒下畫面', { timeout: 150000 }, async t => 
     await page.waitForTimeout(700);
     const r = await look(page);
     assert.equal(r.key, r.want);
-    /* 使用者 2027-01-02「有點花」：倒下時只留人和一句標語；字是單色，沒有漸層、框線、光暈 */
-    const quiet = () => page.evaluate(() => [...document.querySelector('#scr-game').children].filter(e => !['phaser-wrap', 'treasureFall'].includes(e.id) && e.getClientRects().length && +getComputedStyle(e).opacity > .01).map(e => e.id || e.className));
-    for (let i = 0; i < 40 && (await quiet()).length; i++) await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); /* 淡出是樣式表的動畫，快轉時不會跟著變快：等它淡完 */
-    assert.deepEqual(await quiet(), [], name + ' 倒下時還有別的介面');
-    assert.deepEqual(await page.evaluate(() => { const el = document.querySelector('#treasureFall'), b = getComputedStyle(el.querySelector('b')), box = getComputedStyle(el), r = el.getBoundingClientRect();
-      return [b.backgroundImage, b.textShadow, b.filter, box.backgroundImage, box.boxShadow, getComputedStyle(el, '::before').content, r.left >= 0 && r.right <= innerWidth]; }), ['none', 'none', 'none', 'none', 'none', 'none', true], name);
+    /* 使用者 2027-01-02：現場還是看得到，只是暗下來；介面留著；上面只有一句標語，放得進畫面，起身就收掉 */
+    const view = () => page.evaluate(() => { const el = document.querySelector('#treasureFall'), box = el.getBoundingClientRect(), s = battleScene, shown = id => { const e = document.getElementById(id); return !!e && e.getClientRects().length > 0 && +getComputedStyle(e).opacity > .9; };
+      return { text: el.textContent, seen: box.width > 0, fits: box.left >= 0 && box.right <= innerWidth && box.top >= 0, dim: s.fallFx?.veil.alpha, hud: shown('domHud') }; });
+    const down = await view();
+    assert.ok(down.text === '還有人在等回信' && down.seen && down.fits && down.hud, name + ' ' + JSON.stringify(down));
+    assert.ok(down.dim > .75 && down.dim < .92, name + ' 現場要暗下來、但還看得到 ' + down.dim);
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); }
     await rise(page); await standing(page);
-    assert.ok((await quiet()).length > 0, name + ' 起身後介面要回來');
+    assert.equal((await view()).seen, false, name + ' 起身後標語要收掉');
   }
 });
