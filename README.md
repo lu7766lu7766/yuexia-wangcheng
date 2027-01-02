@@ -44,7 +44,7 @@
   - 石巨人之廳（`zone-giant.js`）：替石巨人裝頭、身、腳與核心，讓它站起來當橋、當升降台。
   - 章末首領「無名骸骨」（`boss-nameless.js`）：三個階段，倒下後從倒下的階段重來；打贏拿到遺物「刻名骨牌」，打開地圖就能傳回啟用過的回音門。
   - 新增 12 件裝備、三位守衛、石骨兵與滾石蟲、第 1 章地圖探索獎勵與課堂筆記；旅誌密語帶得走第 1 章進度，舊碼照樣讀得進來。
-  - 老師的關卡開關可加「石骨迴廊、疊石庭、懸門畫廊、石巨人之廳」四欄；試算表還沒加欄時，測試期間算開放、正式上課算未開放。
+  - 老師的關卡開關可加「石骨迴廊、疊石庭、懸門畫廊、石巨人之廳」四欄；試算表沒有那一欄就算開放，要關才加欄、不打勾（v98.4 起）。
   - 回歸測試：`tests/ch1-*.cjs`、`tests/frames-v90.cjs`、`tests/giant-v90.cjs`、`tests/carry-v90.cjs`、`tests/puzzle-{stack,frames,giant}.test.cjs`、`tests/quiz-words-v90.test.cjs`。
 - v89：**回信室改成大地圖上的十個房間**，序章五個分區到齊（`zone-reply.js`、盤面規則 `puzzle-gates.js`，圖在 `assets/hd88`、音效在 `assets/sfx89`；回歸測試 `tests/reply-v88.cjs`、`tests/puzzle-gates.test.cjs`，檔名沿用開發時的編號）。
   - 打開月門、星門會讓石頭長高變成踏腳石；後開的要先關，橫樑上的燈記著開門的先後。

@@ -80,13 +80,13 @@ function gatesChanged(){
 /* 老師面板：看得到每一班現在開了哪幾關；要改就到試算表打勾 */
 function renderGates(){
  const box=$("gateInfo");if(!box||!Teacher.is())return;
- const d=Gates.partial||Gates.data,has=n=>!GATE_OPTIONAL[n]||!!d?.columns?.includes(n),trial=Teacher.trial();
+ const d=Gates.partial||Gates.data,has=n=>!GATE_OPTIONAL[n]||!!d?.columns?.includes(n);
  const names=Object.entries({...GATE_COLUMNS,...GATE_OPTIONAL}).filter(([n])=>has(n)),unbuilt=Object.keys(GATE_OPTIONAL).filter(n=>!has(n));
  $("gateList").innerHTML=!d?"":Object.entries(d.classes).map(([cls,open])=>`<li><b>${htmlText(cls)} 班</b>${names.map(([n,id])=>`<span class="${!open||open.includes(id)?"is-open":""}">${n}</span>`).join("")}</li>`).join("");
  const wrong=Gates.error?"「"+GATE_TAB+"」分頁"+Gates.error+"。":Gates.failed?"現在連不上試算表。":"";
  box.classList.toggle("is-error",!!wrong);
  box.textContent=wrong?wrong+(Gates.partial?"有問題的班級沿用上次，沒有紀錄就先全開；其他班級已更新。":d?"沿用上次讀到的內容。":"先全部開放。"):d?"":"試算表的「"+GATE_TAB+"」分頁還沒填班級，目前每一關都開放。";
- if(d)box.textContent+="亮起來的是已開放，"+slotTime(d.at)+" 讀取。"+(unbuilt.length?"第 1 章的欄"+(unbuilt.length<4?"缺 "+unbuilt.length+" 欄":"還沒建")+(trial?"（測試期間算開放）。":"（算沒開放）。"):"");
+ if(d)box.textContent+="亮起來的是已開放，"+slotTime(d.at)+" 讀取。"+(unbuilt.length?"第 1 章的欄"+(unbuilt.length<4?"缺 "+unbuilt.length+" 欄":"還沒建")+"，先算開放；要關就加上那一欄、不打勾。":"");
 }
 async function reloadGates(){const b=$("btnGates");if(!b)return;b.disabled=true;$("gateInfo").textContent="讀取中…";await Gates.refresh(0);b.disabled=false;renderGates()}
 addEventListener("load",()=>{Gates.restore();gatesChanged();Gates.refresh();

@@ -229,7 +229,7 @@ test('v82 四種尺寸主要面板掃描：字級、按鈕高度與關鍵重疊�
     await page.evaluate(() => { closeTools(); });
 
     // 4. 歇腳間與換職業面板
-    await page.evaluate(() => { const is = Teacher.is; Teacher.is = () => true; openJobPanel(); Teacher.is = is; }); /* 這裡只量面板版面 */
+    await page.evaluate(() => { const tr = Teacher.trial; Teacher.trial = () => true; openJobPanel(); Teacher.trial = tr; }); /* 這裡只量面板版面 */
     assert.equal(await page.locator('#jobPanel').isVisible(), true);
     await page.waitForTimeout(100);
     await checkVisibleButtons('換職業', '#jobPanel .job-foot button', 44);

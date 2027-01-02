@@ -21,9 +21,9 @@ async function open(t) {
 const SIZES = [[568, 320], [667, 320], [667, 375], [812, 375, [0, 50, 21, 50]], [844, 390, [0, 59, 21, 59]], [1024, 768], [768, 1024], [1280, 720], [1920, 1080]];
 /* [名字, 測試模式, Boss 戰中, 哪一層, 應該看到] */
 const VIEWS = [
-  ['學生', 0, 0, 'main', ['繼續遊戲', '存檔', '裝備', '地圖', '線索', '系統']],
+  ['學生', 0, 0, 'main', ['繼續遊戲', '存檔', '裝備', '狀態', '地圖', '線索', '系統']],
   ['學生・系統', 0, 0, 'sys', ['讀取紀錄', '設定', '操作說明', '聲音開', '全螢幕', '回主選單', '返回']],
-  ['測試模式', 1, 0, 'main', ['繼續遊戲', '存檔', '裝備', '地圖', '線索', '換職業', '系統']],
+  ['測試模式', 1, 0, 'main', ['繼續遊戲', '存檔', '裝備', '狀態', '地圖', '線索', '換職業', '系統']],
   ['Boss 戰', 0, 1, 'main', ['繼續戰鬥', '離場返回', '系統']],
   ['Boss 戰・系統', 0, 1, 'sys', ['設定', '操作說明', '聲音開', '全螢幕', '返回']]];
 
@@ -37,7 +37,7 @@ test('每種螢幕、每一層：一排一個斜排，看得完、按得到，�
     await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '直著也能玩' && b.getClientRects().length)?.click()); /* 平板直拿的提醒 */
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } });
     for (const [name, teacher, boss, layer, all] of VIEWS) {
-      const want = all;
+      const want = height < 341 ? all.filter(n => n !== '換職業') : all; /* 矮手機放不下八項 */
       const out = await page.evaluate(async ([teacher, boss, layer, want, safe]) => {
         document.body.dataset.role = teacher ? 'teacher' : 'student'; const is = Teacher.is, tr = Teacher.trial, on = bossArenaOn; Teacher.is = () => !!teacher; Teacher.trial = () => !!teacher; bossArenaOn = !!boss;
         openMenu(); menuPage(layer, false); Teacher.is = is; Teacher.trial = tr; bossArenaOn = on;
