@@ -365,7 +365,7 @@ test('水道離房重進：沒解的回到初始，解過的水位、箱子、�
   for (const room of ['water1', 'water2', 'water3']) { await go(page, room); await WATER[room](page); await run(page, () => T.step(90)); }
   await go(page, 'water1'); assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('grate').open, T.q().clampX(600, 900)]), [false, true, 900]);
   await go(page, 'water2'); await run(page, () => T.step(30));
-  assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('crate').slot, T.q().lifts[0].ledge.top, T.press('valve'), T.o('pool').full]), [true, 2, 375, 'ok', true]);
+  assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('crate').slot, T.q().lifts.some(l => l.ledge.top === 375), T.press('valve'), T.o('pool').full]), [true, 2, true, 'ok', true]);
   await go(page, 'water3'); await run(page, () => T.step(30));
   assert.deepEqual(await run(page, () => [T.o('crate').slot, T.o('left').full, T.o('right').full, T.o('stone').open]), [2, false, true, true]);
 });

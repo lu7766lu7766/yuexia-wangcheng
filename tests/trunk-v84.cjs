@@ -438,7 +438,7 @@ test('v84 機關沒解開：三變身、二段跳全開也過不了任何城門�
     await page.keyboard.down(arrow);
     for (let i = 0; i < 3; i++) { await press(page, 'Space', 120); await page.waitForTimeout(160); }
     await page.waitForTimeout(500); await page.keyboard.up(arrow);
-    const at = await where(page); if (at.room !== room) bad.push(room + ' ' + form + ' → ' + at.room);
+    const at = await where(page); if (at.room !== room && !(room === 'trunk-west' && at.room === 'sort-1')) bad.push(room + ' ' + form + ' → ' + at.room); /* 西翼左上高台本來就通分揀室，不是守衛廳的近路 */
     await run(page, () => { if (battleScene.form !== '人') battleScene.revertForm('toggle'); }); await page.waitForTimeout(600); /* 變回人形再換房 */
     await run(page, () => { S.relics.airJump = false; });
   }
