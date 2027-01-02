@@ -77,16 +77,12 @@ test('T-12：名冊鈕與追逐鈕掛在 #scr-game，開地圖／裝備／選單
     await page.waitForFunction(() => document.getElementById('pausePanel').classList.contains('hidden'));
     assert.equal(await page.locator('#mapRosterBtn').isVisible(), true, `${w}×${h} 關回選單後名冊鈕須恢復`);
 
-    /* 開啟設定與說明覆蓋視窗時也必須完全隱藏 */
+    /* 開啟設定時也必須完全隱藏 */
     await page.evaluate(() => openSettings());
     await page.waitForFunction(() => !document.getElementById('settingsPanel').classList.contains('hidden'));
     assert.equal(await page.locator('#mapRosterBtn').isVisible(), false, `${w}×${h} 開啟設定時名冊鈕必須完全隱藏`);
     await page.evaluate(() => closeSettings());
-    await page.evaluate(() => toggleHelp(true));
-    await page.waitForFunction(() => !document.getElementById('helpPanel').classList.contains('hidden'));
-    assert.equal(await page.locator('#mapRosterBtn').isVisible(), false, `${w}×${h} 開啟說明時名冊鈕必須完全隱藏`);
-    await page.evaluate(() => toggleHelp(false));
-    assert.equal(await page.locator('#mapRosterBtn').isVisible(), true, `${w}×${h} 關回說明後名冊鈕須恢復`);
+    assert.equal(await page.locator('#mapRosterBtn').isVisible(), true, `${w}×${h} 關回設定後名冊鈕須恢復`);
 
     /* 各板名冊彈窗皆須含「對照表」說明 */
     if (w === 844) {

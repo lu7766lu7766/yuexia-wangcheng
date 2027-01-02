@@ -26,10 +26,8 @@ for (const mobile of [false, true]) {
       }
     }
     assert.deepEqual(await own(page), none);
-    await page.evaluate(() => { toggleHelp(true); gearTabSet('relic'); });
-    for (const [selector, expected] of [
-      [mobile ? '#helpKeys + p' : '#helpKeys', 4], ['#equip', 4],
-    ]) {
+    await page.evaluate(() => gearTabSet('relic'));
+    for (const [selector, expected] of [['#equip', 4]]) {
       assert.equal((await page.locator(selector).textContent()).match(/還沒拿到，在城裡找得到/g)?.length, expected, selector);
     }
   });

@@ -26,7 +26,6 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 [data-ico="equip"]{--ico:var(--art-ico-equip)}
 [data-ico="clue"]{--ico:var(--art-ico-clue)}
 [data-ico="settings"]{--ico:var(--art-ico-settings)}
-[data-ico="help"]{--ico:var(--art-ico-help)}
 [data-ico="job"]{--ico:var(--art-ico-job)}
 [data-ico="sound-on"]{--ico:var(--art-ico-sound-on)}
 [data-ico="sound-off"]{--ico:var(--art-ico-sound-off)}
@@ -91,7 +90,7 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 /* ---------- 按鈕四態 ----------
    style.css 對所有按鈕下了 !important（邊框、底圖），這裡也得用 !important。
    框畫得比邊線寬（border-image-width 9px 疊在 1.5px 邊上），按鈕大小不變。 */
-:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot),
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot),
 #scr-title .title-main button,
 #scr-title #installPanel button,
 #view-map .map-head button,
@@ -103,7 +102,7 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
  border-image:var(--art-btn) 20 fill / 9px / 0 stretch!important;
  box-shadow:0 4px 9px #0008!important;color:var(--ui-ink);text-shadow:0 2px 2px #000;
 }
-:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):hover,
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):hover,
 #scr-title .title-main button:hover,
 #scr-title #installPanel button:hover,
 #view-map .map-head button:hover,
@@ -112,7 +111,7 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 #questUi .q-foot button:hover,
 .ui-btn:hover{
  border-image-source:var(--art-btn-hover)!important;filter:none}
-:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot),
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot),
 #scr-title .title-main button.primary,
 #scr-title #installPanel button.primary,
 #view-map .map-head button.primary,
@@ -120,7 +119,7 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 #questUi .q-foot button.primary,
 .ui-btn.primary{
  border-image-source:var(--art-btn-gold)!important;color:#1f1402!important;text-shadow:0 1px 0 #fff2bd!important;box-shadow:0 4px 12px #0009,0 0 14px rgba(243,210,122,.22)!important}
-:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot):hover,
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot):hover,
 #scr-title .title-main button.primary:hover,
 #scr-title #installPanel button.primary:hover,
 #view-map .map-head button.primary:hover,
@@ -128,7 +127,7 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 #questUi .q-foot button.primary:hover,
 .ui-btn.primary:hover{
  border-image-source:var(--art-btn-gold-hover)!important}
-:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):active,
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):active,
 #scr-title .title-main button:active,
 #scr-title #installPanel button:active,
 #view-map .map-head button:active,
@@ -137,14 +136,14 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 #questUi .q-foot button:active,
 .ui-btn:active{
  border-image-source:var(--art-btn-down)!important;transform:translateY(1px) scale(.96);box-shadow:0 2px 4px #0009!important}
-:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot):active,
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot):active,
 #scr-title .title-main button.primary:active,
 #scr-title #installPanel button.primary:active,
 #view-map .map-head button.primary:active,
 #equip .gear-detail button.primary:active,
 #questUi .q-foot button.primary:active,
 .ui-btn.primary:active{border-image-source:var(--art-btn-gold-down)!important}
-:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):disabled,
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):disabled,
 #scr-title .title-main button:disabled,
 #scr-title #installPanel button:disabled,
 #view-map .map-head button:disabled,

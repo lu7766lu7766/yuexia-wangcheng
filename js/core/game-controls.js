@@ -228,7 +228,7 @@ function keyGameActive(){
   if(KeyInput.actionsFor(e.code).includes("skill"))battleScene?.releaseHoldInput(false);
  });
 })();
-/* ===== v40 提示文字隨按鍵設定更新（熱鍵列／操作說明／主選單底部）；v82 練習完成後 3 秒淡出，新變身或首進 Boss 短暫再現 ===== */
+/* ===== v40 提示文字隨按鍵設定更新（熱鍵列／主選單底部）；v82 練習完成後 3 秒淡出，新變身或首進 Boss 短暫再現 ===== */
 let hotkeyFadeTimer=null,hotkeyFlashSeen={boss:false,transform:new Set()};
 function scheduleHotkeyFade(ms=3000){
  const row=document.querySelector(".hotkey-row");if(!row)return;
@@ -260,7 +260,6 @@ function flashHotkeyHint(kind,keys){
  },4500);
 }
 function renderKeyHints(){
- const kbd=a=>KeyInput.codes(a).map(c=>'<span class="kbd">'+htmlText(keyName(c))+'</span>').join("／")||'<span class="kbd">未設定</span>';
  const row=document.querySelector(".hotkey-row");
  if(row){
   const i=(k,t,tag)=>'<span'+(tag?' data-hk="'+tag+'"':'')+'><i>'+htmlText(k)+'</i>'+t+'</span>';
@@ -269,24 +268,6 @@ function renderKeyHints(){
    i(KeyInput.label("skill"),"職技")+i(KeyInput.label("magic"),"魔法")+i(KeyInput.first("door"),"互動")+
    form("wolf","狼衝")+form("bat","蝠飛")+form("mist","霧穿");
   scheduleHotkeyFade(3000)}
- const help=$("helpKeys"),status=key=>abilityAvailable(key)?"":"（還沒拿到，"+ABILITY_SEARCH+"）";
- if(help)help.innerHTML='<b>電腦</b><br>左 '+kbd("left")+'　右 '+kbd("right")+' 移動<br>'+
-  kbd("jump")+' 跳躍・二段跳是空中再按一次'+status("airJump")+'；蝠、霧：上升（↑ 也可以）、'+kbd("down")+' 下降<br>'+
-  kbd("attack")+' 攻擊（連按三連段，取消窗接續）<br>'+
-  kbd("skill")+' 職技（人形著地，無冷卻。按住鐵壁／聚氣，跳躍或攻擊後會自動恢復；爆衝每按一次衝一次）<br>'+
-  kbd("magic")+' 魔法（人形著地，與變身共用 MP）<br>'+
-  kbd("door")+' 互動：對話、調查、搭升降籠、進守衛的門（角色頭上出現「！」時）　'+kbd("wolf")+' 狼衝'+status("wolf")+'　'+kbd("bat")+' 蝠飛'+status("bat")+'　'+kbd("mist")+' 霧穿'+status("mist")+'<br>狼按住越衝越快；蝠、霧點一下變身，上下左右飛，再點一次變回。<br>'+
-  '<span class="small">按鍵可在「選單 → 設定」自行更換。</span>';
- const touchHelp=help?.nextElementSibling;
- if(touchHelp)touchHelp.innerHTML='<b>手機</b><br>左手推搖桿移動。角色頭上出現「！」時，往上推就能互動。<br>'+
-  '右手操作攻擊、職技、魔法和跳躍。推搖桿可指定職技方向。二段跳'+status("airJump")+'是空中再按一次跳。<br>'+
-  '狼衝'+status("wolf")+'・蝠飛'+status("bat")+'・霧穿'+status("mist")+'。狼點一下短衝，按住加速；蝠和霧用搖桿飛行，再點一次或魔力用完就變回。<br>'+
-  '扇形遮罩表示冷卻，紅框表示缺魔，變身中亮金色。<br>'+
-  '在「選單 → 設定」可調整按鍵位置、大小和透明度，或切換浮動與固定搖桿。';
- /* 首頁保留較舊的備援文案，遊戲載入後讓說明跟目前版本一致。 */
- for(const line of touchHelp?.nextElementSibling?.childNodes||[]){
-  if(line.nodeType===3&&line.nodeValue.includes("變身完成房間"))line.nodeValue="變身和二段跳的道具可以在城裡找到。";
- }
  const foot=document.querySelector(".title-foot");
  if(foot){const door=KeyInput.first("door");
   foot.textContent="答錯不扣血，開口有經驗。左右移動・"+(door==="↑"?"上方向":door)+"互動・"+kbHint("jump")+"跳・"+kbHint("attack")+"攻擊・"+
@@ -538,7 +519,6 @@ function openSettings(){
  $("appVersion").textContent="版本 "+GAME_VERSION;
  const p=$("settingsPanel");if(!p||!p.classList.contains("hidden"))return;
  settingsReturnFocus=document.activeElement;settingsKeyboardOpen=!!settingsReturnFocus?.matches?.(":focus-visible");
- const help=$("helpPanel");if(help&&!help.classList.contains("hidden"))help.classList.add("hidden");
  KeyCapture.slot=null;renderKeyRows();setKeyStatus("");refreshTouchSettings();refreshMuteUI();
  const desk=isDesktop();$("setKeys").open=desk;$("setTouch").open=!desk;
  p.classList.remove("hidden");
@@ -571,7 +551,6 @@ function closeSettings(){
  $("setAlpha")?.addEventListener("input",e=>{TouchLayout.setAlpha(e.target.value/100);$("setAlphaVal").textContent=e.target.value+"%";syncResetBtn()});
  $("layoutEditBtn")?.addEventListener("click",()=>LayoutEditor.start());
  $("layoutResetBtn")?.addEventListener("click",()=>{TouchLayout.reset();refreshTouchSettings()});
- $("btnSettingsHelp")?.addEventListener("click",()=>{closeSettings();toggleHelp(true)});
  $("settingsClose")?.addEventListener("click",closeSettings);
  $("settingsPanel")?.addEventListener("pointerdown",e=>{if(e.target===$("settingsPanel"))closeSettings()});
  $("pausePanel")?.addEventListener("click",e=>{if(e.target===$("pausePanel"))closeMenu()}); /* 用 click：放開後才關，不會誤按到底下的攻擊鍵 */

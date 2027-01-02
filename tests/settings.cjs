@@ -68,9 +68,9 @@ test('主選單右上角齒輪可改鍵：互換、清除、保留最後一鍵�
   assert.match(await p.locator('#keyStatus').textContent(), /至少要保留/);
   assert.deepEqual((await map(p)).door, ['ArrowUp', '']);
   // 提示文字跟著改
-  const hints = await p.evaluate(() => ({foot: document.querySelector('.title-foot').textContent, row: document.querySelector('.hotkey-row').textContent, help: document.querySelector('#helpKeys').textContent}));
+  const hints = await p.evaluate(() => ({foot: document.querySelector('.title-foot').textContent, row: document.querySelector('.hotkey-row').textContent}));
   assert.match(hints.foot, /X 攻擊/); assert.match(hints.foot, /F 職技/);
-  assert.match(hints.row, /X攻擊/); assert.match(hints.help, /F.*職技/);
+  assert.match(hints.row, /X攻擊/); assert.match(hints.row, /F.*職技/);
   // 重新整理後保留；還原預設
   await p.reload();
   assert.deepEqual((await map(p)).attack, ['KeyX', 'KeyJ']);

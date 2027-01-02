@@ -37,7 +37,6 @@ for (const dev of Object.keys(VIEW))
     const page = await open(t, dev), bad = [];
     const look = async (where, on, off) => { if (on) await page.evaluate(on); await page.waitForTimeout(260); bad.push(...await audit(page, where)); if (off) await page.evaluate(off); };
     await look('主選單');
-    await look('說明', () => toggleHelp(true), () => toggleHelp(false));
     await look('選角', () => showSelect());
     await page.evaluate(() => { FOES.off = true; S.tutorialDone = true; pickJob('mechanic'); startGame(); });
     await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 40000 });
