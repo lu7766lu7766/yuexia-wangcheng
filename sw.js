@@ -252,7 +252,7 @@ const PRECACHE = [
   "assets/hd13/ui-stone.webp",
   "assets/hd97/fx/fx-hit-hd.webp",
   "assets/hd94/ui/ico-bat.webp",
-  "assets/hd98/skill/jump-knight.webp",
+  "assets/hd98/skill/jump-knight-side.webp",
   "assets/hd97/skill/builder-skill.webp",
   "assets/hd97/skill/builder-magic.webp",
   "assets/hd97/skill/mechanic-skill.webp",
