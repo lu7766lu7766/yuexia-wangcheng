@@ -53,10 +53,10 @@ test('歇腳間：兩扇門都到得了；按上補滿血魔、寫入自動存�
   assert.ok(Math.abs(await page.evaluate(() => battleScene.hero.x) - 2925) < 60, '回到原來那扇門前');
 });
 
-test('歇腳間換職業：新遊戲就能換、可以一直換，換完留在泉水旁；離開就不能換；選單不再有換職業，教師版照舊', { timeout: 120000 }, async t => {
+test('歇腳間換職業：新遊戲就能換、可以一直換，換完留在泉水旁；離開就不能換；選單不再有換職業，測試模式才有', { timeout: 120000 }, async t => {
   const page = await open(t);
   await goto(page, 430); await mark(page, 'seen');
-  assert.deepEqual(await page.evaluate(() => { openMenu(); const a = $('menuJob').hidden; closeMenu(); const is = Teacher.is; Teacher.is = () => true; openMenu(); const b = $('menuJob').hidden; closeMenu(); Teacher.is = is; return [a, b]; }), [true, false]);
+  assert.deepEqual(await page.evaluate(() => { openMenu(); const a = $('menuJob').hidden; closeMenu(); const tr = Teacher.trial; Teacher.trial = () => true; openMenu(); const b = $('menuJob').hidden; closeMenu(); Teacher.trial = tr; return [a, b]; }), [true, false]);
   await enterRoom(page); await goto(page, 640); await mark(page, 'seen'); await page.keyboard.press('ArrowUp');
   await page.waitForFunction(() => QuestUi.open, null, { timeout: 8000 }); await choose(page, '換職業');
   assert.equal(await page.evaluate(() => $('jobPanel').classList.contains('hidden')), false);
