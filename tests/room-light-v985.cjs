@@ -65,4 +65,8 @@ test('受傷閃紅、倒下的顏色不會被燈光蓋掉；換房後背景與�
   await enter(page, 'water2'); const s = await look(page); assert.ok(s.light && !s.bg);
   const r = await page.evaluate(() => { const q = battleScene.quest; return { cap: Castle.textureBytes(battleScene) <= CASTLE_TEX_CAP, lit: q.roomLight.front.every(f => f.im.alpha === 0 || !q.roomLight.hides(f)) }; });
   assert.deepEqual(r, { cap: true, lit: true });
+  /* 會變暗的只有背景：暗角在怪、洞口與字的後面 */
+  await enter(page, 'trunk-hall');
+  const d = await page.evaluate(() => { const l = battleScene.children.list, v = l.find(o => o.texture?.key === 'rl-vignette'); return [v.depth, Math.min(battleScene.hero.depth, ...l.filter(o => o.type === 'Text' && o.visible && o.scrollFactorX === 1 && o.depth > 1.205).map(o => o.depth))]; });
+  assert.ok(d[0] < d[1], '暗角壓到人或洞口的字 ' + d);
 });

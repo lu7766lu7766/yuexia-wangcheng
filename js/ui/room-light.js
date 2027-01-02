@@ -97,7 +97,7 @@ class RoomLight{
     if(!calm)for(let i=0;i<14;i++)this.dust.push({im:keep(s.add.image(0,0,"dress-glow")).setBlendMode(add).setScrollFactor(0).setDepth(i%3?1.4:10.9).setTint(i%2?0xcfe0ff:0xffe2b4),
       x:i*97%1170,y:120+i*71%330,r:5+i%4*2,v:6+i%5*3,p:i*1.7});
     if(!data.safe&&!data.arena&&!data.rise&&!data.bgPin&&d.front)this.foreground(data,d.front,keep);
-    keep(s.add.image(0,0,vignetteTex(s))).setOrigin(0).setDisplaySize(1170,540).setScrollFactor(0).setDepth(46.5);
+    keep(s.add.image(0,0,vignetteTex(s))).setOrigin(0).setDisplaySize(1170,540).setScrollFactor(0).setDepth(1.42); /* 只壓暗背景：怪、洞口、字都在它前面 */
     this.update(s.time.now,16,true);
   }
   foreground(data,kind,keep){
