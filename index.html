@@ -408,6 +408,9 @@ if ("serviceWorker" in navigator) {
     <label><input type="radio" name="powerMode" value="auto"><span>自動<small>清楚又省電</small></span></label>
     <label><input type="radio" name="powerMode" value="fine"><span>精細<small>最清楚、最順，較耗電</small></span></label>
     <label><input type="radio" name="powerMode" value="save"><span>省電<small>稍微柔一點，撐比較久</small></span></label></fieldset>
+   <fieldset id="setLight" class="set-line set-radios"><legend>光影效果</legend>
+    <label><input type="radio" name="roomLight" value="on"><span>開<small>有遠近層次、燈光、光束</small></span></label>
+    <label><input type="radio" name="roomLight" value="off"><span>關<small>畫面單純一點，比較省電</small></span></label></fieldset>
    <button type="button" class="btn-fullscreen" data-ico="fullscreen" onclick="goFullscreen()">全螢幕</button>
    <p class="small set-note">手機把遊戲「加入主畫面」後，從圖示打開就是滿版。</p>
    <button type="button" id="downloadOffline">下載全部，離線也能玩</button>
@@ -539,6 +542,7 @@ if ("serviceWorker" in navigator) {
 <script src="js/core/game-events.js?v=98.4"></script>
 <script src="js/hero/hurtbox.js?v=98.4"></script>
 <script src="js/core/savelamp.js?v=98.4"></script>
+<script src="js/ui/room-light-art.js?v=98.4"></script>
 <script src="js/ui/room-light.js?v=98.4"></script>
 <script src="js/hero/herodown.js?v=98.4"></script>
 <script src="js/hero/thief-slash.js?v=98.4"></script>

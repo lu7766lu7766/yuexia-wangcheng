@@ -96,7 +96,7 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
     finally{active=false}
   },
   staleKey(k,toZone,keepZCv,keepBgMix,zoneKeys,withFoes){
-    return zoneKeys.has(k)||k.startsWith("c1-carry-")
+    return zoneKeys.has(k)||k.startsWith("c1-carry-")||k.startsWith("rl-")&&k!=="rl-beam"&&k!=="rl-vignette"
       ||(k.startsWith("f-bgmix-")&&k!==keepBgMix)
       ||(k.startsWith("h-elbow-")&&toZone!=="pro-02")
       ||(k.startsWith("m-cv-")&&toZone!=="pro-03")
