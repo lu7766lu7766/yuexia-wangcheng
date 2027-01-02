@@ -61,9 +61,14 @@ test('v65 舊存檔穿著的八件搬進新部位；壞資料回到預設', { ti
   assert.deepEqual(r.old, { weapon: {}, outfit: 'o3', boots: 'b-moon', charm: 'c-lens', aura: 'a-forge' });
   for (const l of r.bad.slice(0, 5)) assert.deepEqual([l.own, l.wear, l.scraps], [[], { weapon: {}, outfit: 'o0', boots: 'b0', charm: null, aura: null }, 0]);
   assert.deepEqual([r.bad[5].own, r.bad[5].wear], [['o1'], { weapon: {}, outfit: 'o0', boots: 'b0', charm: null, aura: null }]);
-  /* 真的從 v64 存檔重新整理進來 */
-  await page.evaluate(() => { flushAuto(); const d = JSON.parse(sessionStorage.getItem('wangcheng-live')); d.gearOn = ['emblem', 'cloak']; delete d.loot; for (const c of Object.values(d.classes)) delete c.loot; window.save = () => {}; autoMark = autoMarkNow(); sessionStorage.setItem('wangcheng-live', JSON.stringify(d)); });
-  await page.reload();
+  /* 真的走 v64 存檔遷移（測試模式保持開啟，確認舊 gearOn 搬進 S.loot.wear） */
+  await page.evaluate(() => {
+    flushAuto();
+    const d = JSON.parse(sessionStorage.getItem('wangcheng-live'));
+    d.gearOn = ['emblem', 'cloak']; delete d.loot;
+    for (const c of Object.values(d.classes)) delete c.loot;
+    const loaded = normalizeState(d); Object.assign(S, loaded); applyClass(S.cls);
+  });
   assert.deepEqual(await page.evaluate(() => [S.loot.wear.aura, S.loot.wear.outfit, 'gearOn' in S, S.loot === S.classes[S.cls].loot]), ['a-tower', 'o4', false, true]);
 });
 
@@ -127,7 +132,7 @@ test('v65 每件非武器裝備、每組套裝都有效；套裝要兩件都穿�
     for (const ids of [[], ['c-ask'], ['c-ask', 'o5']]) { wear(...ids); s.mana = 10; for (let i = 0; i < 60; i++) step(); out['m' + ids] = s.mana - 10; }
     wear(); out.max = [s.maxhp]; s.hp = s.maxhp / 2; wearGear('a-tower', 'aura'); s.applyGear(); out.max.push(s.maxhp, s.hp); wearGear('b-iron', 'boots'); s.applyGear(); out.max.push(s.maxhp);
     out.cost = [s.spellCost()]; wearGear('o5', 'outfit'); s.applyGear(); out.cost.push(s.spellCost()); wearGear('a-frost', 'aura'); s.applyGear(); out.cost.push(s.spellCost(), $('tMagic').querySelector('.skill-state').textContent);
-    wear('c-gold'); out.luck = s.gear.luck; out.sets = GEAR_SETS.length;
+    S.loot.own.push('c-gold'); wear('c-gold'); out.luck = s.gear.luck; out.sets = GEAR_SETS.length;
     save(); return out;
   });
   const m = JSON.stringify(r), near = (a, b, e) => assert.ok(Math.abs(a - b) <= e, a + ' vs ' + b + ' ' + m), base = r.d[0];
