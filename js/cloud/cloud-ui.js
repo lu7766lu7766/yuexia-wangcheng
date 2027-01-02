@@ -56,11 +56,21 @@ const CloudUI=(()=>{
  /* ---- 各種問題 ---- */
  const claim=data=>ask("claim",words("這是你的進度嗎？存到線上以後，換一台也能接著玩。")+card(data,"這台的進度")+
   acts([button("yes","是我的，存到線上","primary"),button("no","不是我的"),button("later","先不要")]),{answer:act=>act==="later"?null:act});
- function choose(local,remote){
+ /* mine＝兩局都是這個帳號的（不同局）；shared＝大家共用的裝置：這台的進度多半是別人的，合併要再確認一次 */
+ async function choose(local,remote,{mine=false,shared=false}={}){
   const newer=local.at>remote.at?"local":"cloud",tag=k=>k===newer?`<i class="cloud-new">比較新</i>`:"";
-  return ask("choose",words("這台的進度也是你的嗎？合在一起，兩邊打到的東西、解開的機關都會留著。","只用一份的話，另一份會放進紀錄格。")+
+  const lead=shared&&!mine?"cloud":mine?newer:"both",pick=(act,text)=>button(act,text,act===lead?"primary":"");
+  const both=pick("both",mine?"兩局合在一起":"是我的，合在一起"),cloud=pick("cloud","只用線上那份"),here=pick("local","只用這台這份");
+  const text=shared&&!mine?["這台是大家共用的，這台的進度可能是別人的。","用線上那份的話，這台原本的會放進紀錄格。"]
+   :mine?["這台和線上是兩局不同的冒險，要用哪一局？","沒選的那一局會放進紀錄格，之後讀得回來。"]
+   :["這台的進度也是你的嗎？合在一起，兩邊打到的東西、解開的機關都會留著。","只用一份的話，另一份會放進紀錄格。"];
+  const answer=await ask("choose",words(...text)+
    `<div class="cloud-saves">${card(remote,"線上那份"+tag("cloud"))}${card(local,"這台這份"+tag("local"))}</div>`+
-   acts([button("both","是我的，合在一起","primary"),button("cloud","只用線上那份"),button("local","只用這台這份"),button("later","先不選")]),{answer:act=>act==="later"?null:act});
+   acts([...(lead==="both"?[both,cloud,here]:lead==="local"?[here,cloud,both]:[cloud,here,both]),button("later","先不選")]),{answer:act=>act==="later"?null:act});
+  if(!shared||mine||answer!=="both"&&answer!=="local")return answer;
+  const sure=await ask("sure",words("這台的進度真的是你的嗎？",answer==="both"?"合在一起以後，這台的進度會存進你的帳號。":"這台的進度會換掉你線上的那份。")+card(local,"這台的進度")+
+   acts([button("back","不是，回去重選","primary"),button("yes","是我的")]),{later:"back",answer:act=>act});
+  return sure==="yes"?answer:choose(local,remote,{mine,shared});
  }
  const foreign=hasCloud=>ask("foreign",words("這台的進度是另一個帳號的，不會傳到你的線上存檔。",hasCloud?"換進度之前，原本那份會放進紀錄格。":"開新的一局之前，原本那份會放進紀錄格。")+
   acts([hasCloud?button("cloud","接上我線上的進度","primary"):"",button("new","開新的一局",hasCloud?"":"primary"),button("later","先照現在這樣玩")]),{answer:act=>act==="later"?null:act});

@@ -2,7 +2,7 @@
 /* 線上存檔的搬運（T-93、T-95）：載入登入元件、跳去 Google 與回來、上傳下載、登出、刪除。
    管：網路、登入、這台和線上之間搬東西。不管：該怎麼做（cloud-plan.js）、畫面（cloud/cloud-ui.js）、時數（playtime.js）。
    沒按過登入、這台也沒登入過的人：這支檔什麼網路要求都不發。
-   守住三件事：兩份都有新的就合在一起（save-merge.js），要蓋掉任何一份之前先問、先放一份到紀錄格；只傳「主人＝現在登入的人」的進度；版次對不上就停下來。 */
+   守住三件事：同一局兩邊都有新的才自己合在一起（save-merge.js），不同局一定問；要蓋掉任何一份之前先放一份到紀錄格；只傳「主人＝現在登入的人」的進度；版次對不上就停下來。 */
 const Cloud=(()=>{
  const KEY="wangcheng-cloud",PENDING="wangcheng-cloud-pending",DECLINED="wangcheng-cloud-no",OUT="wangcheng-cloud-out",LOGIN="wangcheng-login";
  const LOCK="wangcheng-cloud",TICK=5000,WAIT=20000,STATS_EVERY=600000,RECHECK=300000;
@@ -10,6 +10,7 @@ const Cloud=(()=>{
  const readInfo=()=>[json(sessionStorage,KEY),json(localStorage,KEY)].find(v=>v&&typeof v.uid==="string"&&v.uid)||null;
  let info=readInfo(),loading=null,live=null,user=null,authReady=null,state=info?"wait":"out";
  let lastPush=0,lastStats=0,lastSync=0,pausedUntil=0,mile=null,needSync=false,queued=false,told=false,skipProfile=false,triedAt=0,chain=Promise.resolve();
+ const tried=new Set(); /* 新開的一局，已經去對過一次線上的 */
  const later=new Set(); /* 這次開遊戲已經問過、玩家說等一下的（帳號:哪一局） */
  const student=()=>new URLSearchParams(location.search).get("mode")==="student";
  const role=()=>info?.role||"pending";
@@ -138,7 +139,7 @@ const Cloud=(()=>{
   flushAuto();
   const a=readAuto();if(!a||!hasProgress(a.data))return null;
   const c=isRecord(a.data.cloud)?a.data.cloud:{};
-  return {record:a,run:String(a.run||a.data.run||""),owner:String(c.uid||""),n:c.n||0,rev:String(c.rev||""),base:String(c.mark||""),mark:markSafe(a.data)};
+  return {record:a,run:String(a.run||a.data.run||""),owner:String(c.uid||""),n:c.n||0,rev:String(c.rev||""),base:String(c.mark||""),back:!!c.back,mark:markSafe(a.data)};
  }
  const newRev=()=>random().slice(0,16);
  /* 改自動存檔上的「主人、版次」。只改和剛才看到的同一條：中途讀了別的紀錄就不動。版次記號換新，另一個分頁會知道要接上 */
@@ -220,6 +221,7 @@ const Cloud=(()=>{
   if(playing){enterFromJournal(true);setTimeout(()=>setMsg(merged?"兩份進度合在一起了。":"已接上線上的進度。"),1600)}else refreshTitle();
   return true;
  }
+ const cloudCopy=(uid,remote)=>({...remote.data,started:true,run:remote.run,cloud:{uid,n:remote.n,rev:remote.rev,mark:remote.mark}});
  /* 兩份合成一份，換上合好的。人在哪、穿什麼照正在玩的；沒在玩就照比較新的那份。
     不同局才把兩份原檔各留一格：合起來不會少東西，所以格子滿了就不留、也不打斷玩家 */
  async function takeMerged(uid,remote,local){
@@ -228,8 +230,9 @@ const Cloud=(()=>{
   const data=SaveMerge.merge(here?mine:remote.data,here?remote.data:mine,{Castle,sameRun});data.playSec+=Playtime.take(uid,local.run);
   if(!sameRun){
    const spare=()=>readSlots().includes(null);
-   if(spare())await backup(local.record.data,"合在一起之前，這台的進度");
-   if(spare())await backup({...remote.data,started:true,run:remote.run},"合在一起之前，線上的進度");
+   /* 兩份都記上主人：之後讀回來就照讀的那份，不會又被問、又被合回去 */
+   if(spare())await backup({...local.record.data,cloud:{uid,n:0,rev:"",mark:""}},"合在一起之前，這台的進度");
+   if(spare())await backup(cloudCopy(uid,remote),"合在一起之前，線上的進度");
   }
   return takeCloud(uid,{...remote,data},local,false,true);
  }
@@ -295,12 +298,18 @@ const Cloud=(()=>{
     if(!await takeMerged(uid,remote,local)){later.add(key);set("held");break}
     if(await pushNow(true)==="race")continue;
     break}
+   if(act==="rewind"){
+    if(!await backup(cloudCopy(uid,remote),"讀回紀錄之前，線上的進度")){later.add(key);set("held");break}
+    if(user?.uid!==uid)return;if(moved())continue;
+    await stamp(localNow(),{uid,n:remote.n,rev:remote.rev,mark:""});claimTime(uid,local.run);
+    if(await pushNow(true)==="race")continue;
+    break}
    if(act==="choose"){
-    const answer=await CloudUI.choose(localCard(local),cloudCard(remote));
+    const answer=await CloudUI.choose(localCard(local),cloudCard(remote),{mine:local.owner===uid,shared:!!info?.shared});
     if(user?.uid!==uid)return;if(moved())continue;
     if(answer==="both"){if(await takeMerged(uid,remote,localNow())){later.delete(key);if(await pushNow(true)==="race")continue;break}}
     if(answer==="cloud"&&await takeCloud(uid,remote,localNow(),true)){later.delete(key);done();break}
-    if(answer==="local"&&await backup({...remote.data,started:true,run:remote.run,cloud:{uid,n:remote.n,rev:remote.rev,mark:remote.mark}},"線上那份進度")){
+    if(answer==="local"&&await backup(cloudCopy(uid,remote),"線上那份進度")){
      if(user?.uid!==uid)return;if(moved())continue;
      await stamp(localNow(),{uid,n:remote.n,rev:remote.rev,mark:""});claimTime(uid,local.run);later.delete(key);
      if(await pushNow(true)==="race")continue;break}
@@ -332,6 +341,7 @@ const Cloud=(()=>{
   const uid=user.uid,local=localNow();
   if(!local||local.owner!==uid)return "clean"; /* 這台目前沒有自己的進度：別人的絕不上傳 */
   if(later.has(uid+":"+local.run)||declined(uid,local.run)||autoBehind(local.record))return false;
+  if(local.back)return "race"; /* 剛讀回舊的紀錄：先把線上那份放進紀錄格，才可以蓋 */
   if(local.mark===local.base){if(force&&Playtime.waiting(uid)>=30)await pushStats(true);return "clean"}
   if(!CloudPlan.shouldPush({uid,local,now:Date.now(),last:lastPush,force,pausedUntil}))return false;
   if(navigator.onLine===false){set("offline");return false}
@@ -471,7 +481,7 @@ const Cloud=(()=>{
   const a=readAuto();if(!a||!hasProgress(a.data))return;
   const uid=user.uid,run=String(a.run||a.data.run||""),owner=a.data.cloud?.uid||"",key=uid+":"+run;
   if(later.has(key)||declined(uid,run))return;
-  if(owner!==uid){wantSync();return} /* 新的一局、或別人的：問清楚 */
+  if(owner!==uid||a.data.cloud.back||!a.data.cloud.n&&!tried.has(key)){tried.add(key);wantSync();return} /* 新的一局、剛讀回來的、或別人的：先跟線上對清楚 */
   const now=CloudPlan.milestone(a.data),force=mile!==null&&now>mile;
   if(CloudPlan.shouldPush({uid,local:{owner,mark:markSafe(a.data),base:a.data.cloud.mark},now:Date.now(),last:lastPush,force,pausedUntil})){queued=true;serial(async()=>{try{if(await pushNow(force)==="race")await reconcile()}finally{queued=false}})}
   else if(Date.now()-lastStats>=STATS_EVERY&&Playtime.waiting(uid)>=60){lastStats=Date.now();serial(()=>pushStats(true))}
@@ -506,6 +516,8 @@ const Cloud=(()=>{
    return serial(reconcile);
   },
   editProfile:()=>serial(async()=>{skipProfile=false;await askProfile()}),
+  /* 玩家讀了一格紀錄：之前說過「先不選」也重新對一次 */
+  loaded(){if(!user)return;later.delete(user.uid+":"+String(S.run||""));wantSync()},
   saved(){if(user)setTimeout(()=>push(true),0)} /* 按了存檔 */
  };
 })();

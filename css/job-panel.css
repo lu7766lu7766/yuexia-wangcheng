@@ -34,6 +34,13 @@
 #jobPanel .job-foot button{margin:0;min-height:54px;font-size:20px}
 .job-foot #jobStay{flex:1}.job-foot #jobGo{flex:1.4}
 .job-sex{display:flex;gap:6px}#jobPanel .job-sex button{min-width:64px;padding:0 12px}
+/* 電腦：數值是「字在上、長條在下」，武器橫排在人的下面；筆電 1280 寬也看得到長條 */
+@media (min-width:1181px) and (min-height:481px){
+ #jobPanel .job-card{grid-template:"name name" auto "art stats" minmax(0,1fr) "best best" auto "arms arms" auto/minmax(0,56%) minmax(0,1fr)}
+ .job-stats>span{grid-template:"k v" auto "bar bar" auto/1fr auto;gap:5px 8px}.job-stats i{grid-area:bar}
+ .job-stats b{grid-area:v}
+ .job-best{grid-template-columns:46px minmax(0,1fr)}.job-best>img{width:46px;height:46px}
+}
 /* 平板直拿、窄視窗：全身像放上面、資料放下面 */
 @media (max-width:1180px) and (min-height:481px){
  #jobPanel .job-card{grid-template:"art" minmax(0,1fr) "name" auto "stats" auto "best" auto "arms" auto/minmax(0,1fr);gap:8px;padding:8px 10px}

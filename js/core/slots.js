@@ -197,13 +197,16 @@ function loadFromSlot(i){
  const slot=readSlots()[i];if(!slot)return false;
  if(!askLose("讀取第 "+(i+1)+" 格"))return false;
  closeSlots(false);closeMenu(false);if(typeof CastleRun!=="undefined")CastleRun.reset();adoptState(slot.data);
- S.started=true;markSaved(i,slot.at);save();refreshChar();
+ S.started=true;markSaved(i,slot.at);
+ if(isRecord(S.cloud))S.cloud={...S.cloud,mark:"",back:1}; /* 玩家自己要回到這一份：線上存檔照這份，線上那份先另外留好（cloud.js） */
+ autoMark=null;save();refreshChar();if(typeof Cloud!=="undefined")Cloud.loaded(); /* 內容剛好一樣也要寫：主人與版次換了 */
  setMsg("已讀取第 "+(i+1)+" 格。");playCue("save-chime");enterExplore(true);return true}
 /* 從頭開始的一局：職業、班級都重選；變身操作方式是設定，照舊 */
 function newAdventure(){
  flushAuto();if(!askLose("開始新的冒險"))return;
  if(typeof CastleRun!=="undefined")CastleRun.reset();
- adoptState({...blankState(),transformMode:S.transformMode});save();showSelect()}
+ const uid=typeof Cloud!=="undefined"?Cloud.who():""; /* 登入著開的新局就是這個人的 */
+ adoptState({...blankState(),transformMode:S.transformMode,...(uid?{cloud:{uid,n:0,rev:"",mark:""}}:{})});save();showSelect()}
 
 /* ===== 紀錄格畫面：主選單「翻開旅誌」、遊戲選單「存檔」「讀取」共用 ===== */
 let slotMode="load",slotReturnFocus=null;

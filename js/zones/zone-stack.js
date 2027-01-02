@@ -57,7 +57,7 @@
   function board(part,N){
     const s=part.s,g=G[N],room=g.room,key="stack-"+N,flag=key;
     const record=()=>zoneWorld(ZID).puzzle?.[key];
-    const restore=()=>{
+    const saved=()=>{
       const r=record(),base=PuzzleStack.start(N);
       if(!r)return base;
       const at={...base.at};
@@ -65,6 +65,8 @@
       const on=Object.fromEntries((r.on||[]).map(id=>[id,true])),seen=r.seen?.includes("key")?{key:true}:undefined;
       return PuzzleStack.load(N,{v:1,room:String(N),island:base.island,hold:null,at,on,...(seen&&{seen})});
     };
+    /* 寫著已經解開，盤面卻不見或沒解（合併、密語、很舊的存檔）：石頭已經扣住不能搬，只能直接補成解開的樣子 */
+    const restore=()=>{const st=saved();return part.done(flag)&&!room.unlocked(st)?PuzzleStack.ending(N):st};
     let state=restore();
     const persist=()=>{
       const w=zoneWorld(ZID);(w.puzzle||(w.puzzle={}))[key]={at:Object.entries(state.at).map(([i,l])=>i+":"+l),on:Object.keys(state.on),seen:state.seen?["key"]:[]};save();
