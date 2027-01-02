@@ -467,10 +467,10 @@ test('不能搬的東西點了說原因；檢查紅字點得到那一座；非�
   await page.click('#me-undo'); await settled(page);
   assert.equal(await page.locator('#me-issues li.red').count(), 0);
 
-  /* 解謎房：沒有搬石台的開關，寫一句這間只能補牆；遊戲照常點得到 */
+  /* 解謎房：沒有搬石台的開關，寫一句直接在畫面上拖；遊戲照常點得到 */
   await goRoom(page, 'court');
   assert.equal(await page.locator('#me-dragtoggle').isVisible(), false);
-  assert.match(await page.textContent('#me-dragnote'), /這間只能補牆/);
+  assert.match(await page.textContent('#me-dragnote'), /直接在畫面上拖/);
   assert.equal(await page.locator('#me-drag-layer').isVisible(), false);
 });
 

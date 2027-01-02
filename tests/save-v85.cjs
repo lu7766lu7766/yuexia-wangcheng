@@ -210,7 +210,7 @@ test('v85 另一個分頁只是重新整理、沒有新進度：這邊答題不�
   const b = await a.newTab(); await b.evaluate(() => loadAuto()); await ready(b, 'trunk-upper');
   await b.evaluate(() => { S.resumeAt = { cls: S.cls, id: 'hall2' }; autoMark = null; flushAuto(); });
   const scene = await a.evaluateHandle(() => battleScene.quest);
-  await a.evaluate(() => Teacher.enter?.()); await a.evaluate(() => $('teacherPanel').classList.remove('hidden'));
+  await a.evaluate(() => { $('scr-main').classList.remove('hidden'); });
   await look(b, false); await look(a, true);
   assert.deepEqual(await a.evaluate(q => [battleScene.quest === q, S.autoRev === readAuto().rev], scene), [true, true]); assert.deepEqual(a.asked, []);
   await look(a, false); await look(b, true); await giveKey(b); await look(b, false); await look(a, true);

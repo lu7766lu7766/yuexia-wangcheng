@@ -96,6 +96,7 @@ async function climbEast(page) {
 test('格子：Castle.check() 為空、待辦清單已清空、沒有用 teleport 蓋過去', { timeout: 120000 }, async t => {
   const page = await open(t);
   const r = await run(page, () => ({ check: Castle.check(), pending: Castle.pending, rooms: Object.keys(Castle.roomIndex).length, tele: Object.values(Castle.zones).flatMap(z => Object.entries(z.openings).flatMap(([k, l]) => l.filter(o => o.teleport).map(o => k + '.' + o.id))).sort() }));
+  assert.deepEqual(await run(page, () => Object.keys(Castle.roomIndex).flatMap(k => Castle.openings(k).filter(o => o.pass === 'hole' && o.dir === 'down' && !Castle.roomDef(o.to)?.name).map(o => k + '.' + o.id))), [], '每個地板口都寫得出去哪一間');
   assert.deepEqual(r.check, []);
   assert.equal(r.rooms, 130); /* v97 ＋信塔、星圖穹頂、輸送塔、書庫天井、石骨豎井；v96 ＋城牆外壁；v94 ＋跑圖房（城門、信使大廳、地圖室、分揀室、回信室各四間，第 1 章六間）、城門歇腳間 */
   assert.deepEqual(r.pending, []);
@@ -920,9 +921,10 @@ test('複驗2 取消換房沒有任何副作用：重試照樣拿到進房無敵
     await openAll(page); await page.waitForTimeout(wolf ? 1600 : 100);
     await run(page, () => { const s = battleScene; s.invulnUntil = 0; s.quest.place(140, 470); s.quest.edgeLockUntil = 0; });
     await page.keyboard.down('ArrowLeft');
-    await page.waitForFunction(() => battleScene.quest.key === 'stack-1', null, { polling: 'raf', timeout: 8000 });
-    await page.keyboard.up('ArrowLeft');
-    assert.ok(await run(page, () => battleScene.invulnUntil - battleScene.time.now) > 500, '重試沒有拿到進房無敵');
+    /* 進房那一刻就在頁面裡看：等回到測試這邊再讀，電腦忙的時候無敵早就過了 */
+    const safe = await page.waitForFunction(() => battleScene.quest.key === 'stack-1' && battleScene.invulnUntil - battleScene.time.now > 500, null, { polling: 'raf', timeout: 8000 }).then(() => true, () => false);
+    await page.keyboard.up('ArrowLeft'); assert.equal((await where(page)).room, 'stack-1');
+    assert.ok(safe, '重試沒有拿到進房無敵');
   }
 });
 

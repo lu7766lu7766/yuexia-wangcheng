@@ -272,7 +272,7 @@ const MapRosterUI=(()=>{
       @keyframes mrPulse{0%,100%{box-shadow:0 4px 12px rgba(0,0,0,.45),0 0 0 0 rgba(255,220,104,.72)}50%{box-shadow:0 4px 14px rgba(0,0,0,.5),0 0 0 7px rgba(255,220,104,0),0 0 14px rgba(255,220,104,.95)}}
       @media(prefers-reduced-motion:reduce){#mapRosterBtn.mr-pulse{animation:none;box-shadow:0 4px 12px rgba(0,0,0,.45),0 0 0 3px rgba(255,220,104,.85)}}
       #scr-game.hidden #mapRosterBtn,#scr-game.quest-talk #mapRosterBtn,#scr-game.layout-edit #mapRosterBtn,body.layout-editing #mapRosterBtn,
-      body:has(#introLayer:not(.hidden),#helpPanel:not(.hidden),#settingsPanel:not(.hidden),#pausePanel:not(.hidden),#teacherPanel:not(.hidden),#slotPanel:not(.hidden),#roomPanel:not(.hidden),#jobPanel:not(.hidden),#bossMissingPanel:not(.hidden),#proofPanel:not(.hidden),#echoPanel:not(.hidden)) #mapRosterBtn{display:none!important}
+      body:has(#introLayer:not(.hidden),#helpPanel:not(.hidden),#settingsPanel:not(.hidden),#pausePanel:not(.hidden),#slotPanel:not(.hidden),#roomPanel:not(.hidden),#jobPanel:not(.hidden),#bossMissingPanel:not(.hidden),#proofPanel:not(.hidden),#echoPanel:not(.hidden)) #mapRosterBtn{display:none!important}
       #mapRosterBtn:active{transform:scale(.96)}
       #mapRosterBtn img{width:22px;height:16px;object-fit:contain}
       #mapRosterModal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;

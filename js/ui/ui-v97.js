@@ -1,8 +1,8 @@
 "use strict";
-/* v97 首字花牌：把標題和選單項目的第一個字包成花牌（樣式在 ui-v97.css 的 .cap）。
+/* v97 首字花牌：把標題和選單項目的第一個字包成花牌（樣式在 ui-v97.css 的 .cap）。「接著上次」是快捷不是選項，不包（使用者 2027-01-02）。
    文字之後被程式改掉（例如「聲音開」變「聲音關」）會自動重包；讀出來的字不變。 */
 const UI97=(()=>{
- const PLACES="#scr-title .title-main button>b,#btnContinue,#scr-select>h2,.help-card>h2,#slotTitle,#pausePanel .ui-char-nav button";
+ const PLACES="#scr-title .title-main button>b,#scr-select>h2,.help-card>h2,#slotTitle,#pausePanel .ui-char-nav button";
  function cap(el){
   for(const n of [...el.childNodes]){
    const text=n.nodeType===3?n.data.trim():"";

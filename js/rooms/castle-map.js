@@ -40,7 +40,8 @@ const CastleMap=(()=>{
         if(!r.built)continue;
         const visited=seen.has(r.id)||r.id===cur,guard=r.kind==="guard"||r.kind==="boss"||!!r.bossId;
         const beaten=guard&&beatenRoom(z,r);
-        rooms[r.id]={key:r.id,zone:z.id,zoneName:z.name,name:r.name,kind:r.kind,g:r.grid,open,visited,
+        rooms[r.id]={key:r.id,zone:z.id,zoneName:z.name,name:r.name,kind:r.kind,g:r.grid,open,visited,trod:Castle.trodOf(save,r.id), /* null＝整間都走過 */
+         
           chest:(visited||relic&&open)&&r.chests.some(c=>!chests.has(c)),rest:r.kind==="rest"||!!r.restId,
           echo:r.echoId||"",echoOn:!!r.echoId&&cw.echoes.includes(r.echoId),guard,beaten};
         list.push(rooms[r.id]);
@@ -127,7 +128,7 @@ const CastleMap=(()=>{
   }
   function roomInfo(r){
     const bits=[roomTitle(r)];
-    if(!r.visited)bits.push("還沒去過");
+    if(!r.visited)bits.push("還沒去過");else if(r.trod)bits.push("還有角落沒走到");
     if(r.rest)bits.push("有歇腳間");
     if(r.guard)bits.push(r.beaten?"守衛已打贏":"守衛在這裡");
     if(r.chest)bits.push("還有寶箱沒拿");
@@ -182,7 +183,7 @@ const CastleMap=(()=>{
         seenPair.add(pk.key);
         const n=(pairCount.get(pk.base)||0)+1;pairCount.set(pk.base,n);
         const id=n===1?pk.base:pk.base+"#"+n;
-        const both=b.visited,s=seam(a.g,b.g);
+        const both=b.visited,s=seam(a.g,b.g),dark=!Castle.trodExit(a.trod,a.key,op)&&!(both&&backOp&&Castle.trodExit(b.trod,b.key,backOp)); /* 還沒走到這個口 */
         let from=a,to=b,opF=op,opT=backOp,oneWay=false,arriveOnly=false,arriveEnd="",openDir=0,state="open";
         if(!both){
           /* 只走過 a：不讀 b 的鎖或秘密，避免洩漏沒去過的地方 */
@@ -230,7 +231,7 @@ const CastleMap=(()=>{
         const high=isHighExit(opF)||(both&&isHighExit(opT));
         const opY=Number.isFinite(opF.y)?opF.y:both&&Number.isFinite(opT?.y)?opT.y:null;
         const realSeam=seam(from.g,to.g);
-        out.set(id,{id,a:from,b:to,op:opF,opBack:both?opT:null,oneWay,arriveOnly,arriveEnd,openDir,both,seam:realSeam,passKind,state,forms,shortcut,high,opY,dir:opF.dir||""});
+        out.set(id,{id,a:from,b:to,op:opF,opBack:both?opT:null,oneWay,arriveOnly,arriveEnd,openDir,both,seam:realSeam,passKind,state,forms,shortcut,high,opY,dark,dir:opF.dir||""});
       }
     }
     return [...out.values()];
@@ -284,7 +285,7 @@ const CastleMap=(()=>{
     beaten:`<path d="M12 2.5 20 5.5v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10v-6z" fill="#2f7a55" stroke="#d8ffe4" stroke-width="1.8" stroke-linejoin="round"/><path d="m7.8 12 3 3 5.4-6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
     chest:`<path d="M3 11V9q0-4 5-4h8q5 0 5 4v2z" fill="#c98a2c" stroke="#3a1d08" stroke-width="1.5"/><path d="M3 11h18v8H3z" fill="#e2a83c" stroke="#3a1d08" stroke-width="1.5"/><path d="M10 9.5h4v5h-4z" fill="#fff0b8" stroke="#3a1d08" stroke-width="1.3"/>`,
     goal:`<path d="M6 22V3" stroke="#fff0b8" stroke-width="2.4" stroke-linecap="round"/><path d="M7 3.5q4-2 7 0t6 .5v9q-3 1.6-6 0t-7 .2z" fill="#ff6a4a" stroke="#4a0d08" stroke-width="1.4" stroke-linejoin="round"/>`,
-    here:`<circle cx="12" cy="12" r="7" fill="#ffd45a" stroke="#1a1030" stroke-width="2"/><circle cx="12" cy="12" r="2.8" fill="#1a1030"/>`,
+    here:`<circle cx="12" cy="12" r="8" fill="#fff" stroke="#0a0d22" stroke-width="2"/><circle cx="12" cy="12" r="4.6" fill="#e0485a"/>`,
     lock:`<path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#e8edff" stroke-width="2.4"/><rect x="5.5" y="10.5" width="13" height="10" rx="2" fill="#e8edff"/>`
   };
   const icon=(name,x,y,size,cls="")=>`<svg x="${x-size/2}" y="${y-size/2}" width="${size}" height="${size}" viewBox="0 0 24 24" class="cm-icon ${cls}" data-icon="${name}">${ICON[name]}</svg>`;
@@ -292,11 +293,19 @@ const CastleMap=(()=>{
   /* 通路走線：castle-map-route.js */
   const { routeFarCorridors } = CastleMapRoute({ seam, CW, CH, rect });
 
+  /* 走過的格子；貼著房間外框的那幾邊多留一點，外框的線才不會被切掉 */
+  function cells(t,b,out){
+    let html="";const w=b.w/t.c,h=b.h/t.r,f=v=>v.toFixed(1);
+    for(let y=0;y<t.r;y++)for(let x=0;x<t.c;x++)if(t.m>>(y*t.c+x)&1){
+      const x1=b.x+x*w-(x?.2:out),x2=b.x+(x+1)*w+(x<t.c-1?.2:out),y1=b.y+y*h-(y?.2:out),y2=b.y+(y+1)*h+(y<t.r-1?.2:out);
+      html+=`<rect x="${f(x1)}" y="${f(y1)}" width="${f(x2-x1)}" height="${f(y2-y1)}"/>`;
+    }
+    return html;
+  }
   function drawRoom(r,m,zone){
     const b=rect(r.g),cx=b.x+b.w/2,cy=b.y+b.h/2,here=r.key===m.cur;
     const short=r.name.split("・").pop(),named=short.length*9.4<=b.w-4;
     const marks=[];
-    if(here)marks.push("here");
     if(r.open||here){ /* 沒開放的區只留形狀，上面蓋霧與一塊「尚未開放」 */
     if(r.key===m.goal)marks.push("goal");
     if(r.guard)marks.push(r.beaten?"beaten":"guard");
@@ -306,12 +315,16 @@ const CastleMap=(()=>{
     const per=Math.max(1,Math.floor((b.w-2)/17)),rows=Math.ceil(marks.length/per),size=rows>1||per<2?15:17;
     const icons=marks.map((n,i)=>{
       const row=Math.floor(i/per),inRow=Math.min(per,marks.length-row*per),x=cx+(i%per-(inRow-1)/2)*(size+1),y=cy+(row-(rows-1)/2)*size-(named&&rows<2?6:0);
-      return (n==="here"?`<circle class="cm-pulse" cx="${x}" cy="${y}" r="11"/>`:"")+icon(n,x,y,n==="here"?size+2:size,n==="goal"?"cm-bob":"");
+      return icon(n,x,y,size,n==="goal"?"cm-bob":"");
     }).join("");
+    /* 人在房間的哪裡就畫在哪裡（讀檔頁等人還沒進房時放正中間） */
+    const at=here&&(heroAt(r.key)||{x:.5,y:1}),hx=at&&b.x+9+at.x*(b.w-18),hy=at&&b.y+9+at.y*(b.h-18);
+    const me=at?`<circle class="cm-pulse" cx="${hx}" cy="${hy}" r="11"/>`+icon("here",hx,hy,19):"";
     return `<g class="cm-room${here?" is-here":""}" data-room="${r.key}" data-zone="${r.zone}" data-state="visited" tabindex="0" role="img" aria-label="${esc(roomInfo(r))}${here?"　目前位置":""}">
-      <rect class="cm-floor" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4" fill="${zone.color}"/>
-      <rect class="cm-inner" x="${b.x+3}" y="${b.y+3}" width="${b.w-6}" height="${b.h-6}" rx="2"/>
-      ${named&&rows<2&&(r.open||here)?`<text class="cm-name" style="--max:${((b.w-3)/short.length).toFixed(1)}px" x="${cx}" y="${b.y+b.h-7}">${esc(short)}</text>`:""}${icons}</g>`;
+      ${r.trod?`<clipPath id="cm-lit-${r.key}">${cells(r.trod,b,3)}</clipPath><rect class="cm-dark" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4"/>`:""}
+      <g${r.trod?` clip-path="url(#cm-lit-${r.key})"`:""}><rect class="cm-floor" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4" fill="${zone.color}"/>
+      <rect class="cm-inner" x="${b.x+3}" y="${b.y+3}" width="${b.w-6}" height="${b.h-6}" rx="2"/></g>
+      ${named&&rows<2&&(r.open||here)?`<text class="cm-name" style="--max:${((b.w-3)/short.length).toFixed(1)}px" x="${cx}" y="${b.y+b.h-7}">${esc(short)}</text>`:""}${icons}${me}</g>`;
   }
   function linkAttrs(l,kind){
     return `data-link="${l.id}" data-kind="${kind}" data-pass="${l.passKind}" data-state="${l.state}"`
@@ -442,7 +455,7 @@ const CastleMap=(()=>{
     const seen=Object.values(m.rooms).filter(r=>r.visited),spot=goalSpot(m,list);
     const flag=spot?`<g class="cm-goal-spot" data-goal="${m.goal}"><circle cx="${spot.x*CW}" cy="${spot.y*CH}" r="10"/>${icon("goal",spot.x*CW,spot.y*CH,15,"cm-bob")}</g>`:"";
     const adj=[],far=[];
-    for(const l of list)(l.seam?adj:far).push(l);
+    for(const l of list)if(!l.dark)(l.seam?adj:far).push(l);
     return `<defs><radialGradient id="cm-mist"><stop offset="0" stop-color="#cfd9f4" stop-opacity=".62"/><stop offset=".6" stop-color="#a9b7dc" stop-opacity=".34"/><stop offset="1" stop-color="#8ea4d8" stop-opacity="0"/></radialGradient></defs>`
       +`<g class="cm-pan">`
       +far.map(l=>drawLink(l,color(l.a.zone),routes.get(l.id))).join("")
@@ -674,7 +687,7 @@ const CastleMap=(()=>{
       const done=claimed.has(p.chapter+":"+at),ready=p.claimable.includes(+at);
       return `<li data-milestone="${at}" class="${done?"is-done":ready?"is-ready":""}"><img src="${gearIcon(g)}" alt=""><span><b>${at}%</b>${esc(g.name)}</span>${done?"<em>已領取</em>":ready?`<button type="button" class="primary" data-claim="${at}">領取</button>`:"<em>未達成</em>"}</li>`;
     }).join("");
-    const lit=Teacher.is()?[]:ROOMS.filter(r=>S.lit.includes(r.id));
+    const lit=ROOMS.filter(r=>S.lit.includes(r.id));
     return `<p class="cm-total">本章已探索 <b>${p.explored}</b>／${p.total} 間<span>${p.pct}%</span></p>
       <div class="cm-bar" role="progressbar" aria-label="本章探索度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}"><i style="width:${p.pct}%"></i></div>
       <ul class="cm-zones">${zones}</ul>
@@ -696,15 +709,13 @@ const CastleMap=(()=>{
     return true;
   }
 
-  /* 地圖頁的內容：開著大地圖時換成全圖（老師另外保留直達房間的卡片） */
+  /* 地圖頁的內容：開著大地圖時換成全圖 */
   function render(){
     const on=active();
     document.body.classList.toggle("castle-map",on);
     if(!build())return;
-    const teacher=Teacher.is();
     ui.wrap.classList.toggle("hidden",!on);
     $("view-map").classList.toggle("cm-on",on);
-    $("view-map").classList.toggle("cm-teacher",on&&teacher);
     $("cmNotes").hidden=!on;$("cmClose").hidden=!on;$("cmBoss").hidden=!on||!roomUnlock("boss").open;
     if(!on||!visible())return;
     view.model=model();
@@ -730,7 +741,7 @@ const CastleMap=(()=>{
     if(!was){render();if(active()&&document.body.dataset.input==="keyboard")ui?.view.focus({preventScroll:true})}
   }
   /* 小地圖與霧牆：castle-map-mini.js */
-  const { drawMini, fogSprite, setFog } = CastleMapMini({ model, MINI, MW, MH, links, goalSpot, fit });
+  const { drawMini, miniHere, heroAt, fogSprite, setFog } = CastleMapMini({ model, MINI, MW, MH, links, goalSpot, fit });
   /* 霧牆前可以按上：頭上出現鎖頭，按了說原因 */
   const fogThings=room=>(room.fogWalls||[]).filter(f=>f.active()).map(f=>f.thing||=({type:"fog",id:"fog:"+f.id,x:f.x,base:f.vertical?f.y:f.band?Math.min(f.band[1],GROUND_Y):GROUND_Y,r:f.vertical?f.w/2+30:120,
     mark:()=>"shut",use:()=>room.say0(f.reason())}));
@@ -753,5 +764,5 @@ const CastleMap=(()=>{
     },true);
   }
 
-  return {active,render,model,claim,drawMini,fogSprite,setFog,fogThings,roomArt,view,CW,CH,MILESTONE,PASS_TEXT,STATE_TEXT};
+  return {active,render,model,claim,drawMini,miniHere,heroAt,fogSprite,setFog,fogThings,roomArt,view,CW,CH,MILESTONE,PASS_TEXT,STATE_TEXT};
 })();

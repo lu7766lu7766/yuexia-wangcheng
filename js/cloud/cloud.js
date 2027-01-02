@@ -1,8 +1,8 @@
 "use strict";
 /* 線上存檔的搬運（T-93、T-95）：載入登入元件、跳去 Google 與回來、上傳下載、登出、刪除。
-   管：網路、登入、這台和線上之間搬東西。不管：該怎麼做（cloud-plan.js）、畫面（ui/cloud-ui.js）、時數（playtime.js）。
+   管：網路、登入、這台和線上之間搬東西。不管：該怎麼做（cloud-plan.js）、畫面（cloud/cloud-ui.js）、時數（playtime.js）。
    沒按過登入、這台也沒登入過的人：這支檔什麼網路要求都不發。
-   守住三件事：要蓋掉任何一份之前先問、先放一份到紀錄格；只傳「主人＝現在登入的人」的進度；版次對不上就停下來。 */
+   守住三件事：同一局兩邊都有新的才自己合在一起（save-merge.js），不同局一定問；要蓋掉任何一份之前先放一份到紀錄格；只傳「主人＝現在登入的人」的進度；版次對不上就停下來。 */
 const Cloud=(()=>{
  const KEY="wangcheng-cloud",PENDING="wangcheng-cloud-pending",DECLINED="wangcheng-cloud-no",OUT="wangcheng-cloud-out",LOGIN="wangcheng-login";
  const LOCK="wangcheng-cloud",TICK=5000,WAIT=20000,STATS_EVERY=600000,RECHECK=300000;
@@ -10,11 +10,12 @@ const Cloud=(()=>{
  const readInfo=()=>[json(sessionStorage,KEY),json(localStorage,KEY)].find(v=>v&&typeof v.uid==="string"&&v.uid)||null;
  let info=readInfo(),loading=null,live=null,user=null,authReady=null,state=info?"wait":"out";
  let lastPush=0,lastStats=0,lastSync=0,pausedUntil=0,mile=null,needSync=false,queued=false,told=false,skipProfile=false,triedAt=0,chain=Promise.resolve();
+ const tried=new Set(); /* 新開的一局，已經去對過一次線上的 */
  const later=new Set(); /* 這次開遊戲已經問過、玩家說等一下的（帳號:哪一局） */
  const student=()=>new URLSearchParams(location.search).get("mode")==="student";
  const role=()=>info?.role||"pending";
- const localOnly=()=>role()==="teacher"||info?.dashboard===true;
- const maySync=()=>role()==="member"&&!localOnly();
+ const maySync=()=>role()==="member"||role()==="teacher"; /* 老師的進度也存線上，跟大家一樣（使用者 2027-01-02）；還沒查到身分前不動 */
+ const needsSeat=()=>role()==="member"; /* 班級座號與投入狀況只有學生要記 */
  const sessionChanged=()=>dispatchEvent(new Event("cloud-session"));
  const random=()=>[...crypto.getRandomValues(new Uint8Array(20))].map(b=>b.toString(16).padStart(2,"0")).join("");
  const sha=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -87,7 +88,6 @@ const Cloud=(()=>{
   const same=info?.uid===user.uid?info:before?.uid===user.uid?before:null;
   info={...same,uid:user.uid,shared:signedNow?back.shared:!!info?.shared};
   if(signedNow){
-   if(back.teacher)info.dashboard=true;else delete info.dashboard;
    if(back.teacher||role()!=="teacher")info.role="pending";
   }
   remember();sessionChanged();
@@ -109,7 +109,7 @@ const Cloud=(()=>{
 
  /* 老師身分只用資料庫確認；舊版即使已填過班級也先查一次，已確認的學生開頁沿用結果。 */
  function markTeacher(){
-  info.role="teacher";delete info.cls;delete info.seat;needSync=false;remember();set("teacher");
+  info.role="teacher";delete info.cls;delete info.seat;remember();sessionChanged();
  }
  async function checkRole(uid){
   const snap=await timed(live.F.getDocFromServer(live.F.doc(live.db,"admins",uid)));
@@ -129,7 +129,7 @@ const Cloud=(()=>{
   if(navigator.onLine===false)throw {code:"offline"};
   const snap=await timed(live.F.getDocsFromServer(live.F.collection(live.db,"players")));
   if(user?.uid!==uid||live.auth.currentUser?.uid!==uid)throw {code:"unauthenticated"};
-  markTeacher(); /* players 的 list 也由相同的 admins 文件決定 */
+  if(role()!=="teacher")markTeacher(); /* players 的 list 也由相同的 admins 文件決定 */
   return snap.docs.map(doc=>({uid:doc.id,data:doc.data()}));
  }
 
@@ -139,13 +139,13 @@ const Cloud=(()=>{
   flushAuto();
   const a=readAuto();if(!a||!hasProgress(a.data))return null;
   const c=isRecord(a.data.cloud)?a.data.cloud:{};
-  return {record:a,run:String(a.run||a.data.run||""),owner:String(c.uid||""),n:c.n||0,rev:String(c.rev||""),base:String(c.mark||""),mark:markSafe(a.data)};
+  return {record:a,run:String(a.run||a.data.run||""),owner:String(c.uid||""),n:c.n||0,rev:String(c.rev||""),base:String(c.mark||""),back:!!c.back,mark:markSafe(a.data)};
  }
  const newRev=()=>random().slice(0,16);
  /* 改自動存檔上的「主人、版次」。只改和剛才看到的同一條：中途讀了別的紀錄就不動。版次記號換新，另一個分頁會知道要接上 */
  function stamp(from,cloud){
   return locked(()=>{
-   const fits=c=>(c?.n||0)===from.n&&String(c?.rev||"")===from.rev&&String(c?.uid||"")===from.owner;
+   const fits=c=>(c?.n||0)===from.n&&String(c?.rev||"")===from.rev&&String(c?.uid||"")===from.owner&&!!c?.back===!!from.back; /* back：上傳途中玩家讀回了同一版的紀錄格，那是新的決定，不可以洗掉 */
    const a=readAuto();
    if(a&&String(a.run||a.data.run||"")===from.run&&fits(a.data.cloud)){
     const old=a.rev||"";a.data.cloud=cloud;a.rev=newRev();
@@ -172,7 +172,7 @@ const Cloud=(()=>{
  async function fetchProfile(uid){
   const snap=await timed(live.F.getDocFromServer(playerRef(uid)));
   const p=snap.exists()?CloudPlan.profile(snap.data().cls,snap.data().seat):null;
-  if(p&&user?.uid===uid&&maySync()){Object.assign(info,p);remember()}
+  if(p&&user?.uid===uid&&needsSeat()){Object.assign(info,p);remember()}
  }
 
  /* ---- 放進紀錄格：沒選的那一份一定先存好才換 ---- */
@@ -197,11 +197,11 @@ const Cloud=(()=>{
 
  /* ---- 換成線上那一份 ---- */
  function closePanels(){
-  closeMenu(false);toggleHelp(false);closeSettings();closeTeacher();closeSlots(false);closeRoomPanel();closeBossMissing();
+  closeMenu(false);toggleHelp(false);closeSettings();closeSlots(false);closeRoomPanel();closeBossMissing();
   if(typeof closeJobPanel==="function")closeJobPanel();if(typeof closeProof==="function")closeProof();
  }
- async function takeCloud(uid,remote,local,mustBackup){
-  if(local&&(mustBackup||local.run!==remote.run)&&!await backup(local.record.data,"這台原本的進度"))return false;
+ async function takeCloud(uid,remote,local,mustBackup,merged=false){
+  if(!merged&&local&&(mustBackup||local.run!==remote.run)&&!await backup(local.record.data,"這台原本的進度"))return false;
   /* 這個分頁手上另有一局、自動存檔裡沒有：一樣先放進紀錄格 */
   if(hasLive()&&String(S.run||"")!==remote.run&&(!local||String(S.run||"")!==local.run)&&unsaved()&&hasProgress({...S,started:false})&&!await backup(S,"這台原本的進度"))return false;
   if(user?.uid!==uid)return false;
@@ -211,15 +211,30 @@ const Cloud=(()=>{
   if(battleScene)battleScene.stale=true; /* 背後的場面是舊進度的，回遊戲時要重開 */
   if(typeof CastleRun!=="undefined")CastleRun.reset();
   adoptState({...remote.data,started:true,run:remote.run,cloud:{uid,n:remote.n,rev:remote.rev,mark:""}});
-  S.cloud.mark=progressMark();
+  if(!merged)S.cloud.mark=progressMark(); /* 合好的那份線上還沒有：記號留空，接著就會傳 */
   await locked(()=>{
    const rev=newRev();
    try{guardBroken(AUTO_STORE,o=>isRecord(o)&&isRecord(o.data));localStorage.setItem(AUTO_STORE,JSON.stringify({...slotOf(S),kept:false,run:S.run,rev}));S.autoRev=rev}
    catch(e){setMsg(AUTO_FULL)}
    autoStolen=false;autoMark=autoMarkNow();writeLive()});
   refreshChar();
-  if(playing){enterFromJournal(true);setTimeout(()=>setMsg("已接上線上的進度。"),1600)}else refreshTitle();
+  if(playing){enterFromJournal(true);setTimeout(()=>setMsg(merged?"兩份進度合在一起了。":"已接上線上的進度。"),1600)}else refreshTitle();
   return true;
+ }
+ const cloudCopy=(uid,remote)=>({...remote.data,started:true,run:remote.run,cloud:{uid,n:remote.n,rev:remote.rev,mark:remote.mark}});
+ /* 兩份合成一份，換上合好的。人在哪、穿什麼照正在玩的；沒在玩就照比較新的那份。
+    不同局才把兩份原檔各留一格：合起來不會少東西，所以格子滿了就不留、也不打斷玩家 */
+ async function takeMerged(uid,remote,local){
+  const mine=clean(local.record.data);if(!mine)return false;
+  const sameRun=local.run===remote.run,playing=!$("scr-game").classList.contains("hidden"),here=playing||(local.record.at||0)>=remote.at;
+  const data=SaveMerge.merge(here?mine:remote.data,here?remote.data:mine,{Castle,sameRun});data.playSec+=Playtime.take(uid,local.run);
+  if(!sameRun){
+   const spare=()=>readSlots().includes(null);
+   /* 兩份都記上主人：之後讀回來就照讀的那份，不會又被問、又被合回去 */
+   if(spare())await backup({...local.record.data,cloud:{uid,n:0,rev:"",mark:""}},"合在一起之前，這台的進度");
+   if(spare())await backup(cloudCopy(uid,remote),"合在一起之前，線上的進度");
+  }
+  return takeCloud(uid,{...remote,data},local,false,true);
  }
  /* 別人的進度、玩家要開新的：放好那一份，新的一局記在自己名下（不用再問「這是你的嗎」） */
  async function startFresh(uid,local){
@@ -248,20 +263,17 @@ const Cloud=(()=>{
  /* ---- 登入或打開遊戲時：照設計稿那張表決定 ---- */
  async function reconcile(){
   if(!user||!live||student())return;
-  if(role()==="teacher"){set("teacher");return}
   const uid=user.uid;needSync=false;lastSync=Date.now();set("wait");
   let first;
   try{
    if(role()==="pending"){
-    if(info.dashboard)await checkRole(uid);
-    else [first]=await Promise.all([fetchRemote(uid),checkRole(uid)]);
+    [first]=await Promise.all([fetchRemote(uid),checkRole(uid)]);
    }
   }catch(e){if(user?.uid===uid){fail(e);needSync=true}return}
   if(user?.uid!==uid)return;
-  if(localOnly()){set(role()==="teacher"?"teacher":"new");return}
   for(let round=0;round<4&&user?.uid===uid;round++){
    let remote;
-   try{remote=round===0&&first!==undefined?first:await fetchRemote(uid);if(!info.cls)await fetchProfile(uid)}catch(e){fail(e);needSync=true;return}
+   try{remote=round===0&&first!==undefined?first:await fetchRemote(uid);if(needsSeat()&&!info.cls)await fetchProfile(uid)}catch(e){fail(e);needSync=true;return}
    if(remote&&!remote.data){keepBroken(KEY,remote.raw);needSync=false;later.add(uid+":"+(localNow()?.run||""));set("broken");return}
    await CloudUI.calm();if(user?.uid!==uid||!maySync())return;
    const seen=localNow(),local=CloudPlan.adoptPending(uid,seen,remote,pendings());
@@ -282,11 +294,22 @@ const Cloud=(()=>{
     if(answer==="yes"){await stamp(local,{uid,n:0,rev:"",mark:""});claimTime(uid,local.run);if(await pushNow(true)==="race")continue}
     else{if(answer==="no")setDeclined(uid,local.run,true);later.add(key);set("mine-no")}
     break}
-   if(act==="choose"){
-    const answer=await CloudUI.choose(localCard(local),cloudCard(remote));
+   if(act==="merge"){
+    if(!await takeMerged(uid,remote,local)){later.add(key);set("held");break}
+    if(await pushNow(true)==="race")continue;
+    break}
+   if(act==="rewind"){
+    if(!await backup(cloudCopy(uid,remote),"讀回紀錄之前，線上的進度")){later.add(key);set("held");break}
     if(user?.uid!==uid)return;if(moved())continue;
+    await stamp(localNow(),{uid,n:remote.n,rev:remote.rev,mark:""});claimTime(uid,local.run);
+    if(await pushNow(true)==="race")continue;
+    break}
+   if(act==="choose"){
+    const answer=await CloudUI.choose(localCard(local),cloudCard(remote),{mine:local.owner===uid,shared:!!info?.shared});
+    if(user?.uid!==uid)return;if(moved())continue;
+    if(answer==="both"){if(await takeMerged(uid,remote,localNow())){later.delete(key);if(await pushNow(true)==="race")continue;break}}
     if(answer==="cloud"&&await takeCloud(uid,remote,localNow(),true)){later.delete(key);done();break}
-    if(answer==="local"&&await backup({...remote.data,started:true,run:remote.run,cloud:{uid,n:remote.n,rev:remote.rev,mark:remote.mark}},"線上那份進度")){
+    if(answer==="local"&&await backup(cloudCopy(uid,remote),"線上那份進度")){
      if(user?.uid!==uid)return;if(moved())continue;
      await stamp(localNow(),{uid,n:remote.n,rev:remote.rev,mark:""});claimTime(uid,local.run);later.delete(key);
      if(await pushNow(true)==="race")continue;break}
@@ -299,15 +322,15 @@ const Cloud=(()=>{
    if(answer==="new"&&await startFresh(uid,localNow())){set("new");break}
    set("foreign");break;
   }
-  if(user?.uid===uid&&maySync()&&!info.cls&&!skipProfile&&state!=="offline")await askProfile();
+  if(user?.uid===uid&&needsSeat()&&!info.cls&&!skipProfile&&state!=="offline")await askProfile();
  }
  function done(){info.at=Date.now();remember();set("ok")}
  async function askProfile(){
-  if(!user||!maySync())return;
+  if(!user||!needsSeat())return;
   const uid=user.uid;
   const p=await CloudUI.profile({cls:info?.cls||(S.cls===blankState().cls?"":S.cls),seat:info?.seat||""}); /* 預設的班級不幫忙填，免得照著送出 */
   if(!p){skipProfile=true;return}
-  if(user?.uid!==uid||!maySync())return;
+  if(user?.uid!==uid||!needsSeat())return;
   Object.assign(info,p);remember();CloudUI.refresh();await pushStats(true);
  }
 
@@ -318,6 +341,7 @@ const Cloud=(()=>{
   const uid=user.uid,local=localNow();
   if(!local||local.owner!==uid)return "clean"; /* 這台目前沒有自己的進度：別人的絕不上傳 */
   if(later.has(uid+":"+local.run)||declined(uid,local.run)||autoBehind(local.record))return false;
+  if(local.back)return "race"; /* 剛讀回舊的紀錄：先把線上那份放進紀錄格，才可以蓋 */
   if(local.mark===local.base){if(force&&Playtime.waiting(uid)>=30)await pushStats(true);return "clean"}
   if(!CloudPlan.shouldPush({uid,local,now:Date.now(),last:lastPush,force,pausedUntil}))return false;
   if(navigator.onLine===false){set("offline");return false}
@@ -347,14 +371,14 @@ const Cloud=(()=>{
   return typeof LORE_CARDS==="undefined"?0:LORE_CARDS.filter(k=>loreGot(k.room,c.castle?.zones?.[k.zone]?.solved||c.quest?.[k.zone]?.world?.solved)).length};
  /* 投入狀況（players）：寫壞了也不影響存檔 */
  async function pushStats(force){
-  if(!user||!live||!info?.cls||!maySync()||Date.now()<pausedUntil||navigator.onLine===false)return;
+  if(!user||!live||!info?.cls||!needsSeat()||Date.now()<pausedUntil||navigator.onLine===false)return;
   const uid=user.uid;if(!force&&Date.now()-lastStats<STATS_EVERY)return;
   const a=readAuto(),mine=!!a&&a.data.cloud?.uid===uid,now=mine?CloudPlan.progressStats(a.data,cardsOf(a.data)):null,id=newRev();
   const profile={cls:info.cls,seat:info.seat},who=user;
   try{
    await timed(live.F.runTransaction(live.db,async tx=>{
     const snap=await tx.get(playerRef(uid)),cur=snap.exists()?snap.data():null;
-    if(live.auth.currentUser?.uid!==uid||!maySync())throw {code:"unauthenticated"};
+    if(live.auth.currentUser?.uid!==uid||!needsSeat())throw {code:"unauthenticated"};
     const batch=Playtime.batch(uid,cur?.stats?.up||"",id);
     tx.set(playerRef(uid),{...CloudPlan.playerDoc({cur,batch,now,profile,email:who.email,name:who.displayName,ver:GAME_VERSION}),at:live.F.serverTimestamp()});
    }));
@@ -399,7 +423,6 @@ const Cloud=(()=>{
   let out=false;
   return serial(async()=>{
    if(!info)return;
-   if(localOnly()){await signOutHere();out=true;return}
    const uid=info.uid,shared=info.shared;
    if(hasLive())save(true);
    let pushed=true,elsewhere=false; /* pushed：這台的進度線上有了；elsewhere：線上現在是別一局 */
@@ -438,7 +461,7 @@ const Cloud=(()=>{
  /* 教師清除本機紀錄：登入狀態一起清掉，重開後才不會又從線上抓回來 */
  function forget(){
   forgetInfo();
-  try{for(const k of [PENDING,DECLINED,LOGIN,OUT,KEY+"-broken"])localStorage.removeItem(k);
+  try{for(const k of [PENDING,DECLINED,LOGIN,OUT,KEY+"-broken","wangcheng-trial"])localStorage.removeItem(k);
    for(const s of [localStorage,sessionStorage])for(const k of Object.keys(s))if(k.startsWith("firebase:"))s.removeItem(k);
    indexedDB.deleteDatabase("firebaseLocalStorageDb")}catch(e){}
   Playtime.forget();user=null;live?.A.signOut(live.auth).catch(()=>{});sessionChanged();
@@ -458,7 +481,7 @@ const Cloud=(()=>{
   const a=readAuto();if(!a||!hasProgress(a.data))return;
   const uid=user.uid,run=String(a.run||a.data.run||""),owner=a.data.cloud?.uid||"",key=uid+":"+run;
   if(later.has(key)||declined(uid,run))return;
-  if(owner!==uid){wantSync();return} /* 新的一局、或別人的：問清楚 */
+  if(owner!==uid||a.data.cloud.back||!a.data.cloud.n&&!tried.has(key)){tried.add(key);wantSync();return} /* 新的一局、剛讀回來的、或別人的：先跟線上對清楚 */
   const now=CloudPlan.milestone(a.data),force=mile!==null&&now>mile;
   if(CloudPlan.shouldPush({uid,local:{owner,mark:markSafe(a.data),base:a.data.cloud.mark},now:Date.now(),last:lastPush,force,pausedUntil})){queued=true;serial(async()=>{try{if(await pushNow(force)==="race")await reconcile()}finally{queued=false}})}
   else if(Date.now()-lastStats>=STATS_EVERY&&Playtime.waiting(uid)>=60){lastStats=Date.now();serial(()=>pushStats(true))}
@@ -480,7 +503,7 @@ const Cloud=(()=>{
   if(info?.uid===v.uid){forgetInfo();user=null;live?.A.signOut(live.auth).catch(()=>{});set("out");sessionChanged()}
  });
  return {
-  boot, /* 這幾支都載好之後由 ui/cloud-entry.js 叫一次 */
+  boot, /* 這幾支都載好之後由 cloud/cloud-entry.js 叫一次 */
   who:()=>maySync()?info?.uid||"":"",
   info:()=>info&&{...info,email:user?.email||"",signedIn:!!user},
   status:()=>state,
@@ -489,11 +512,12 @@ const Cloud=(()=>{
   /* 玩家按「現在存到線上」或「選要用哪一份」 */
   syncNow(){
    const uid=user?.uid;if(!uid)return serial(async()=>{});
-   if(role()==="member"&&info.dashboard){delete info.dashboard;remember()}
    const run=this.run();later.delete(uid+":"+run);setDeclined(uid,run,false);pausedUntil=0;
    return serial(reconcile);
   },
   editProfile:()=>serial(async()=>{skipProfile=false;await askProfile()}),
+  /* 玩家讀了一格紀錄：之前說過「先不選」也重新對一次 */
+  loaded(){if(!user)return;later.delete(user.uid+":"+String(S.run||""));wantSync()},
   saved(){if(user)setTimeout(()=>push(true),0)} /* 按了存檔 */
  };
 })();

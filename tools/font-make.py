@@ -1,4 +1,4 @@
-"""重做介面用的粗明體（assets/hd97/font/wangcheng-serif-900.woff2）：只留遊戲用到的字，檔案才小。
+"""重做介面用的粗明體（assets/hd98/font/wangcheng-serif-900.woff2）：只留遊戲用到的字，檔案才小。
    什麼時候要跑：tests/font-v97.test.cjs 說「字型缺字」的時候。
    用法：python3 tools/font-make.py 下載來的NotoSerifTC.ttf   （需要 fonttools、brotli）
    字型來源：Google Fonts 的 Noto Serif TC（OFL 授權，授權書放在同一個資料夾）。
@@ -9,7 +9,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 from fontTools.ttLib.scaleUpem import scale_upem
 from fontTools import subset
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-OUT = os.path.join(ROOT, 'assets/hd97/font/wangcheng-serif-900')
+OUT = os.path.join(ROOT, 'assets/hd98/font/wangcheng-serif-900')
 html = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
 files = [f for f in re.findall(r'<script\b[^>]*?\ssrc="([^"?]+)', html) if 'phaser' not in f]
 def body(t): return re.sub(r'/\*.*?\*/|<!--.*?-->', '', t, flags=re.S)

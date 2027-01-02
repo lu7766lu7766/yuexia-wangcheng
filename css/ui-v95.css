@@ -28,21 +28,21 @@ button:where(:not(.skill,.hud-ico,.tool-ico,.gear-ico,.key-ico,.title-back,.slot
 button.primary:where(:not(.slot,.ui-char-nav *,.g-demo *,#ch1BoardModal [tabindex="-1"])){
  border-image:var(--brass) 0 44 fill / 0 21px / 0 3px stretch!important;color:#2a1703!important;font-weight:800;text-shadow:0 1px 0 #ffe9a8b0!important}
 /* 二選一目前選的那個（男版／女版、測試開關）：鍍上銅 */
-button:is(.sel-gender,.on,[aria-pressed=true]):where(:not(.slot,.gear-tab,.gear-card,.gear-lv *,.ui-char-nav *,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],.key-ico,.job-card)){
+button:is(.sel-gender,.on,[aria-pressed=true]):where(:not(#btnMute,.slot,.gear-tab,.gear-card,.gear-lv *,.ui-char-nav *,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],.key-ico,.job-card)){
  border-image:var(--brass) 0 44 fill / 0 21px / 0 3px stretch!important;color:#2a1703!important;font-weight:800;text-shadow:0 1px 0 #ffe9a8b0!important}
 /* 大牌：主選單兩顆、選角的「進入城堡」。尖端跟著牌子的高度走 */
 #scr-title .title-main button:not(.title-back){--h:clamp(54px,12.5dvh,76px);height:var(--h);padding:0 calc(var(--h)*.7)!important;
  border-image:var(--iron-l) 0 113 fill / 0 calc(var(--h)*1.08) / 0 calc(var(--h)*.3) stretch!important}
 #scr-title .title-main button.primary{border-image:var(--brass-l) 0 104 fill / 0 calc(var(--h)*1) / 0 calc(var(--h)*.3) stretch!important}
 /* 並排的牌子之間留縫，尖角才不會撞在一起 */
-.gender-row,.select-actions,.story-foot,.letter-foot,.map-head,.job-foot,.cm-tools,.teacher-row,#questUi .q-foot,#bossUi .bf-foot{column-gap:14px!important}
+.gender-row,.select-actions,.story-foot,.letter-foot,.map-head,.job-foot,.cm-tools,#questUi .q-foot,#bossUi .bf-foot{column-gap:14px!important}
 .cm-ctrl{column-gap:10px!important}
 @media(max-width:700px){.cm-ctrl{column-gap:8px!important}.cm-ctrl button{padding-inline:6px!important;min-width:36px!important}}
 @media(max-width:600px){.cm-ctrl{column-gap:4px!important}}
 .select-layout .select-actions button.big.primary{padding-inline:26px!important}
-:is(#questUi .q-foot,#bossUi .bf-foot,.story-foot,.job-foot,.teacher-row)>button{min-width:88px}
+:is(#questUi .q-foot,#bossUi .bf-foot,.story-foot,.job-foot)>button{min-width:88px}
 .gender-row button,.select-layout .select-actions button{margin-inline:5px!important}
-@media(min-width:1000px){button:where(:not(.skill,.hud-ico,.tool-ico,.gear-ico,.key-ico,.title-back,.slot,.job-card,.key-slot,.gear-card,.gear-lack,.gear-tab,.lore-chip,.room,.ls-mode-pill,.bq-card,.bq-opt,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],[role=tab],[data-main-tab],#cmIn,#cmOut,.ui-char-nav *,.gear-lv *,.teacher-only)){padding-inline:20px!important}}
+@media(min-width:1000px){button:where(:not(.skill,.hud-ico,.tool-ico,.gear-ico,.title-back,.slot,.job-card,.key-slot,.gear-card,.gear-lack,.gear-tab,.lore-chip,.room,.ls-mode-pill,.bq-card,.bq-opt,.q-step-tab,.q-step-opt,.q-ord-card,[data-opt],.talent-opt,[data-cat],[role=tab],[data-main-tab],#cmIn,#cmOut,.ui-char-nav *,.gear-lv *)){padding-inline:20px!important}}
 /* 四態 */
 button:where(:not(.skill,.hud-ico,:disabled)):hover{filter:brightness(1.22) drop-shadow(0 3px 5px #000a)!important}
 button:where(:not(.skill,.hud-ico,.gear-card,.gear-lack,.slot,.job-card,.room)):focus-visible{outline:0!important;
@@ -52,7 +52,7 @@ button:where(:not(.skill,.hud-ico,:disabled)):active{transform:translateY(2px)!i
 button:where(:not(.skill,.hud-ico)):disabled{filter:grayscale(.85) brightness(.62)!important;opacity:1!important;cursor:default!important;text-shadow:none!important}
 /* 不能按的主要按鈕：換回鐵牌配淺色字，銅牌變灰後深色字看不清楚 */
 button.primary:where(:not(.slot,.ui-char-nav *,.g-demo *)):disabled{border-image-source:var(--iron)!important;color:#d9d2c2!important;font-weight:700}
-#teacherPanel button.danger{color:#ffb4a6!important}
+#cloudPanel button.danger{color:#ffb4a6!important}
 
 /* ---------- 頁籤：只有字；目前這頁亮起來，底下一道光 ---------- */
 :is([role=tab],[data-main-tab],[data-tools-tab],[data-student-tab],.ls-mode-pill){position:relative;border:0!important;border-radius:0!important;border-image:none!important;outline:0!important;box-shadow:none!important;

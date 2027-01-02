@@ -640,7 +640,23 @@ const PuzzleStack = (() => {
 </svg>\n`;
   }
 
-  return { rooms, start, actions, apply, run, solved, save, load, actionCostSec, position, location, toSvg };
+  /* 每一房解開時的樣子（手上沒東西）。存檔寫著「已經解開」、盤面卻不見或沒解時用它補，出口才不會鎖死 */
+  const ENDS = {
+    2: [{ big: "base-slot", medium: "mid-slot", small: "top-slot" }],
+    3: [{ wide: "split-left", half: "split-right" }, ["latch"]],
+    4: [{ three: "bridge-1", two: "bridge-2", one: "bridge-3" }, ["latch"]],
+    5: [{ big: "base-slot", left: "mid-right", right: "mid-left", small: "top-right" }, ["latch"]],
+    7: [{ one: "stair-1", two: "stair-2", three: "stair-3", dot: "home:pile", rack: "home:pile" }, [], ["key"]],
+    8: [{ wide: "split-left", half: "split-right", big: "base-slot", medium: "mid-slot", small: "top-slot", rack: "bridge-mount", dot: "bridge-core" }],
+  };
+  function ending(id) {
+    const initial = start(id), [at, on = [], seen = []] = ENDS[id] || [];
+    if (!initial || !at) return initial;
+    const flags = list => Object.fromEntries(list.map(k => [k, true]));
+    return { ...initial, hold: null, at: { ...at }, on: flags(on), ...(seen.length && { seen: flags(seen) }) };
+  }
+
+  return { rooms, start, actions, apply, run, solved, ending, save, load, actionCostSec, position, location, toSvg };
 })();
 
 if (typeof module === "object" && module.exports) module.exports = PuzzleStack;

@@ -294,6 +294,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
     if(typeof EntryCalm!=="undefined")EntryCalm.release(m); /* 剛進房還沒動手的怪，挨打就醒（entry-calm.js） */
     const foe=(this.stoneFoeHit?.(m,face,hit)??1)*(this.moreFoeHit?.(m,face,hit)??1),blocked=foe<1,weak=blocked?null:this.weakFoeHit(m,hit,impact),mul=weak||!blocked&&this.weakUlt(m,hit,impact)?foe*WEAK_MUL:foe; /* v97 弱點（weakness.js） */
     if(mul!==1)dmg=Math.max(1,Math.round(dmg*mul));
+    dmg=this.eliteCap?.(m,dmg,hit,impact)??dmg; /* 菁英：一下最多打掉一部分（elite.js） */
     m.setData("hp",m.getData("hp")-dmg);
     m.setData("hpUntil",this.time.now+3000);
     const killed=m.getData("hp")<=0;
@@ -406,7 +407,7 @@ if(BattleScene)Object.assign(BattleScene.prototype,{
       this.boss.clearTint();this.fxDissolve(this.boss.x,this.boss.y,true);
       this.fxPillar(this.boss.x,1.7);this.boss.play("boss-die",true);
       this.tweens.killTweensOf(this.boss);
-      setMsg("迷途信使被擊退了！（正式封印還是要靠全班問答喔）");
+      setMsg("迷途信使被擊退了！（真正的封印，要到主幹的魔王門才解得開）");
       this.time.delayedCall(1100,()=>this.boss.active&&this.boss.setAlpha(.35));
       this.dropLoot(this.boss.x,this.boss.y,{kind:"boss"}); /* 獎勵戰守衛必掉稀有以上 */
       this.earnXp(HERO_LEVEL.guard,this.boss.x,this.boss.y-150);

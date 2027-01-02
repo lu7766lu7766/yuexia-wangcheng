@@ -1,0 +1,73 @@
+/* 換職業（歇腳間的月光泉）：三位角色全身並排、撐滿整個畫面。內容由 js/hero/jobs.js 畫；石板與金邊的材質在 ui-v95.css */
+#jobPanel .job-swap{display:flex;flex-direction:column;gap:12px;width:min(1680px,96vw);height:min(780px,94dvh);max-height:94dvh;padding:16px 24px 14px;overflow:hidden}
+.job-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+#jobPanel h2{margin:0;font-size:30px;white-space:nowrap}
+#jobPanel #jobNow{margin:0;font-size:17px;line-height:1.45;text-align:right}
+.job-cards{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#jobPanel .job-card{position:relative;display:grid;grid-template:"name name" auto "art stats" minmax(0,1fr) "art best" auto "arms arms" auto/minmax(0,59%) minmax(0,1fr);gap:10px 16px;margin:0;padding:12px 16px;min-width:0;min-height:0;overflow:hidden;
+ text-align:left;white-space:normal;letter-spacing:0;font-weight:500;align-items:stretch}
+#jobPanel .job-card.pick{box-shadow:0 0 0 2px #ffd97a,0 0 26px rgba(255,205,96,.35)}
+/* 名字橫排在上；左邊是人（穿現在這一身、拿他那把武器，由 js/hero/doll.js 畫），右邊數值與武器，最下面一排是收集到的武器 */
+.job-info{display:contents}.job-name{grid-area:name}.job-art{grid-area:art}.job-stats{grid-area:stats}.job-best{grid-area:best}.job-arms{grid-area:arms}
+.job-art{position:relative;min-height:0;overflow:hidden;border-radius:4px;background:radial-gradient(70% 46% at 50% 96%,rgba(255,214,130,.34),transparent 70%),radial-gradient(90% 60% at 50% 34%,rgba(112,140,214,.4),transparent 72%),linear-gradient(#0a0e20a0,#0a0e2030 40%,#0a0e2090),url("../assets/hd98/rest/moon-spring.webp") 50% 100%/auto 100%}
+.job-art canvas{opacity:0;border:0;border-radius:0;box-shadow:none;background:none}.job-art.worn canvas{opacity:1}.job-art.worn img{display:none} /* 畫好之前先看全身像 */
+.job-art img,.job-art canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;filter:saturate(.72) brightness(.78);transition:filter .18s}
+.job-card.pick .job-art :is(img,canvas),.job-card:hover .job-art :is(img,canvas){filter:drop-shadow(0 0 10px rgba(255,214,130,.35))}
+.job-name b{display:inline-block;margin-right:8px;font:700 32px/1.15 var(--font-title);color:#ffe9a8}
+.job-name small{display:block;margin-top:2px;font-size:16px;line-height:1.4;color:#d5daf0}
+.job-tag{display:inline-block;padding:2px 9px;border-radius:3px;font-style:normal;font-size:14px;font-weight:700;color:#e8ecff;background:#4a5590;vertical-align:6px}
+.job-tag.best{margin-left:4px;color:#0c2415;background:#8ff0a4}
+.job-stats{display:grid;align-content:space-evenly;gap:9px;font-size:16px;color:#c9cfea}
+.job-stats>span{display:grid;grid-template-columns:4em minmax(0,1fr) 3.4em;gap:8px;align-items:center}
+.job-stats b{color:#fff;text-align:right;font-size:18px}
+.job-stats i{height:9px;border:1px solid #7f6a3c;background:#080c1c}
+.job-stats i::before{content:"";display:block;height:100%;width:var(--v);background:linear-gradient(#ffe9a8,#c99a3e)}
+.job-best{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;align-items:center;font-size:19px;font-weight:700;color:#e4e8f6}
+.job-best>img{width:58px;height:58px;object-fit:contain;background:#131a38;border:1px solid currentColor}
+.job-best.r1{color:#7cc8ff}.job-best.r2{color:#d7a2ff}.job-best.r3{color:#ffb84d}
+.job-best small{display:block;font-size:14px;font-weight:500;color:#c3c9ea}
+.job-arms{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+.job-arms>*{width:100%;min-width:0;aspect-ratio:1;overflow:hidden;font-size:9px;object-fit:contain;background:#1a2050;border:1px solid #cfd6ee66}
+.job-arms>i{background:#0b1024;border:1px dashed #5b648c} /* 還沒拿到的武器 */
+.job-arms .r1{border-color:#5ab4ff}.job-arms .r2{border-color:#b66bff}.job-arms .r3{border-color:#ffa62e}
+.job-foot{display:flex;gap:12px;align-items:center}
+#jobPanel .job-foot button{margin:0;min-height:54px;font-size:20px}
+.job-foot #jobStay{flex:1}.job-foot #jobGo{flex:1.4}
+.job-sex{display:flex;gap:6px}#jobPanel .job-sex button{min-width:64px;padding:0 12px}
+/* 電腦：數值是「字在上、長條在下」，武器橫排在人的下面；筆電 1280 寬也看得到長條 */
+@media (min-width:1181px) and (min-height:481px){
+ #jobPanel .job-card{grid-template:"name name" auto "art stats" minmax(0,1fr) "best best" auto "arms arms" auto/minmax(0,56%) minmax(0,1fr)}
+ .job-stats>span{grid-template:"k v" auto "bar bar" auto/1fr auto;gap:5px 8px}.job-stats i{grid-area:bar}
+ .job-stats b{grid-area:v}
+ .job-best{grid-template-columns:46px minmax(0,1fr)}.job-best>img{width:46px;height:46px}
+}
+/* 平板直拿、窄視窗：全身像放上面、資料放下面 */
+@media (max-width:1180px) and (min-height:481px){
+ #jobPanel .job-card{grid-template:"art" minmax(0,1fr) "name" auto "stats" auto "best" auto "arms" auto/minmax(0,1fr);gap:8px;padding:8px 10px}
+ .job-name b{font-size:25px}.job-name small{font-size:14px}.job-tag{font-size:12.5px;padding:1px 6px;vertical-align:4px}
+ .job-stats{gap:5px;font-size:14px}.job-stats b{font-size:15px}.job-best{font-size:16px;grid-template-columns:44px minmax(0,1fr)}.job-best>img{width:44px;height:44px}
+ .job-arms{grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,200px)}
+ #jobPanel .job-swap{padding:12px 16px}#jobPanel h2{font-size:24px}#jobPanel #jobNow{font-size:14.5px}
+}
+/* 手機直拿：一排一位，往下捲 */
+@media (max-width:620px){
+ #jobPanel .job-swap{overflow:auto}.job-head{display:block}#jobPanel #jobNow{text-align:left}
+ .job-cards{flex:none;grid-template-columns:1fr}
+ #jobPanel .job-card{grid-template:"art name" auto "art stats" auto "art best" auto "arms arms" auto/42% minmax(0,1fr)}.job-arms{grid-template-columns:repeat(8,minmax(0,1fr));width:100%}
+ .job-foot{flex-wrap:wrap}.job-foot #jobStay{order:3;flex:1 1 100%}
+}
+/* 手機橫拿 */
+@media (max-height:480px){
+ #jobPanel .job-swap{gap:5px;width:calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right));height:calc(100dvh - 8px);max-height:none;padding:6px 10px}
+ #jobPanel h2{font-size:18px}#jobPanel #jobNow{font-size:12.5px;line-height:1.3}
+ .job-cards{gap:7px}#jobPanel .job-card{grid-template:"art name" auto "art stats" minmax(0,1fr) "art best" auto "arms arms" auto/minmax(0,46%) minmax(0,1fr);gap:3px 7px;padding:5px 8px}
+ .job-name b{font-size:18px;margin-right:4px}.job-name small{display:none}.job-tag{font-size:11px;padding:0 4px;vertical-align:2px}
+ .job-stats{gap:2px;font-size:12px}.job-stats>span{grid-template-columns:3.2em minmax(0,1fr) 3.1em;gap:4px}.job-stats b{font-size:13px}.job-stats i{height:6px}
+ .job-best{font-size:13.5px;grid-template-columns:30px minmax(0,1fr);gap:5px;line-height:1.2}.job-best>img{width:30px;height:30px}.job-best small{font-size:11px;line-height:1.15}
+ .job-arms{gap:2px}#jobPanel .job-foot button{min-height:44px;font-size:16px}#jobPanel .job-sex button{min-width:48px}
+}
+/* 最矮的手機：標籤貼到人像角落，數值不畫長條，武器名才不會壓到暴擊率 */
+@media (max-height:400px) and (max-width:760px){.job-arms{display:none}
+ .job-tag{position:absolute;z-index:1;left:12px;bottom:9px}.job-tag+.job-tag{margin:0;bottom:27px}
+ .job-stats i{display:none}.job-stats>span{grid-template-columns:1fr auto}.job-best small{font-size:10.5px}
+}

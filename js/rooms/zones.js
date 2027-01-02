@@ -20,7 +20,8 @@ const ZONE_TEX={
   ...Object.fromEntries(["chandelier","chandelier-down","chandelier-chain","bridge-gear","engine-gear","water-pipe","water-surface"].map(n=>["z-"+n,"assets/hd83/"+n+".webp"])),
   ...Object.fromEntries(["mirror-right","mirror-up","mirror-wall","mirror-window","boards","lightstone-off","lightstone-on","lift",
     "valve-gold","valve-blue","crate","grate","slot","plate-off","plate-on","bell-sun","bell-moon","farbell-off","farbell-on"].map(n=>["z-"+n,ZONE_ART+n+".webp"])),
-  ...Object.fromEntries(["shutter","well-shut","well-open"].map(n=>["z-"+n,"assets/hd84/"+n+".webp"])),
+  "z-weir":"assets/hd98/water/weir.webp",
+  ...Object.fromEntries(["shutter"].map(n=>["z-"+n,"assets/hd84/"+n+".webp"])),
   ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open",
     ...["drop","moon","bell"].flatMap(k=>["lock-"+k,"lock-"+k+"-open","key-"+k])].map(n=>["z-"+n,(n.startsWith("chest-")?"assets/hd83/":ZONE_ART)+n+".webp"]))};
 const SQUARE_Z_TEX=new Set(["z-bg-square","z-chandelier","z-chandelier-down","z-chandelier-chain","z-lever-off","z-lever-on"]);
@@ -61,7 +62,7 @@ const ZONES={
         {x1:1180,x2:1340,top:360},{x1:1290,x2:1450,top:250},{x1:1230,x2:1410,top:140}],
       alias:{"cut-water":"rest",belfry:"to-belfry"}, /* 拿掉的側井和舊鐘樓門：舊存檔落到安全入口 */
       mobs:[[830,"skeleton"],[1630,"imp"]],
-      mobWhen:idx=>idx!==0||!zoneWorld(ZONES.stage).keys.length, /* v92 石座升起後，門前的骷髏不再出現：牠站的地方就是狼衝起跑點，會一直打斷 */
+      mobNote:"還沒拿到鑰匙時才出現",mobWhen:idx=>idx!==0||!zoneWorld(ZONES.stage).keys.length, /* v92 石座升起後，門前的骷髏不再出現：牠站的地方就是狼衝起跑點，會一直打斷 */
       /* v92 拿到第一把鑰匙回來，大門旁升起石座；化狼鑽過門前的矮拱，門上的獸印才亮。不擋路：人照樣走得過去 */
       abilityPickup:{key:"wolf",x:815,base:GROUND_Y,ready:()=>zoneWorld(ZONES.stage).keys.length>0,
         riseText:"大門旁的石座升起來了！",hint:"石座的紋樣暗著。化成狼，從這裡鑽過門前的矮拱。"},
@@ -80,7 +81,7 @@ const ZONES={
         "城門打開了！門上的獸印還暗著，化成狼鑽過門前的矮拱。"),
       keeperTalk:(w,room)=>S.lit.includes(ZONES.stage)?["石像認可你了。往城裡走吧。"]
         :room.gateOpen?zoneEngineDone()?["內門開了！石像守衛就在後面的守衛廳。","牠會先考你一題，答對了才肯跟你過招。"]:["城門開了，裡面還有一道內門。","不過門上的獸印要亮著才進得去。大門旁的石座收著疾行獸印，化成狼鑽過矮拱就亮了。"]
-        :["看到城門上的三道鎖了嗎？水滴的鑰匙在地下水道，月亮的在城樓，鐘的在鐘樓。","掀開井蓋跳下去是水道。石台往上跳：左邊是鐘樓，右邊是城樓。拿到第一把就回來看看大門旁邊。"],
+        :["看到城門上的三道鎖了嗎？水滴的鑰匙在地下水道，月亮的在城樓，鐘的在鐘樓。","拉開地上的鐵柵，往下跳就是水道。石台往上跳：左邊是鐘樓，右邊是城樓。拿到第一把就回來看看大門旁邊。"],
       things:[
         {type:"door",id:"toBridge",x:100,to:"bridge",at:"toCourt",label:"回吊橋"},
         {type:"rest-mark",id:"rest-mark",x:1760},

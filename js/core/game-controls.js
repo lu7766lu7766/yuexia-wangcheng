@@ -539,7 +539,7 @@ function openSettings(){
  const p=$("settingsPanel");if(!p||!p.classList.contains("hidden"))return;
  settingsReturnFocus=document.activeElement;settingsKeyboardOpen=!!settingsReturnFocus?.matches?.(":focus-visible");
  const help=$("helpPanel");if(help&&!help.classList.contains("hidden"))help.classList.add("hidden");
- KeyCapture.slot=null;renderKeyRows();setKeyStatus("");refreshTouchSettings();
+ KeyCapture.slot=null;renderKeyRows();setKeyStatus("");refreshTouchSettings();refreshMuteUI();
  const desk=isDesktop();$("setKeys").open=desk;$("setTouch").open=!desk;
  p.classList.remove("hidden");
  if(battleScene)pauseExplore();
@@ -554,7 +554,7 @@ function closeSettings(){
  /* 焦點陷阱：設定開著時 Tab／Shift+Tab 只在設定卡片內循環，不會跑到背後的遊戲按鈕 */
  document.addEventListener("keydown",e=>{
   if(e.key!=="Tab")return;
-  const p=["cloudPanel","pausePanel","settingsPanel","teacherPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
+  const p=["cloudPanel","pausePanel","settingsPanel","slotPanel","roomPanel","jobPanel","bossMissingPanel","proofPanel"].map($).find(x=>x&&!x.classList.contains("hidden"));if(!p)return;
   const items=[...p.querySelectorAll("a[href],button,input,summary,[tabindex]")].filter(x=>!x.disabled&&x.offsetParent&&x.tabIndex>=0);
   if(!items.length)return;
   const i=items.indexOf(document.activeElement),last=items.length-1;
@@ -571,6 +571,7 @@ function closeSettings(){
  $("setAlpha")?.addEventListener("input",e=>{TouchLayout.setAlpha(e.target.value/100);$("setAlphaVal").textContent=e.target.value+"%";syncResetBtn()});
  $("layoutEditBtn")?.addEventListener("click",()=>LayoutEditor.start());
  $("layoutResetBtn")?.addEventListener("click",()=>{TouchLayout.reset();refreshTouchSettings()});
+ $("btnSettingsHelp")?.addEventListener("click",()=>{closeSettings();toggleHelp(true)});
  $("settingsClose")?.addEventListener("click",closeSettings);
  $("settingsPanel")?.addEventListener("pointerdown",e=>{if(e.target===$("settingsPanel"))closeSettings()});
  $("pausePanel")?.addEventListener("click",e=>{if(e.target===$("pausePanel"))closeMenu()}); /* 用 click：放開後才關，不會誤按到底下的攻擊鍵 */

@@ -46,7 +46,7 @@ const stored = page => page.evaluate(() => [localStorage.getItem('wangcheng'), l
 test('v70 自動存檔不會寫進 10 格；按「存檔」選一格才寫入，新分頁從「讀取紀錄」接著玩，內容都還在', { timeout: 120000 }, async t => {
   const page = await open(t);
   /* v82 沒有任何紀錄也能翻開旅誌（輸入旅誌密語） */
-  assert.deepEqual(await page.evaluate(() => [$('btnContinue').hidden, $('btnLoad').disabled, $('loadNote').textContent]), [true, false, '也可輸入旅誌密語']);
+  assert.deepEqual(await page.evaluate(() => [$('btnContinue').hidden, $('btnLoad').disabled, $('loadNote').textContent]), [true, false, '讀取紀錄']);
   await page.click('#btnNew'); await page.waitForFunction(() => !$('scr-select').classList.contains('hidden'));
   await play(page);
   assert.equal(await page.evaluate(() => unsaved()), false, '剛開局不必提醒');
@@ -55,7 +55,7 @@ test('v70 自動存檔不會寫進 10 格；按「存檔」選一格才寫入，
   assert.equal(await page.textContent('#btnContinue'), '回到剛才的冒險（2/5 房）');
   await page.click('#btnContinue'); await ready(page);
   await page.click('#btnMenu'); assert.equal(await page.textContent('#menuSave'), '存檔（有新進度）');
-  await page.click('#menuSave'); assert.equal(await page.locator('#slotList .slot').count(), 10);
+  assert.equal(await page.locator('#menuSystem').evaluate(b => b.classList.contains('has-news')), true, '系統有紅點'); await page.click('#menuSystem'); await page.click('#menuSave'); assert.equal(await page.locator('#slotList .slot').count(), 10);
   assert.equal(await page.evaluate(() => phaserGame.scene.isPaused('Explore')), true);
   await page.locator('#slotList .slot').nth(3).click();
   assert.match(await page.textContent('#slotStatus'), /已存到第 4 格/); assert.match(await page.locator('#slotList .slot').nth(3).textContent(), /攻城師（男）・112 班・Lv 7・2\/5 房.*目前這局/);
@@ -149,7 +149,7 @@ test('v94 讀不懂的自動存檔先留原文：遊戲照常開、之後的自�
   assert.match(await page.evaluate(() => fetch('js/story/teacher.js').then(r => r.text())), /AUTO_STORE\+"-broken"/, '清除清單要包含這份備份');
 });
 
-test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級、匯入 CSV、上次沒存成，都不算「目前這局」', { timeout: 120000 }, async t => {
+test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級、套用別份進度，都不算「目前這局」', { timeout: 120000 }, async t => {
   const page = await open(t);
   await play(page, 'builder', '112');
   await page.evaluate(() => { S.lit.push('pro-01'); saveToSlot(0); saveToSlot(0); }); assert.deepEqual(page.asked, []);
@@ -161,10 +161,9 @@ test('v70 蓋掉別人的紀錄一定先問：別的分頁存過、換了班級�
   await page.evaluate(() => { closeSlots(); saveToSlot(1); }); page.asked.length = 0;
   await page.evaluate(() => { backToTitle(); applyClass('205'); saveToSlot(1); }); assert.equal(page.asked.length, 1, '換了班級'); 
   await page.evaluate(() => { applyClass('112'); saveToSlot(1); }); assert.equal(page.asked.length, 1, '換回原本的班級就是同一局');
-  page.answer = true; await page.evaluate(() => Teacher.enter());
-  await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from('#雲城協奏曲存檔（匯入可還原）\n班級,112\n已點亮房間,\n戰鬥等級,8,0\nBossHP,100\n') });
+  await page.evaluate(() => { adoptState({ ...blankState(), cls: '112', started: true, classes: { '112': { ...blankClass(), hero: { lv: 8, xp: 0 } } } }); });
   await page.waitForFunction(() => S.slot === undefined); assert.equal(await page.evaluate(() => unsaved()), true);
-  page.answer = false; page.asked.length = 0; await page.evaluate(() => saveToSlot(1)); assert.equal(page.asked.length, 1, '匯入之後');
+  page.answer = false; page.asked.length = 0; await page.evaluate(() => saveToSlot(1)); assert.equal(page.asked.length, 1, '套用新進度之後');
 });
 
 test('v70 連續快速讀兩格，畫面一定是最後讀的那一格；匯入只有等級的進度也算還沒存檔', { timeout: 90000 }, async t => {
@@ -198,7 +197,7 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
   await check('主選單', '#scr-title button', 'body');
   await play(page, 'appraiser', '112');
   await page.evaluate(() => { for (const r of ROOMS) S.lit.push(r.id); S.hero.lv = 20; S.boss = 0; for (let i = 0; i < 9; i++) saveToSlot(i); S.hero.xp = 9; openMenu(); });
-  await check('遊戲選單', '#pausePanel button', '#pausePanel .help-card'); await page.click('#menuSave');
+  await check('遊戲選單', '#pausePanel button', '#pausePanel .help-card'); await page.click('#menuSystem'); await page.click('#menuSave');
   await check('紀錄格', '#slotPanel button', '#slotPanel .help-card');
   await page.locator('#slotList .slot').nth(9).scrollIntoViewIfNeeded(); await page.locator('#slotList .slot').nth(9).click(); assert.match(await page.textContent('#slotStatus'), /第 10 格/);
   await page.locator('#slotClose').scrollIntoViewIfNeeded(); await page.click('#slotClose');

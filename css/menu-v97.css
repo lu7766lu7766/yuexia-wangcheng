@@ -1,7 +1,7 @@
 /* ===== v97 暫停選單（使用者 2027-01-01 挑定的 F 版） =====
    滿版月夜城堡；左邊花牌斜排，右邊金框放這趟冒險的進度，右下一行主線。
    規矩：一排只准一個選項（使用者：「選項並排視覺上很怪」）。放不下就收進第二層，不可以改成兩欄。
-   第二層：.menu-sys 系統、.menu-class 課堂工具（老師）；換頁與項數 --n、第幾項 --i 由 menu-nav.js 的 menuPage 算。
+   第二層：.menu-sys 系統；換頁與項數 --n、第幾項 --i 由 menu-nav.js 的 menuPage 算。
    這份要排在 ui-v97.css、ui-v95.css 前面：層裡的 !important 是「先宣告的贏」。 */
 @layer menu97{
 #pausePanel{--u:min(100dvh/390,100vw/760,2.6px); /* 設計圖是 844×390，1u＝設計圖上的 1px */
@@ -26,9 +26,11 @@
 /* ---------- 哪一層顯示哪些 ---------- */
 #pausePanel .ui-char-nav>div{display:none}
 #pausePanel .ui-char-nav[data-page="main"]>:is(.menu-main,.menu-boss:not([hidden])),
-#pausePanel .ui-char-nav[data-page="sys"]>.menu-sys,
-#pausePanel .ui-char-nav[data-page="class"]>.menu-class{display:contents}
+#pausePanel .ui-char-nav[data-page="sys"]>.menu-sys{display:contents}
 #pausePanel.is-boss :is(.menu-main,.menu-sys)>button:not(.in-boss),#pausePanel .ui-char-nav [hidden]{display:none!important}
+
+/* 有新進度還沒存進紀錄格：「系統」的花牌右上角一顆紅點（存檔在裡面） */
+#pausePanel #menuSystem.has-news .cap::after{content:"";position:absolute;z-index:1;left:calc(var(--t) - 7px);top:-3px;width:11px;height:11px;border-radius:50%;background:#e8413c;box-shadow:0 0 0 2px #10142e,0 0 8px #ff6a5a}
 
 /* ---------- 花牌斜排 ---------- */
 #pausePanel .ui-char-nav{--step:min(calc(var(--u)*56),calc((var(--room) - var(--u)*158)/max(1,var(--n,6) - 1)));

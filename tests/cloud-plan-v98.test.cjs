@@ -1,6 +1,6 @@
 /* 線上存檔的規則（純函式）：設計稿「登入或打開遊戲時」那張表的每一列，加上登出、換帳號、共用裝置、額度用完。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
-const Plan = require('../js/core/cloud-plan.js');
+const Plan = require('../js/cloud/cloud-plan.js');
 
 const ME = 'uid-me', OTHER = 'uid-other';
 /* 本機：上次和線上對在第 3 版；dirty＝之後又玩出新進度 */
@@ -21,15 +21,27 @@ test('表：是本人的、沒有新進度、線上較新 → 直接用線上的
 test('表：是本人的、有新進度、線上沒變 → 上傳', () => {
   assert.equal(Plan.decide(ME, dirty(), remote()), 'upload');
 });
-test('表：是本人的、有新進度、線上也變了 → 讓玩家選', () => {
-  assert.equal(Plan.decide(ME, dirty(), newer()), 'choose');
-  assert.equal(Plan.decide(ME, dirty(), remote({ rev: 'x', mark: 'C' })), 'choose', '版次數字一樣、記號不同（刪掉重建過）也要選');
-  assert.equal(Plan.decide(ME, local(), remote({ n: 1, rev: 'x', mark: 'C' })), 'choose', '線上版次比較小：不默默蓋掉任何一邊');
+test('表：是本人的、有新進度、線上也變了 → 合在一起', () => {
+  assert.equal(Plan.decide(ME, dirty(), newer()), 'merge');
+  assert.equal(Plan.decide(ME, dirty(), remote({ rev: 'x', mark: 'C' })), 'merge', '版次數字一樣、記號不同（刪掉重建過）也要合');
+  assert.equal(Plan.decide(ME, local(), remote({ n: 1, rev: 'x', mark: 'C' })), 'merge', '線上版次比較小：不默默蓋掉任何一邊');
+});
+test('表：都是本人的、但不是同一局，兩邊都有新的 → 一定問，不自己合', () => {
+  assert.equal(Plan.decide(ME, dirty(), newer({ run: 'r2' })), 'choose');
+  assert.equal(Plan.decide(ME, local({ n: 0, rev: '', base: '', mark: 'B' }), newer({ run: 'r2' })), 'choose', '登入著新開的一局');
+});
+test('表：玩家剛從紀錄格讀回來 → 照讀的那份、線上那份先留好；不管版次高低、是不是同一局，結果都一樣', () => {
+  for (const mine of [local({ base: '' }), local({ n: 1, rev: 'v1', base: '' }), dirty()])
+    for (const cloud of [remote({ mark: 'Z' }), newer(), newer({ run: 'r2' })])
+      assert.equal(Plan.decide(ME, { ...mine, back: true }, cloud), 'rewind');
+  assert.equal(Plan.decide(ME, local({ base: '', back: true }), remote()), 'same', '讀回來的跟線上一模一樣：不用做事');
+  const sent = { uid: ME, run: 'r1', from: 3, rev: 'v4', mark: 'C' };
+  assert.equal(Plan.adoptPending(ME, { ...dirty(), back: true }, newer(), [sent]).n, 3, '不可以當成「剛傳到一半」認回來，那樣會蓋掉線上較新的');
 });
 test('表：沒有主人、線上沒有 → 問「這是你的進度嗎」', () => {
   assert.equal(Plan.decide(ME, local({ owner: '', n: 0, rev: '', base: '' }), null), 'claim');
 });
-test('表：沒有主人、線上有 → 讓玩家選；內容完全一樣只要記下版次', () => {
+test('表：沒有主人、線上有 → 先問是不是自己的，再合或選；內容完全一樣只要記下版次', () => {
   assert.equal(Plan.decide(ME, local({ owner: '', n: 0, rev: '', base: '' }), newer()), 'choose');
   assert.equal(Plan.decide(ME, local({ owner: '', n: 0, rev: '', base: '' }), remote()), 'link');
   assert.equal(Plan.decide(ME, local({ owner: '', n: 0, rev: '', base: '' }), remote({ run: 'r2' })), 'choose', '記號一樣但不是同一局，不當成同一份');
@@ -45,14 +57,14 @@ test('線上那份被刪掉（在別台刪的）：傳過的本機進度要再�
   assert.equal(Plan.decide(ME, local(), null), 'claim');
   assert.equal(Plan.decide(ME, local({ n: 0, rev: '', base: '' }), null), 'upload');
 });
-test('傳到一半關頁：線上那版是自己傳的就認回來，不叫玩家選', () => {
+test('傳到一半關頁：線上那版是自己傳的就認回來，不用再合一次', () => {
   const sent = { uid: ME, run: 'r1', from: 3, rev: 'v4', mark: 'B' }, cloud = newer({ mark: 'B' });
   const back = Plan.adoptPending(ME, dirty(), cloud, [sent]);
   assert.deepEqual([back.n, back.rev, back.base], [4, 'v4', 'B']);
   assert.equal(Plan.decide(ME, back, cloud), 'same');
   assert.equal(Plan.decide(ME, Plan.adoptPending(ME, dirty({ mark: 'D' }), cloud, [sent]), cloud), 'upload', '之後又玩了：接著傳');
   for (const other of [{ ...sent, uid: OTHER }, { ...sent, run: 'r9' }, { ...sent, from: 2 }, { ...sent, rev: 'zz' }])
-    assert.equal(Plan.decide(ME, Plan.adoptPending(ME, dirty(), newer(), [other]), newer()), 'choose', '認不出是自己傳的：讓玩家選');
+    assert.equal(Plan.decide(ME, Plan.adoptPending(ME, dirty(), newer(), [other]), newer()), 'merge', '認不出是自己傳的：合在一起');
   assert.equal(Plan.adoptPending(ME, null, cloud, [sent]), null);
   assert.equal(Plan.adoptPending(ME, dirty(), cloud, 'junk').n, 3);
 });

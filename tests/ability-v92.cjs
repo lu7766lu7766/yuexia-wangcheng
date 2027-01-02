@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { open, room, touch } = require('./helpers/v91.cjs');
+const trialMode = require('./lib/trial-mode.cjs');
 
 const none = [false, false, false, false];
 const all = [true, true, true, true];
@@ -10,8 +11,7 @@ const own = page => page.evaluate(() => ABILITY_KEYS.map(key => abilityOwned(key
 for (const mobile of [false, true]) {
   test(`新學生預設無能力，${mobile ? '手機隱藏變身鍵且說明可查' : '桌機真按鍵仍可查變身提示'}`, { timeout: 90000 }, async t => {
     const page = await open(t, 'builder', mobile);
-    await page.evaluate(() => { AIR_JUMP.trial = true; });
-    assert.deepEqual(await page.evaluate(() => [TRIAL.on, AIR_JUMP.trial, ...ABILITY_KEYS.map(key => abilityAvailable(key))]), [true, true, ...none]);
+    assert.deepEqual(await page.evaluate(() => [TRIAL.on, AIR_JUMP.trial, ...ABILITY_KEYS.map(key => abilityAvailable(key))]), [false, false, ...none]);
     if (mobile) {
       const layout = await page.locator('.skill-transform').evaluateAll(keys => keys.map(key => [getComputedStyle(key).display, key.offsetWidth]));
       assert.deepEqual(layout, Array.from({ length: 3 }, () => ['none', 0]));
@@ -26,9 +26,9 @@ for (const mobile of [false, true]) {
       }
     }
     assert.deepEqual(await own(page), none);
-    await page.evaluate(() => { toggleHelp(true); gearTabSet('relic'); renderRelicPanel(); });
+    await page.evaluate(() => { toggleHelp(true); gearTabSet('relic'); });
     for (const [selector, expected] of [
-      [mobile ? '#helpKeys + p' : '#helpKeys', 4], ['#equip', 4], ['#relicPanel', 4],
+      [mobile ? '#helpKeys + p' : '#helpKeys', 4], ['#equip', 4],
     ]) {
       assert.equal((await page.locator(selector).textContent()).match(/還沒拿到，在城裡找得到/g)?.length, expected, selector);
     }
@@ -94,7 +94,7 @@ test('手機取得變身後在已存的自訂位置出現，觸控能變身，�
   assert.deepEqual(await own(page), none);
 });
 
-test('逐一取得立即存入兩種存檔；放回、重拿、老師補發與切班', { timeout: 90000 }, async t => {
+test('逐一取得立即存入兩種存檔；放回、重拿與切班', { timeout: 90000 }, async t => {
   const page = await open(t, 'builder');
   const result = await page.evaluate(() => {
     const found = [], returned = [], callback = [];
@@ -114,28 +114,21 @@ test('逐一取得立即存入兩種存檔；放回、重拿、老師補發與�
     syncClass();
     applyClass('203');
     const other = ABILITY_KEYS.map(key => abilityOwned(key));
-    Teacher.enter();
-    setTrial(false);
-    teacherRelic('airJump', 'grant');
-    const given = abilityOwned('airJump');
-    teacherRelic('airJump', 'return');
-    const taken = abilityOwned('airJump');
     syncClass();
     applyClass(saved);
-    Teacher.leave();
-    return { found, returned, callback, other, given, taken, reloaded: ABILITY_KEYS.map(key => abilityOwned(key)) };
+    return { found, returned, callback, other, reloaded: ABILITY_KEYS.map(key => abilityOwned(key)) };
   });
   assert.deepEqual(result.found, all.map(() => [true, false, true, true]));
   assert.deepEqual(result.returned, all.map(() => [true, false, false]));
-  assert.deepEqual(result.callback, ['wolf', 'mist', 'bat', 'airJump', 'airJump'].map(key => [key, '人', false]));
+  assert.deepEqual(result.callback, ['wolf', 'mist', 'bat', 'airJump'].map(key => [key, '人', false]));
   assert.deepEqual(result.other, none);
-  assert.deepEqual([result.given, result.taken, result.reloaded], [true, false, [false, true, false, false]]);
+  assert.deepEqual(result.reloaded, [false, true, false, false]);
 });
 
-test('教師試用退出後還原形態、靴子和按鍵，學生存檔維持四能力皆無', { timeout: 90000 }, async t => {
+test('測試模式關閉後還原形態、靴子和按鍵，學生存檔維持四能力皆無', { timeout: 90000 }, async t => {
   const page = await open(t, 'mechanic', true);
+  await trialMode.set(page, true);
   await page.evaluate(async () => {
-    Teacher.enter(); setTrial(true);
     await battleScene.loadFormArt('bat');
     battleScene.transform('蝙蝠');
     wearGear('b-moon', 'boots');
@@ -144,8 +137,9 @@ test('教師試用退出後還原形態、靴子和按鍵，學生存檔維持�
   assert.deepEqual(await page.evaluate(() => [battleScene.form, wornId('boots'), ...ABILITY_KEYS.map(key => abilityAvailable(key))]), ['蝙蝠', 'b-moon', ...all]);
   assert.equal(await page.locator('.t-bat').isVisible(), true);
   assert.deepEqual(await own(page), none);
+  await trialMode.set(page, false);
   assert.deepEqual(await page.evaluate(() => {
-    Teacher.leave(); save(true);
+    save(true);
     const data = JSON.parse(sessionStorage.getItem(LIVE_STORE)).classes[S.cls];
     return [battleScene.form, wornId('boots'), data.loot.wear.boots,
       ...ABILITY_KEYS.map(key => abilityOwned(key, data)), ...ABILITY_KEYS.map(key => abilityAvailable(key))];
@@ -274,7 +268,7 @@ test('舊檔遷移表與守衛、捷徑、舊靴子的正反案例，版本標�
   }
 });
 
-test('分頁舊單班、舊自動、手動格、CSV 與舊密語經真實讀檔入口遷移', { timeout: 120000 }, async t => {
+test('分頁舊單班、舊自動、手動格與舊密語經真實讀檔入口遷移', { timeout: 120000 }, async t => {
   const page = await open(t, 'builder');
   const oldPass = require('./helpers/pass-v89-codes.json')[0].code;
   await page.evaluate(() => {
@@ -324,20 +318,9 @@ test('分頁舊單班、舊自動、手動格、CSV 與舊密語經真實讀檔�
   assert.deepEqual(await own(page), [false, true, false, false]);
 
   await page.evaluate(() => {
-    Teacher.enter();
     const auto = { run: 'foreign', rev: 'a1', kept: true, data: { started: true, run: 'foreign', lit: ['pro-03'] } };
     localStorage.setItem(AUTO_STORE, JSON.stringify(auto));
   });
-  const csv = text => page.setInputFiles('#csvFile', {
-    name: 'abilities.csv', mimeType: 'text/csv', buffer: Buffer.from(text),
-  });
-  await csv('班級,205\n已點亮房間,pro-01|pro-02\n遺物,wolf:1|mist:1\n遺物覆寫,mist:0|bat:1\n');
-  await page.waitForFunction(() => S.cls === '205');
-  assert.deepEqual(await own(page), [true, false, true, false]);
-  assert.deepEqual(await page.evaluate(() => [flushAuto(), readAuto().run]), [false, 'foreign']);
-  await csv('班級,206\n已點亮房間,pro-01|pro-02|pro-03|pro-04\n能力版本,1\n遺物,wolf:0|mist:0|bat:0|airJump:1\n');
-  await page.waitForFunction(() => S.cls === '206');
-  assert.deepEqual(await own(page), [false, false, false, true]);
   await page.evaluate(code => {
     passPending = decodePass(code);
     $('cls').value = '207';

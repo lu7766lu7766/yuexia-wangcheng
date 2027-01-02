@@ -22,7 +22,7 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
     const z=this.zone(zoneId);
     if(!z){
       /* 未註冊但格式合法的區原樣保留，讓舊程式讀新存檔不掉資料 */
-      return castleWithPuzzle({
+      return castleWithTrod(castleWithPuzzle({
         here:id(w.here),safe:id(w.safe),
         solved:castleList(w.solved),
         keys:castleList(w.keys),
@@ -30,11 +30,11 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
         short:castleList(w.short),
         seen:castleList(w.seen),
         log:castleLog(w.log)
-      },castlePuzzle(w.puzzle));
+      },castlePuzzle(w.puzzle)),castleTrod(w.trod));
     }
     /* 已註冊的區一律嚴格照清單過濾（無 strictSave 開關、無 64 筆上限、無寫死三把鑰匙） */
     const roomIds=Object.keys(z.rooms);
-    return castleWithPuzzle({
+    return castleWithTrod(castleWithPuzzle({
       here:id(w.here)&&(!roomIds.length||roomIds.includes(w.here))?w.here:"",
       safe:id(w.safe),
       solved:castleList(w.solved,z.solved),
@@ -43,7 +43,7 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
       short:castleList(w.short,z.shorts),
       seen:castleList(w.seen,roomIds),
       log:castleLog(w.log)
-    },castlePuzzle(w.puzzle,roomIds));
+    },castlePuzzle(w.puzzle,roomIds)),castleTrod(w.trod,roomIds));
   },
   validCastleWorld(raw){
     const w=typeof raw==="object"&&raw&&!Array.isArray(raw)?raw:{};
@@ -91,7 +91,10 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
   /* 兩份進度都在時取聯集（相容退回舊快取分頁玩過再回新版不掉進度） */
   mergeZoneSave(castleRaw,legacyRaw,zoneId){
     const a=this.validZoneSave(castleRaw,zoneId),b=this.validZoneSave(legacyRaw,zoneId);
-    const z=this.zone(zoneId);
+    const z=this.zone(zoneId),puzzle={...b.puzzle,...a.puzzle};
+    /* 盤面：同一間兩邊都有時以前面那份為準；只有後面那份解開（或打贏）就用後面的，不然旗標是開的、盤面卻還沒解 */
+    const finished=(w,k)=>w.solved.includes(k)||w.puzzle?.[k]?.pass===true;
+    for(const k of Object.keys(puzzle))if(!finished(a,k)&&finished(b,k)){if(b.puzzle?.[k])puzzle[k]=b.puzzle[k];else delete puzzle[k]}
     const union=(x,y,allow)=>castleList([...(x||[]),...(y||[])],allow);
     const log={...b.log};
     for(const [k,v] of Object.entries(a.log)){
@@ -104,7 +107,7 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
       };
     }
     const solvedAllow=z?z.solved:null,keyAllow=z?z.keys:null,chestAllow=z?z.chests:null,shortAllow=z?z.shorts:null,seenAllow=z?Object.keys(z.rooms):null;
-    return castleWithPuzzle({
+    return castleWithTrod(castleWithPuzzle({
       here:a.here||b.here,
       safe:a.here?a.safe:(a.safe||b.safe),
       solved:union(a.solved,b.solved,solvedAllow),
@@ -113,7 +116,7 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
       short:union(a.short,b.short,shortAllow),
       seen:union(a.seen,b.seen,seenAllow),
       log
-    },{...b.puzzle,...a.puzzle}); /* 同一間兩邊都有時以大地圖那份為準 */
+    },puzzle),castleTrodMerge(a,b));
   },
   /* 唯一來源：S.castle.zones[zoneId] */
   zoneSave(zoneId){
@@ -136,6 +139,7 @@ if(typeof Castle!=="undefined")Object.assign(Castle,{
         const dst=base.zones[zid];
         if(!dst.here&&src.here)dst.here=src.here;
         if(!dst.safe&&src.safe)dst.safe=src.safe;
+        const trod=castleTrodMerge(dst,src);delete dst.trod;if(Object.keys(trod).length)dst.trod=trod;
         for(const k of ["seen","solved","keys","chests","short"])dst[k]=castleList([...dst[k],...src[k]]);
         dst.log={...src.log,...dst.log};
       }

@@ -130,7 +130,7 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
     s.spawnMobs(mobs);
     s.mobs.getChildren().slice(-mobs.length).forEach((m,i)=>{
       m.setData({spawnIdx:from+i,ambush:true});
-      if(appear){m.setData("appearUntil",s.time.now+500);m.setAlpha(.35);s.tweens.add({targets:m,alpha:1,duration:500});s.fxDust(m.x,GROUND_Y+2,1.2,.7)}
+      if(appear){m.setData("appearUntil",s.time.now+500);m.setAlpha(.35);s.tweens.add({targets:m,alpha:1,duration:500});s.fxDust(m.x,(m.getData("ledge")?.top??GROUND_Y)+2,1.2,.7)}
     });
   },
   /* 第一波清光：喘一口氣，出第二波。站位離主角至少 220、離門 250（擠不下時先放寬離門，再放寬彼此的間隔），不出在主角過不去的石門另一邊；Lv 3 起其中一隻是菁英 */
@@ -140,15 +140,17 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
     this.waveTimer=this.later(900,()=>{
       this.waveTimer=null;
       const s=this.s,taken=[],doors=this.things.filter(t=>t.type==="door").map(t=>t.x);
-      const mobs=wave.map(([home,kind],i)=>{
-        const fits=(x,door,apart)=>{const [a,b]=this.groundSpan(x);return !this.blocked(s.hero.x,x)&&b-a>=200&&x>=a+48&&x<=b-48&&Math.abs(x-s.hero.x)>=220&&taken.every(t=>Math.abs(t-x)>=apart)&&doors.every(d=>Math.abs(d-x)>=door)};
+      const mobs=wave.map(([home,kind,elite,opt],i)=>{
+        const ledge=FoeLedge.at(s.ledges,home,opt?.top); /* 站在石台上的：只在那一座台上找位置 */
+        const fits=(x,door,apart)=>{const [a,b]=ledge?[ledge.x1,ledge.x2]:this.groundSpan(x);return !this.blocked(s.hero.x,x)&&(ledge||b-a>=200)&&x>=a+(ledge?30:48)&&x<=b-(ledge?30:48)&&Math.abs(x-s.hero.x)>=220&&taken.every(t=>Math.abs(t-x)>=apart)&&doors.every(d=>Math.abs(d-x)>=door)};
         let x;
         for(const [door,apart] of [[250,120],[250,60],[0,120],[0,0]]){
           for(let d=0;d<=1600&&x===undefined;d+=20)x=[home+d,home-d].find(v=>fits(v,door,apart));
           if(x!==undefined)break;
         }
         x??=home;taken.push(x);
-        return i===wave.length-1&&heroLv()>=ELITE_FROM?[x,kind,true]:[x,kind];
+        const strong=!!elite||i===wave.length-1&&heroLv()>=ELITE_FROM;
+        return opt?[x,kind,strong,opt]:strong?[x,kind,true]:[x,kind];
       });
       this.spawnAmbush(mobs,1100,true);
     });

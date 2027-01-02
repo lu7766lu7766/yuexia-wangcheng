@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { open } = require('./helpers/v91.cjs');
+const trialMode = require('./lib/trial-mode.cjs');
 const oldCodes = require('./helpers/pass-v89-codes.json');
 
 test('四種長度逐一往返 16 種持有組合，保留回音門、主幹與裝備資料', { timeout: 90000 }, async t => {
@@ -69,8 +70,9 @@ test('v89 四種舊密語照讀，舊進度補發一次，新密語保留已放�
   assert.deepEqual(result.next, result.restored);
 });
 
-test('靴子穿戴是能力相依，與點亮房間和教師試用無關', { timeout: 90000 }, async t => {
+test('靴子穿戴是能力相依，與點亮房間和測試模式試用無關', { timeout: 90000 }, async t => {
   const page = await open(t, 'builder');
+  await trialMode.install(page);
   const result = await page.evaluate(() => {
     const c = blankClass();
     c.loot.wear.boots = 'b-moon';
@@ -83,11 +85,10 @@ test('靴子穿戴是能力相依，與點亮房間和教師試用無關', { tim
     c.lit = [];
     c.relics.airJump = true;
     const earned = [passCanWear('b-moon', c), boot()];
-    Teacher.enter();
-    setTrial(true);
+    window.__testTrial(true);
     wearGear('b-moon', 'boots');
     const trial = decodePass(encodePass(S).code).c;
-    Teacher.leave();
+    window.__testTrial(false);
     return [denied, withLit, earned, [trial.relics.airJump, trial.loot.wear.boots]];
   });
   assert.deepEqual(result, [[false, 'b0'], [false, 'b0'], [true, 'b-moon'], [false, 'b0']]);

@@ -71,7 +71,7 @@ function createServer({root=DEFAULT_ROOT,editsFile,dataDir,token=crypto.randomBy
   function editorPage(){
     const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
     const boot=JSON.stringify({token,branch,folder,id,rev:revOf(editsFile)}).replace(/</g,"\\u003c");
-    const files=["check-gates","check","drag","things","panel-view","catalog","objects","workspace-view","forms","clearance","workspace","panel"];
+    const files=["check-gates","check-things","check","locked","drag","things","panel-view","catalog","objects","workspace-view","forms","clearance","workspace","panel"];
     const add='<script>window.MAPEDIT_BOOT='+boot+'</script>'+
       files.map(name=>'<script src="tools/map-edit/'+name+'.js"></script>').join("");
     const at=/<meta charset="utf-8">/i.exec(html)||/<head[^>]*>/i.exec(html);

@@ -38,7 +38,6 @@ for (const dev of Object.keys(VIEW))
     const look = async (where, on, off) => { if (on) await page.evaluate(on); await page.waitForTimeout(260); bad.push(...await audit(page, where)); if (off) await page.evaluate(off); };
     await look('主選單');
     await look('說明', () => toggleHelp(true), () => toggleHelp(false));
-    await look('教師', () => openTeacher(), () => closeTeacher());
     await look('選角', () => showSelect());
     await page.evaluate(() => { FOES.off = true; S.tutorialDone = true; pickJob('mechanic'); startGame(); });
     await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 40000 });
@@ -65,10 +64,10 @@ test('方向鍵在選單裡移動遊標、到底繞回來；人不會跟著走�
   assert.equal(await at(), 'menuResume');
   const seen = [];
   for (let i = 0; i < 6; i++) { await page.keyboard.press('ArrowDown'); seen.push(await at()); }
-  assert.equal(seen[0], 'menuSave'); assert.ok(seen.includes('menuResume'), '到底要繞回第一項：' + seen);
+  assert.equal(seen[1], 'menuStatus'); assert.ok(seen.includes('menuResume'), '到底要繞回第一項：' + seen);
   assert.equal(new Set(seen).size, 6, '每一項都走得到：' + seen);
   await page.evaluate(() => document.getElementById('menuSystem').focus()); await page.keyboard.press('Enter');
-  assert.equal(await at(), 'menuLoad', '進「系統」，遊標停在第一項');
+  assert.equal(await at(), 'menuSave', '進「系統」，遊標停在第一項');
   await page.keyboard.press('ArrowUp'); assert.equal(await at(), '返回'); await page.keyboard.press('Enter'); assert.equal(await at(), 'menuSystem', '返回時遊標回到「系統」');
   assert.equal(await page.evaluate(() => battleScene.hero.x), x, '選單開著時人不可以走');
   assert.ok(await page.evaluate(() => cues.includes('ui-click')), '移動遊標要有聲音');

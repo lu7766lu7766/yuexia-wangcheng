@@ -4,6 +4,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), os = requ
 const { execFileSync } = require('node:child_process');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const trialMode = require('./lib/trial-mode.cjs');
 const ROOT = path.join(__dirname, '..'), BASE = 'http://localhost/';
 console.log('受測目錄', ROOT);
 
@@ -21,7 +22,7 @@ async function open(t, { viewport = { width: 844, height: 390 }, touch = false, 
     return fs.existsSync(f) ? r.fulfill({ path: f }) : r.fulfill({ status: 404 });
   });
   await page.goto(BASE); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(on => { TRIAL.on = false; AIR_JUMP.trial = false; CASTLE.on = on; }, castleOn);
+  await page.evaluate(on => { CASTLE.on = on; }, castleOn);
   await page.evaluate(HELPERS);
   return page;
 }
@@ -170,14 +171,15 @@ test('舊 45／52 字照讀：通關的城門算走過主線、不倒退、不�
 
 test('大地圖沒開時照舊；試穿狀態不寫進密語；帶不走的東西用一句話列出', { timeout: 60000 }, async t => {
   const page = await open(t, { castleOn: false });
+  await trialMode.install(page);
   const r = await page.evaluate(() => {
     const s = makeCastle(3); s.classes[112].castle = { v: 1, zone: '', room: '', entry: '', rest: { zone: 'trunk', room: 'rest', id: 'rest-hall' }, echoes: [], rewards: [], zones: { trunk: { seen: ['trunk-hall'], solved: [], keys: [], chests: [], short: [], log: {} } } };
     const off = flat(encodePass(s).code).length;
     CASTLE.on = true;
     const on = flat(encodePass(s).code).length;
-    const TRIAL0 = TRIAL.on, is = Teacher.is; TRIAL.on = true; Teacher.is = () => true;
+    window.__testTrial(true);
     s.classes[112].loot.wear = { weapon: {}, outfit: 'o12', boots: 'b0', charm: 'c-scout', aura: 'a-atlas' };
-    const t = decodePass(encodePass(s).code).c; TRIAL.on = TRIAL0; Teacher.is = is;
+    const t = decodePass(encodePass(s).code).c; window.__testTrial(false);
     s.classes[112].castle.zones['zz-new'] = { seen: ['zz-1'], solved: [], keys: [], chests: [], short: [], log: {} };
     const lost = encodePass(s).report;
     return { off, on, trial: [t.loot.wear.outfit, t.loot.wear.charm, t.loot.wear.aura, t.castle.rewards], lost };

@@ -112,11 +112,15 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 /* 一台裝置（一個瀏覽器環境）。who＝在 Google 頁面上選的帳號；google＝'ok' | 'deny' | 'badstate' */
 async function device(browser, world, options = {}) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, ...options });
-  const dev = { ctx, local: [], who: { sub: 'stu-a', email: 'student-a@example.test', name: 'Student A' }, google: 'ok', outside: [], google_urls: [], tokens: [], errors: [], logs: [] };
+  const dev = { ctx, local: [], who: { sub: 'stu-a', email: 'student-a@example.test', name: 'Student A' }, google: 'ok', hold: null, outside: [], google_urls: [], tokens: [], errors: [], logs: [] };
   await ctx.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin === ORIGIN) {
-      if (url.pathname === '/__cloud') return route.fulfill({ json: world.handle(JSON.parse(route.request().postData())) });
+      if (url.pathname === '/__cloud') {
+        const body = JSON.parse(route.request().postData()), json = world.handle(body);
+        if (body.op === 'commit') await dev.hold; /* hold＝一個 Promise：已經寫到線上、但這台要等它完成才收到回應 */
+        return route.fulfill({ json });
+      }
       dev.local.push(url.pathname);
       const file = path.join(ROOT, decodeURIComponent(url.pathname === '/' ? 'index.html' : url.pathname.slice(1)));
       return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
@@ -160,10 +164,12 @@ async function play(page) {
 const view = (page, name) => page.waitForSelector(`#cloudPanel:not(.hidden) #cloudBody[data-view="${name}"]`, { timeout: 20000 });
 const press = (page, act) => page.click(`#cloudBody button[data-act="${act}"]`);
 const status = (page, want) => page.waitForFunction(w => typeof Cloud !== 'undefined' && Cloud.status() === w, want, { timeout: 20000 });
+/* 認出是老師帳號，而且這次同步做完了 */
+const teacher = page => page.waitForFunction(() => typeof Teacher !== 'undefined' && Teacher.is() && !['wait', 'load'].includes(Cloud.status()), null, { timeout: 20000 });
 const closed = page => page.waitForSelector('#cloudPanel', { state: 'hidden' });
-/* 按下登入（從主選單的讀取紀錄進去），走完假的 Google 再回來 */
+/* 按下登入（從主選單右上角的 Google 圖示進去），走完假的 Google 再回來 */
 async function signIn(page, { shared = false } = {}) {
-  if (await page.locator('#scr-title').isVisible()) { await page.click('#btnLoad'); await page.click('#slotCloud'); }
+  if (await page.locator('#scr-title').isVisible()) await page.click('#btnCloudIco');
   else await page.evaluate(() => CloudEntry.open());
   await view(page, 'login');
   if (shared) await page.check('#cloudShared');
@@ -194,4 +200,4 @@ async function clean(dev) {
   assert.deepEqual(dev.outside.filter(u => !/^https:\/\/(www\.gstatic\.com\/firebasejs\/13\.5\.1\/|accounts\.google\.com\/)/.test(u)), []);
 }
 
-module.exports = { ORIGIN, fakeCloud, allowed, device, settle, ready, play, view, press, status, closed, signIn, fillProfile, earn, keys, autoKeys, slotKeys, clean };
+module.exports = { ORIGIN, fakeCloud, allowed, device, settle, ready, play, view, press, status, teacher, closed, signIn, fillProfile, earn, keys, autoKeys, slotKeys, clean };

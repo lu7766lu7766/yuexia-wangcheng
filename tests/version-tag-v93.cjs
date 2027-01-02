@@ -28,7 +28,7 @@ async function inspectTitle(page) {
   return page.evaluate(() => {
     const ver = document.querySelector('#scr-title .title-chapter>.ver-tag');
     const chap = document.querySelector('#scr-title .title-chapter');
-    const badge = document.getElementById('teacherBadge');
+    const badge = null;
     const btnNew = document.getElementById('btnNew');
     const btnLoad = document.getElementById('btnLoad');
     const btnCont = document.getElementById('btnContinue');
@@ -108,16 +108,6 @@ for (const [w, h, touch] of [[1280, 720, false], [844, 390, true], [667, 375, tr
     const withCont = await inspectTitle(page);
     await snap('title-continue');
     assertTitleLayout(withCont, `${w}×${h} 長字續玩`);
-
-    // 3) 教師版標籤開啟時（版號要跟著推到教師版標籤右下方）
-    await page.evaluate(() => {
-      document.getElementById('btnContinue').hidden = true;
-      document.getElementById('teacherBadge').hidden = false;
-    });
-    const teacher = await inspectTitle(page);
-    await snap('title-teacher');
-    assertTitleLayout(teacher, `${w}×${h} 教師版`);
-    await page.evaluate(() => { document.getElementById('teacherBadge').hidden = true; });
 
     // 橫式尺寸順便檢查遊戲選單標題旁的小版號
     if (w > h) {

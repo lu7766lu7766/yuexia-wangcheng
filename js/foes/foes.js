@@ -157,7 +157,7 @@ const FOE_SCENE={
       }
       if(gap<=d.near&&time>=m.getData("lastAtk")&&Math.abs(h.body.bottom-m.body.bottom)<115&&m.body.blocked.down&&this.canWarn(m,time)){
         const edge=dir<0?this.worldL+d.front:this.worldW-d.front;
-        const end=this.pullX(m,dir<0?Math.max(edge,m.x-d.reach):Math.min(edge,m.x+d.reach));
+        const on=m.getData("ledge"),to=this.pullX(m,dir<0?Math.max(edge,m.x-d.reach):Math.min(edge,m.x+d.reach)),end=on?FoeLedge.keep(to,on):to; /* 站在石台上的衝到台邊為止 */
         m.stoneAct={stage:"wind",age:0,dir,end,hit:false};
         m.setFlipX(dir<0).setVelocityX(0);
         m.setData("telegraphUntil",time+d.wind/slow);
@@ -182,9 +182,9 @@ const FOE_SCENE={
       const g=this.eliteG||=this.add.graphics().setDepth(8.7),p=Math.min(1,a.age/d.wind);
       if(foeWarns(m)){
         this.eliteDrawn=true;
-        const from=m.x-24*a.dir,to=a.end+d.front*a.dir;
-        g.fillStyle(0xff4b56,.17+.27*p).fillRect(Math.min(from,to),GROUND_Y-9,Math.abs(to-from),10);
-        g.lineStyle(2,0xffd2b1,.65+.3*p).lineBetween(from,GROUND_Y-10,to,GROUND_Y-10);
+        const from=m.x-24*a.dir,to=a.end+d.front*a.dir,floor=FoeLedge.floor(m);
+        g.fillStyle(0xff4b56,.17+.27*p).fillRect(Math.min(from,to),floor-9,Math.abs(to-from),10);
+        g.lineStyle(2,0xffd2b1,.65+.3*p).lineBetween(from,floor-10,to,floor-10);
       }
       if(a.age<d.wind)return;
       a.age=0;a.stage="go";a.lastX=m.x;
@@ -203,14 +203,15 @@ const FOE_SCENE={
         this.hurtHero(this.foeDmg(m.elite?.dmg||d.dmg),m.x);
       }
       const left=(a.end-x)*a.dir,wall=a.dir>0?m.body.blocked.right:m.body.blocked.left;
-      if(left>2&&!wall&&m.body.bottom<=GROUND_Y+19){
+      a.still=Math.abs(x-from)<.5?(a.still||0)+dt:0; /* 被缺口或東西擋住、衝不過去：停一下就收招，不會一直卡在衝刺 */
+      if(left>2&&!wall&&a.still<120&&m.body.bottom<=GROUND_Y+19){
         m.setVelocityX(a.dir*Math.min(d.rush*slow,left*1000/dt));
         return;
       }
       m.setVelocityX(0);
       a.stage="rest";a.age=0;
       this.foeAct(m,"rest");
-      this.fxDust(m.x,GROUND_Y+2,1.15,.58);
+      this.fxDust(m.x,FoeLedge.floor(m)+2,1.15,.58);
       playSfx("land",{hard:m.getData("kind")==="rollbug"});
     }
     if(a.stage==="rest"){

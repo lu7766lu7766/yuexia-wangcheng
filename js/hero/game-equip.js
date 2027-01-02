@@ -42,7 +42,7 @@ function renderEquip(){
   <p id="gearStatus" role="status" hidden></p>
   <div class="gear-tabs" role="tablist" aria-label="裝備部位">${tabs}</div>
   ${gearTab==="level"?levelPane():gearTab==="relic"?`<div class="gear-relics" role="group" aria-label="變身遺物">${relics()}<div class="gear-relic${airJumpUnlocked()?"":" locked"}"><img src="assets/hd92/ability/item-boots.webp" alt=""><p><b>二段跳・月影之靴</b><em>${airJumpUnlocked()?"空中再按一次跳。":"還沒拿到，"+ABILITY_SEARCH+`<i>${ABILITY_LURE.airJump}</i>`}</em></p></div></div>`:`<div class="gear-cards" data-tab="${gearTab}" role="group" aria-label="點一下換上">${list.map(card).join("")}</div>${detail(pick)}`}
-  ${gearTab==="level"?`<p class="gear-foot">等級只影響戰鬥，不影響答題，和課堂 EXP 分開計算；三個職業共用。</p>`:`<p class="gear-foot">${gearTab==="relic"?"":`已收集 <b>${list.length}</b>／${all.length} 件　鍛造碎片 ${S.loot.scraps} 片${pool.length&&!gearTrial()?`<button type="button" class="gear-forge" onclick="craftGear()" ${S.loot.scraps>=cost?"":"disabled"}>鍛造一件新的（${cost} 片）</button>`:"　"}`}${gearTab==="relic"?(gearTrial()?"教師測試可以試用變身。":"月光碎片 "+(S.moonShards||0)+" 枚，3 枚升一階變身。"):gearTrial()?"教師版測試：全部可換。":""}<span>裝備只影響戰鬥，不影響答題。</span></p>`}
+  ${gearTab==="level"?`<p class="gear-foot">等級只影響戰鬥，不影響答題，和課堂 EXP 分開計算；三個職業共用。</p>`:`<p class="gear-foot">${gearTab==="relic"?"":`已收集 <b>${list.length}</b>／${all.length} 件　鍛造碎片 ${S.loot.scraps} 片${pool.length&&!gearTrial()?`<button type="button" class="gear-forge" onclick="craftGear()" ${S.loot.scraps>=cost?"":"disabled"}>鍛造一件新的（${cost} 片）</button>`:"　"}`}${gearTab==="relic"?(gearTrial()?"測試模式：可以試用變身。":"月光碎片 "+(S.moonShards||0)+" 枚，3 枚升一階變身。"):gearTrial()?"測試模式：全部可換。":""}<span>裝備只影響戰鬥，不影響答題。</span></p>`}
  </section>`;
  if(typeof UI94!=="undefined")UI94.afterEquip(el,{all,pick}); /* v94：剪影、大圖、差異 */
  const box=el.querySelector(".gear-cards");
@@ -51,11 +51,11 @@ function renderEquip(){
 /* 等級頁：目前等級、再多少經驗升級、升級加什麼、里程碑；測試期間可直接試各等級 */
 function levelPane(){
  const h=S.hero,lv=heroLv(),bar=heroBar(),cap=heroCapNow(),pct=n=>"+"+Math.round((levelMul(n)-1)*100)+"%",trial=trialHeroLv(),max=HERO_LEVEL.max;
- const next=trial?"試用等級中，不累積經驗；按「實際」回到練到的 Lv "+h.lv:lv>=max?"已經滿級":lv>=cap?(h.xp<heroNeed(lv)-1?"還能再存 "+(heroNeed(lv)-1-h.xp)+" 經驗；":"經驗存滿了；")+"目前最高 Lv "+cap+(heroCap(validLit(S.lit).length+1,lv)>cap?"，再點亮一間房可到 Lv "+heroCap(validLit(S.lit).length+1):"，要再點亮更多房間才能提高"):"再 "+(heroNeed(lv)-h.xp)+" 經驗升級；目前最高可到 Lv "+cap;
+ const next=trial?"試用等級中，不累積經驗；按「實際」回到練到的 Lv "+h.lv:lv>=max?"已經滿級":lv>=cap?(h.xp<heroNeed(lv)-1?"還能再存 "+(heroNeed(lv)-1-h.xp)+" 經驗；":"經驗存滿了；")+"目前最高 Lv "+cap+"。"+capHint():"再 "+(heroNeed(lv)-h.xp)+" 經驗升級；目前最高可到 Lv "+cap;
  return `<div class="level-pane"><div class="level-top"><b class="level-now${lv>=max?" lv-max":""}">Lv ${lv}</b><div><div class="level-bar" role="progressbar" aria-label="戰鬥經驗" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bar.pct}"><i style="width:${bar.pct}%"></i></div><p>${next}</p></div></div>
   <p class="level-gain">打倒怪物、點亮房間、擊破封印都有經驗。每升一級生命與攻擊各 +2%，並回滿生命與魔力。目前累計：生命 ${pct(lv)}、攻擊 ${pct(lv)}</p>
   ${Talents.pane()}
-  ${TRIAL.on?`<div class="gear-lv level-trial" role="group" aria-label="試用等級"><span>測試期間試等級</span><button type="button" class="${trial?"":"on"}" aria-pressed="${!trial}" onclick="setTrialHeroLv(0)">實際</button>${HERO_LEVEL.trial.map(n=>`<button type="button" class="lv ${n===trial?"on":""}" aria-pressed="${n===trial}" onclick="setTrialHeroLv(${n})">${n}</button>`).join("")}</div>`:""}</div>`}
+  ${Teacher.trial()?`<div class="gear-lv level-trial" role="group" aria-label="試用等級"><span>測試模式試等級</span><button type="button" class="${trial?"":"on"}" aria-pressed="${!trial}" onclick="setTrialHeroLv(0)">實際</button>${HERO_LEVEL.trial.map(n=>`<button type="button" class="lv ${n===trial?"on":""}" aria-pressed="${n===trial}" onclick="setTrialHeroLv(${n})">${n}</button>`).join("")}</div>`:""}</div>`}
 /* 畫出穿好裝備的角色：和場上同一張待機圖、同一個握點、同一套換色 */
 const dollImages=new Map();const dollFails=new Map();let DOLL_WAIT_MS=18000;
 function dollImage(src){let p=dollImages.get(src);if(!p)dollImages.set(src,p=new Promise(done=>{const im=new Image();
@@ -74,34 +74,7 @@ function loadTransientImage(src){
  });
  pendingSceneImages.set(src,p);return p;
 }
-let dollTurn=0;
-async function drawDoll(){
- const cv=$("gearDoll"),turn=++dollTurn,sheet=heroSheetKey(),art=sheet.slice(5),wid=wornId("weapon"),dye=gearById(wornId("outfit"))?.dye;
- if(!cv)return;
- const hat=HatLayer.worn(),pet=SpiritLayer.worn(),shoe=BootLayer.worn(),[body,arm,cap,spirit,slipper]=await Promise.all([dollImage(HERO_STAND_DIR(sheet)+sheet+"-idle.webp"),dollImage(weaponFile(wid,sheet)),hat&&dollImage(hat.file),pet&&dollImage(pet.file),shoe&&dollImage(shoe.file)]);
- if(turn!==dollTurn||!cv.isConnected||!body)return;
- const ctx=cv.getContext("2d"),k=.86,[fx,fy]=HERO_POSES[art].idle[1],X=152,Y=304,tone=slot=>{const t=gearById(wornId(slot))?.tone;return t===undefined?null:"#"+t.toString(16).padStart(6,"0")};
- const glow=(x,y,rx,ry,color,a)=>{ctx.save();ctx.translate(x,y);ctx.scale(1,ry/rx);ctx.globalCompositeOperation="lighter";const g=ctx.createRadialGradient(0,0,0,0,0,rx);g.addColorStop(0,color);g.addColorStop(1,color+"00");ctx.globalAlpha=a;ctx.fillStyle=g;ctx.fillRect(-rx,-rx,rx*2,rx*2);ctx.restore()};
- ctx.clearRect(0,0,cv.width,cv.height);
- glow(X,Y,120,26,"#4a62c8",.5);
- const own=document.createElement("canvas");own.width=body.width;own.height=body.height;
- const o=own.getContext("2d",{willReadFrequently:true});o.drawImage(body,0,0);
- if(dye){const d=o.getImageData(0,0,own.width,own.height);dyePixels(d.data,S.job,dye);o.putImageData(d,0,0)}
- const [ax,ay,deg]=WEAPON_ANCHORS[art].idle[0],drawArm=()=>{if(!arm)return;
-  const t=document.createElement("canvas");t.width=t.height=192;const q=t.getContext("2d");q.drawImage(arm,0,0);if(S.job==="mechanic")q.clearRect(83,0,26,192);
-  const z=k*WEAPON_SCALE*2*(WEAPON_TUNE[wid]?.size||1);ctx.save();ctx.translate(X+(ax-fx)*k,Y+(ay-fy)*k);ctx.rotate(deg*Math.PI/180);ctx.scale(z,z);ctx.drawImage(t,-96,-96);ctx.restore();
-  t.width=t.height=0};
- const front=WEAPON_FRONT[art]===true;
- HaloLayer.draw(ctx,art,X,Y,fx,fy,k);
- if(!front)drawArm();
- ctx.drawImage(own,X-fx*k,Y-fy*k,own.width*k,own.height*k);
- own.width=own.height=0;
- BootLayer.draw(ctx,slipper,art,X,Y,fx,fy,k);
- if(cap)HatLayer.draw(ctx,cap,art,X,Y,fx,fy,k);
- if(front)drawArm();
- const charm=tone("charm");if(charm){glow(X-104,Y-232,40,40,charm,spirit?.5:1);glow(X-104,Y-232,13,13,"#ffffff",spirit?.25:.95)}
- if(spirit)ctx.drawImage(spirit,X-128,Y-256,48,48);
-}
+function drawDoll(){return paintDoll($("gearDoll"),{job:S.job,gender:S.gender})}
 function gearTabSet(slot){gearTab=slot;gearPick=null;Talents.armed=0;renderEquip();$("equip").querySelector(`[data-gear-tab="${slot}"]`)?.focus({preventScroll:true})}
 function gearChanged(focus){save();battleScene?.applyGear?.();updateSkillUI();renderEquip();
  if(focus)$("equip").querySelector(focus)?.focus({preventScroll:true})}
@@ -129,6 +102,6 @@ function craftGear(){
  const bag=pool.flatMap(g=>Array(g.rare===1?3:2).fill(g)),g=bag[Math.floor(Math.random()*bag.length)];
  S.loot.scraps-=cost;S.loot.own.push(g.id);gearNew.add(g.id);if(!(g.rare===3&&typeof musicJingle==="function"&&musicJingle("legend")))playCue("gear-equip");gearPick=g.id;gearChanged(`[data-gear="${g.id}"]`);$("equip").querySelector(".gear-card.pick")?.scrollIntoView({block:"nearest"})}
 function setTrialLevel(key,lv){if(!gearTrial()||!RELICS[key]||![1,2,3].includes(lv))return;
- S.trialLevels={...(isRecord(S.trialLevels)?S.trialLevels:{}),[key]:lv};playCue("gear-equip");gearChanged();renderRelicPanel()}
-function setTrialHeroLv(lv){if(!TRIAL.on)return;
+ S.trialLevels={...(isRecord(S.trialLevels)?S.trialLevels:{}),[key]:lv};playCue("gear-equip");gearChanged()}
+function setTrialHeroLv(lv){if(!Teacher.trial())return;
  S.trialHeroLv=HERO_LEVEL.trial.includes(lv)?lv:0;playCue("gear-equip");gearChanged()}

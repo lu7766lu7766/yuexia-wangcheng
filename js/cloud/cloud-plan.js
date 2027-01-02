@@ -1,30 +1,32 @@
 "use strict";
 /* 線上存檔的規則（T-93、T-95）：本機和線上各種情況該怎麼做、要傳哪些統計、哪種錯誤算什麼。
-   管：純計算。不管：畫面（ui/cloud-ui.js）、網路與登入（cloud.js）、時數怎麼計（playtime.js）。可以直接用 node 測。 */
+   管：純計算。不管：畫面（cloud/cloud-ui.js）、網路與登入（cloud.js）、時數怎麼計（playtime.js）。可以直接用 node 測。 */
 const CloudPlan=(()=>{
  const GAP=120000,MAX_CHARS=400000,MAX_BYTES=1000000,MAX_DAYS=400,QUOTA_WAIT=1800000;
  const isObj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
  const num=v=>Number.isFinite(v)&&v>0?Math.floor(v):0;
 
- /* local：這台目前這一局，沒有進度＝null；{owner（誰的，""＝沒有主人）, run, n（上次對上的版次）, rev, base（那時的內容記號）, mark（現在的內容記號）}
+ /* local：這台目前這一局，沒有進度＝null；{owner（誰的，""＝沒有主人）, run, n（上次對上的版次）, rev, base（那時的內容記號）, mark（現在的內容記號）, back（玩家剛從紀錄格讀回來的）}
     remote：線上那份，沒有＝null；{n, rev, run, mark}
     回傳：idle 沒事／same 一樣／link 內容一樣只要記下版次／download 用線上的／upload 傳上去／claim 問「這是你的進度嗎」／
-         choose 讓玩家選／foreign-cloud、foreign 別人的進度（絕不上傳；有、沒有自己的線上進度） */
+         merge 同一局在兩邊都有新的，合在一起／choose 不是同一局、或這台的沒有主人，一定問玩家／
+         rewind 玩家自己讀回舊的紀錄格：照他讀的那份，線上那份先放進紀錄格／foreign-cloud、foreign 別人的進度（絕不上傳；有、沒有自己的線上進度） */
  function decide(uid,local,remote){
   if(!local)return remote?"download":"idle";
   if(local.owner&&local.owner!==uid)return remote?"foreign-cloud":"foreign";
   if(remote&&remote.mark!==undefined&&remote.mark===local.mark&&remote.run===local.run)return local.owner===uid&&local.n===remote.n&&local.rev===remote.rev?"same":"link";
   if(!local.owner)return remote?"choose":"claim";
   if(!remote)return local.n>0?"claim":"upload"; /* 傳過但線上沒了（在別台刪掉）：要再問一次，不默默傳回去 */
+  if(local.back)return "rewind";
   const dirty=local.mark!==local.base;
   if(remote.n===local.n&&remote.rev===local.rev)return dirty?"upload":"same";
   if(!dirty&&remote.n>local.n)return "download";
-  return "choose";
+  return local.run===remote.run?"merge":"choose";
  }
 
  /* 上次傳到一半就關頁：線上那一版其實是這台傳的，認回來，不要問玩家 */
  function adoptPending(uid,local,remote,pending){
-  if(!local||!remote||local.owner!==uid)return local;
+  if(!local||!remote||local.owner!==uid||local.back)return local; /* 讀回來的舊紀錄：線上那版就算是這台傳的，也比它新 */
   const hit=(Array.isArray(pending)?pending:[]).find(p=>isObj(p)&&p.uid===uid&&p.run===local.run&&p.from===local.n&&p.rev===remote.rev&&remote.n===p.from+1);
   return hit?{...local,n:remote.n,rev:remote.rev,base:hit.mark}:local;
  }

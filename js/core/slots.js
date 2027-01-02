@@ -41,7 +41,7 @@ function moveOldSave(){
  const raw=localStorage.getItem(OLD_STORE);if(raw===null)return;
  let old;try{old=JSON.parse(raw)}catch(e){
   localStorage.setItem(OLD_STORE+"-broken",raw);localStorage.removeItem(OLD_STORE);
-  alert("無法讀取本機存檔，原始資料已另外保留。可以開始新的冒險，或在選角頁匯入 CSV。");return}
+  alert("無法讀取本機存檔，原始資料已另外保留。可以開始新的冒險。");return}
  if(hasProgress(old)){
   const list=readSlots(),i=list.indexOf(null);if(i<0)return;
   list[i]=slotOf(old,"之前的自動存檔");
@@ -76,9 +76,9 @@ let autoTimer=0,autoMark=null,autoFailed=false,autoStolen=false,stolenBase=null;
    版次對不上＝另一個分頁已經往前玩了：這邊不可以拿舊的蓋回去，等玩家回到這個分頁就換成最新的那一份。 */
 function writeLive(){try{sessionStorage.setItem(LIVE_STORE,JSON.stringify(S));return true}catch(e){return false}}
 function autoBehind(a=readAuto()){return hasLive()&&!!S.run&&!!a&&a.run===S.run&&(a.rev||"")!==(S.autoRev||"")}
-/* 正在做不能無聲打斷的事：打守衛、最終 Boss、看對話或答題、老師面板、教材頁 */
+/* 正在做不能無聲打斷的事：打守衛、最終 Boss、看對話或答題、教材頁 */
 function midTask(){const q=battleScene?.quest,on=id=>!$(id).classList.contains("hidden");
- return on("scr-main")||on("teacherPanel")||on("scr-game")&&(bossArenaOn||QuestUi.open||!!q?.fighting)}
+ return on("scr-main")||on("scr-game")&&(bossArenaOn||QuestUi.open||!!q?.fighting)}
 let syncing=false;
 function syncAuto(){
  const a=readAuto();if(deviceWiped||syncing||!autoBehind(a))return false;
@@ -88,7 +88,7 @@ function syncAuto(){
  try{
   if(midTask())alert("這一局剛才在另一個分頁玩得比較新。\n按「確定」會換成最新的進度。");
   const playing=!$("scr-game").classList.contains("hidden")&&!bossArenaOn,title=!$("scr-title").classList.contains("hidden");
-  closeMenu(false);toggleHelp(false);closeSettings();closeTeacher();closeSlots(false);closeRoomPanel();closeBossMissing();
+  closeMenu(false);toggleHelp(false);closeSettings();closeSlots(false);closeRoomPanel();closeBossMissing();
   if(typeof closeJobPanel==="function")closeJobPanel();if(typeof closeProof==="function")closeProof();
   if(!playing&&!title)backToTitle();
   if(battleScene)battleScene.stale=true; /* 背後的場面是舊進度的，回遊戲時要重開 */
@@ -97,7 +97,7 @@ function syncAuto(){
   if(playing){enterFromJournal(true);setTimeout(()=>setMsg("已接上另一個分頁的最新進度。"),1600)}else refreshTitle(); /* 進房會先寫房間說明，晚一點再講 */
  }finally{syncing=false}
  return true}
-const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或請老師匯出 CSV 留底。";
+const AUTO_FULL="自動存檔失敗：這台裝置的空間不足。請清出空間，或改用旅誌密語留底。";
 /* v84 以前的自動存檔只在還沒有新的時候讀一次；新舊版分頁同時開著也各寫各的，舊版不會蓋掉新進度 */
 function readAuto(){
  let raw=null;
@@ -152,7 +152,7 @@ function flushAuto(note){
  const previous=readAuto();
  if(autoBehind(previous))return false; /* 同一局在另一個分頁玩得比較新 */
  if(!S.fromPass&&previous?.run!==S.run&&!hasProgress({...S,started:false}))return false;
- if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
+ if(note!=="loaded"&&battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x); /* loaded＝剛讀檔，場上還是上一份的人 */
  const rev=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
  try{guardBroken(AUTO_STORE,o=>isRecord(o)&&isRecord(o.data));localStorage.setItem(AUTO_STORE,JSON.stringify({...slotOf(S),kept:!unsaved(),run:S.run,rev}));S.autoRev=rev;writeLive();autoMark=mark;autoFailed=autoStolen=false;if(note===true)journalSaved();return true}
  catch(e){if(!autoFailed){autoFailed=true;setMsg(AUTO_FULL)}return false}} /* iPhone 離開前不會跳提醒，所以當下就在畫面上說 */
@@ -189,7 +189,7 @@ function writeSlot(i,seen){
  if(seen!==undefined&&JSON.stringify(list[i])!==seen){setTimeout(()=>saveToSlot(i),0);return false}
  if(battleScene?.mode==="explore"&&battleScene.hero?.active)S.posX=Math.round(battleScene.hero.x);
  syncClass();list[i]=slotOf(S);
- try{writeSlots(list)}catch(e){alert("存檔失敗：這台裝置的儲存空間不足。請先用「匯出 CSV」留底。");return false}
+ try{writeSlots(list)}catch(e){alert("存檔失敗：這台裝置的儲存空間不足。請先用「旅誌密語」留底。");return false}
  markSaved(i,list[i].at);if(autoStolen)autoMark=autoMarkNow(); /* 自動存檔現在是另一局的，這局已經有紀錄格，不去蓋它 */
  save();refreshChar();renderSlots("已存到第 "+(i+1)+" 格。");playCue("save-chime");
  if(typeof Cloud!=="undefined")Cloud.saved();return true}
@@ -197,13 +197,17 @@ function loadFromSlot(i){
  const slot=readSlots()[i];if(!slot)return false;
  if(!askLose("讀取第 "+(i+1)+" 格"))return false;
  closeSlots(false);closeMenu(false);if(typeof CastleRun!=="undefined")CastleRun.reset();adoptState(slot.data);
- S.started=true;markSaved(i,slot.at);save();refreshChar();
+ S.started=true;markSaved(i,slot.at);
+ if(isRecord(S.cloud))S.cloud={...S.cloud,mark:"",back:1}; /* 玩家自己要回到這一份：線上存檔照這份，線上那份先另外留好（cloud.js） */
+ autoMark=null;save();flushAuto("loaded"); /* 當場寫好：內容剛好一樣也要寫（主人與版次換了）；晚 1.5 秒的話，還沒收尾的上傳會先改到舊的那份，之後就一直存不進去 */
+ refreshChar();if(typeof Cloud!=="undefined")Cloud.loaded();
  setMsg("已讀取第 "+(i+1)+" 格。");playCue("save-chime");enterExplore(true);return true}
 /* 從頭開始的一局：職業、班級都重選；變身操作方式是設定，照舊 */
 function newAdventure(){
  flushAuto();if(!askLose("開始新的冒險"))return;
  if(typeof CastleRun!=="undefined")CastleRun.reset();
- adoptState({...blankState(),transformMode:S.transformMode});save();showSelect()}
+ const uid=typeof Cloud!=="undefined"?Cloud.who():""; /* 登入著開的新局就是這個人的 */
+ adoptState({...blankState(),transformMode:S.transformMode,...(uid?{cloud:{uid,n:0,rev:"",mark:""}}:{})});save();showSelect()}
 
 /* ===== 紀錄格畫面：主選單「翻開旅誌」、遊戲選單「存檔」「讀取」共用 ===== */
 let slotMode="load",slotReturnFocus=null;
@@ -224,7 +228,6 @@ function renderSlots(message=""){
  const line=s=>htmlText(slotLine(s)).split("・").map(t=>`<i class="ui-seg">${t}</i>`).join("・");
  if($("slotPanel").classList.contains("hidden"))return;
  const saving=slotMode==="save",list=readSlots(),auto=saving?null:readAuto(),now=auto&&hasLive()&&auto.run===S.run;
- if(typeof CloudEntry!=="undefined")CloudEntry.slotRow(!saving);
  $("slotTitle").textContent=saving?"存檔":"讀取紀錄";$("slotStatus").textContent=message;
  $("slotList").innerHTML=(auto?`<button type="button" class="slot is-auto${now?" is-now":""}" onclick="loadAuto()"><b>自動</b>${art(auto).face}<span>${line(auto)}<small>${slotTime(auto.at)}・自動存檔，不佔下面 10 格${auto.data.fromPass?"・由密語恢復":""}${now?"・目前這局":""}</small></span>${art(auto).zone}</button>`:"")+list.map((s,i)=>`<button type="button" class="slot${s?"":" is-empty"}${isCurrentSlot(s,i)?" is-now":""}" data-slot="${i}" ${!saving&&!s?"disabled":""} onclick="${saving?"saveToSlot":"loadFromSlot"}(${i})">
   <b>${i+1}</b>${art(s).face}<span>${s?line(s)+`<small>${slotTime(s.at)}${s.note?"・"+htmlText(s.note):""}${isCurrentSlot(s,i)?"・目前這局":""}</small>`:"空的紀錄格"}</span>${art(s).zone}</button>`).join("")}

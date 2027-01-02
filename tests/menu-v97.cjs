@@ -19,15 +19,13 @@ async function open(t) {
 }
 /* [寬, 高, 瀏海 上右下左] */
 const SIZES = [[568, 320], [667, 320], [667, 375], [812, 375, [0, 50, 21, 50]], [844, 390, [0, 59, 21, 59]], [1024, 768], [768, 1024], [1280, 720], [1920, 1080]];
-/* [名字, 老師, Boss 戰中, 哪一層, 應該看到] */
+/* [名字, 測試模式, Boss 戰中, 哪一層, 應該看到] */
 const VIEWS = [
-  ['學生', 0, 0, 'main', ['繼續遊戲', '存檔', '裝備', '地圖', '線索', '系統']],
-  ['學生・系統', 0, 0, 'sys', ['讀取紀錄', '線上存檔', '設定', '操作說明', '聲音開', '全螢幕', '回主選單', '返回']],
-  ['老師', 1, 0, 'main', ['繼續遊戲', '存檔', '裝備', '地圖', '線索', '系統', '課堂工具']],
-  ['老師・課堂工具', 1, 0, 'class', ['命運骰', 'EXP 發放', '遺物管理', '換職業', '教師專區', '返回']],
+  ['學生', 0, 0, 'main', ['繼續遊戲', '裝備', '狀態', '地圖', '線索', '系統']],
+  ['學生・系統', 0, 0, 'sys', ['存檔', '讀取紀錄', '設定', '全螢幕', '回主選單', '返回']],
+  ['測試模式', 1, 0, 'main', ['繼續遊戲', '裝備', '狀態', '地圖', '線索', '換職業', '系統']],
   ['Boss 戰', 0, 1, 'main', ['繼續戰鬥', '離場返回', '系統']],
-  ['Boss 戰・老師', 1, 1, 'main', ['繼續戰鬥', '離場返回', '返回黑板', '系統']],
-  ['Boss 戰・系統', 0, 1, 'sys', ['設定', '操作說明', '聲音開', '全螢幕', '返回']]];
+  ['Boss 戰・系統', 0, 1, 'sys', ['設定', '全螢幕', '返回']]];
 
 test('每種螢幕、每一層：一排一個斜排，看得完、按得到，不撞金框與主線', { timeout: 120000 }, async t => {
   const page = await open(t), cdp = await page.context().newCDPSession(page), bad = [];
@@ -39,10 +37,10 @@ test('每種螢幕、每一層：一排一個斜排，看得完、按得到，�
     await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '直著也能玩' && b.getClientRects().length)?.click()); /* 平板直拿的提醒 */
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } });
     for (const [name, teacher, boss, layer, all] of VIEWS) {
-      const want = height < 375 ? all.filter(n => n !== '線上存檔') : all; /* 矮到排不下第八項：線上存檔收起來，從讀取紀錄進 */
+      const want = all;
       const out = await page.evaluate(async ([teacher, boss, layer, want, safe]) => {
-        document.body.dataset.role = teacher ? 'teacher' : 'student'; const is = Teacher.is, on = bossArenaOn; Teacher.is = () => !!teacher; bossArenaOn = !!boss;
-        openMenu(); menuPage(layer, false); Teacher.is = is; bossArenaOn = on;
+        document.body.dataset.role = teacher ? 'teacher' : 'student'; const is = Teacher.is, tr = Teacher.trial, on = bossArenaOn; Teacher.is = () => !!teacher; Teacher.trial = () => !!teacher; bossArenaOn = !!boss;
+        openMenu(); menuPage(layer, false); Teacher.is = is; Teacher.trial = tr; bossArenaOn = on;
         await new Promise(r => setTimeout(r, 30)); document.getAnimations().forEach(a => { try { a.finish(); } catch { /* 無限循環的不管 */ } });
         const out = [], box = e => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
         const list = [...document.querySelectorAll('#menuNav button')].filter(b => b.getClientRects().length), sheet = box($('charSheet')), goal = box($('menuStory'));

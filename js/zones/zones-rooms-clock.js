@@ -358,7 +358,7 @@ Object.assign(ZONES.rooms,{
       {type:"mirror",id:"m1",x:347,base:285,lock:"engine2-chain",answer:2,states:[{face:"wall",to:null},{face:"right",to:{x:640,y:209}},{face:"left",to:{x:230,y:380}}]},
       {type:"chest",id:"engine-chest",x:457,base:285},
       {type:"chain",id:"chain",points:[[492,318],[492,150],[347,150],[347,170]],drop:"engine2-chain",lit:room=>room.thing("plate").pressed()},
-      {type:"pool",id:"pool",x1:480,x2:750,full:true,answer:false,floatY:ZONE_POOL},
+      {type:"pool",id:"pool",x1:470,x2:760,full:true,answer:false,floatY:ZONE_POOL},
       {type:"crate",id:"crate",slots:[520,615,710],pools:["pool","pool","pool"],start:2,goal:0,answer:0,blocks:true,wide:92},
       {type:"plate",id:"plate",x:494,crate:"crate",pool:"pool",slot:0,floatY:ZONE_POOL,wide:46,unlock:"engine2-chain"},
       {type:"pipe",id:"pipe",color:"drop",points:[[820,390],[820,200],[700,200],[700,456]],badge:[760,200]},

@@ -31,12 +31,22 @@ const EdgeWall={
     const box=s.add.container(x,bottom,parts);box.setTint=c=>{parts.forEach(p=>p.setTint(c));return box};
     return box;
   },
+  /* 整面牆的外側：手機的鏡頭會多讓一段，那裡也是石牆，不可以又露出房間的背景 */
+  beyond(s,x,right,top,base){
+    const w=(right?s.padR:s.padL)+60,h=base-top,key=EDGE_WALL.key;
+    if(!s.textures.exists(key)||w<=60)return null;
+    const tex=s.textures.get(key);if(!tex.has("stone"))tex.add("stone",0,0,0,76,tex.getSourceImage().height); /* 只取沒有金邊的石塊 */
+    const full=tex.getSourceImage().height,im=s.add.tileSprite(right?x-1:x+1,base,w,h,key,"stone").setOrigin(right?0:1,1).setDepth(2.11);
+    im.tileScaleX=im.tileScaleY=.5;im.tilePositionY=(full-h*2%full)%full; /* 石縫跟旁邊那道牆接得上 */
+    return im.setTint(0xa8aebc); /* 比房裡暗一點，眼睛才會留在房間 */
+  },
   art(key){return this.sides(key).length||ZONES.rooms[key]?.pier?[[EDGE_WALL.key,EDGE_WALL.path]]:[]},
   attach(room,width){
     const s=room.s,sky=-(ZONES.rooms[room.key]?.rise||0); /* 往上長的房間，高處出口的牆頂可能是負的，跟「整面」分開看 */
     for(const {right,top,bottom} of this.sides(room.key)){
       const base=bottom??GROUND_Y+4,h=base-top,x=right?width:0,art=this.build(s,x,right,top,base).setDepth(2.12);
-      if(/^ch1/.test(room.zoneId))art.setTint?.(EDGE_WALL.crypt);
+      const far=top<=sky&&bottom===undefined?this.beyond(s,x,right,top,base):null;
+      if(/^ch1/.test(room.zoneId)){art.setTint?.(EDGE_WALL.crypt);far?.setTint(EDGE_WALL.crypt)}
       room.walls?.push({x,half:EDGE_WALL.half,solid:true,edge:true,art:{o:art,top:-h,bottom:0},
         on:()=>bottom?s.hero.body.bottom<=bottom+1:top<=sky||s.hero.body.bottom>top+12}); /* 站在高處出口那一層的人照樣走得出去；上半段牆不擋地面出口 */
     }

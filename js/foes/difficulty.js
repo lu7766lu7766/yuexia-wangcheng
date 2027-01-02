@@ -4,9 +4,9 @@
    不靠加血拉長：哪一種難度、哪一區，怪的血都不會比中間難度多。守衛與 Boss 只有打人的傷害跟著難度變。
    難度記在班級存檔（classState(班).difficulty），舊存檔沒有這一欄＝中間。進下一間房才生效（房間建立時取快照）。 */
 const DIFFICULTY={
- easy:{name:"簡單",note:"怪打人比較輕、比較好打倒，出手也慢一點。",dmg:.7,hp:.8,warn:1,gap:1.25},
+ easy:{name:"簡單",note:"怪打人比較輕、比較好打倒，出手也慢一點，菁英晚一點才發怒。",dmg:.7,hp:.8,warn:1,gap:1.25},
  normal:{name:"中間",note:"原本的難度。",dmg:1,hp:1,warn:2,gap:1},
- hard:{name:"困難",note:"怪打人更痛、出手更快，血量不變。",dmg:1.35,hp:1,warn:3,gap:.85}};
+ hard:{name:"困難",note:"怪打人更痛、出手更快，菁英更早發怒，血量不變。",dmg:1.35,hp:1,warn:3,gap:.85}};
 /* 越後面越兇，只管小怪與菁英：城門、主幹、信使大廳 ×1；地圖室、分揀室、回信室 ×1.15；第 1 章 ×1.3。守衛各自調過，不乘 */
 const ZONE_TIERS=[{dmg:1,gap:1},{dmg:1.15,gap:.94},{dmg:1.3,gap:.88}];
 const ZONE_TIER={"pro-03":1,"pro-04":1,"pro-05":1,ch1:2,"ch1-stack":2,"ch1-frames":2,"ch1-giant":2};

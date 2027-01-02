@@ -37,7 +37,7 @@ async function open(browser, viewport = { width: 1280, height: 720 }, touch = fa
   return { page, errors, ctx };
 }
 async function start(page, job = 'builder') {
-  await page.evaluate(async job => { TRIAL.on = false; AIR_JUMP.trial = false; FOES.off = false; await showSelect(); S.tutorialDone = true; pickJob(job); Castle.gateStatus = () => ({ open: true, reason: '' }); startGame(); }, job);
+  await page.evaluate(async job => { FOES.off = false; await showSelect(); S.tutorialDone = true; pickJob(job); Castle.gateStatus = () => ({ open: true, reason: '' }); startGame(); }, job);
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 60000 });
 }
 async function enter(page, room) {
@@ -155,22 +155,6 @@ test('守衛打人跟難度走、存檔與設定頁、倒下三次提示一次',
     s.hurtHero = real; return { got, want: Math.round(10 * QUEST_HARD.dmg * 1.35), tune: s.diffRoom().guard };
   });
   assert.equal(guard.tune, 1.35); assert.deepEqual(guard.got, [guard.want]);
-
-  /* CSV：匯出帶難度，舊檔沒有＝中間 */
-  const csv = await page.evaluate(async () => {
-    let blob; const make = URL.createObjectURL; URL.createObjectURL = b => { blob = b; return make(b) };
-    exportCSV(); URL.createObjectURL = make; return blob.text();
-  });
-  assert.match(csv, /^難度,hard$/m);
-  const restore = async text => {
-    await page.evaluate(() => { Teacher.is = () => true; window.askLose = () => true; });
-    await page.setInputFiles('#csvFile', { name: 'save.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
-  };
-  await page.evaluate(() => Difficulty.set('easy'));
-  await restore(csv);
-  await page.waitForFunction(() => Difficulty.get() === 'hard');
-  await restore(csv.replace(/^難度,.*\n/m, ''));
-  await page.waitForFunction(() => Difficulty.get() === 'normal');
 
   /* 舊存檔（班級裡沒有 difficulty）與旅誌密語 */
   const old = await page.evaluate(() => {

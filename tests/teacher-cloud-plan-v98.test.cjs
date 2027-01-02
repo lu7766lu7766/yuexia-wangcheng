@@ -1,7 +1,7 @@
 /* T-95 教師投入狀況的純計算：不載網頁或登入元件。 */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const P = require('../js/story/teacher-cloud-plan.js');
+const P = require('../js/cloud/teacher-cloud-plan.js');
 
 const time = (day, hour = 12) => new Date(day + 'T' + String(hour).padStart(2, '0') + ':00:00').valueOf();
 const A = (uid, data) => ({ uid, data });

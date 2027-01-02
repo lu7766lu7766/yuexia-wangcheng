@@ -1,9 +1,31 @@
-/* 右上角小地圖與房間裡的霧牆（castle-map.js 的一部分）。 */
+/* 右上角小地圖、人在房間裡的哪裡（大地圖也用）、房間裡的霧牆（castle-map.js 的一部分）。 */
 "use strict";
 const CastleMapMini = ({ model, MINI, MW, MH, links, goalSpot, fit }) => {
 
+  /* 人在這間房的哪裡：左右 0～1、高低 0（貼頂）～1（踩在地上）。人不在這間就是 null */
+  function heroAt(key){
+    const s=battleScene,h=s?.hero;if(s?.quest?.key!==key||!h?.body)return null;
+    const L=s.worldL||0,top=-(s.quest.data?.rise||0);
+    return {x:Phaser.Math.Clamp((h.x-L)/(s.worldW-L),0,1),y:Phaser.Math.Clamp((h.body.bottom-top)/(GROUND_Y-top),0,1)};
+  }
+
   /* ---------- 右上小地圖 ---------- */
   let miniAt=null;
+  /* 人的位置每一格跟著走。房間比小地圖寬時，人走到邊上地圖就跟著捲 */
+  function miniHere(room){
+    const g=room.mapG,at=heroAt(room.key),r=model.last?.rooms[room.key];if(!g?.active||!room.miniPaint||!r)return;
+    const w=zoneWorld(room.zoneId);
+    if(r.trod&&Castle.trodStep(w,room.key,at,room.s.worldW-(room.s.worldL||0),room.trodRun||={})){r.trod=Castle.trodOf(w,room.key);if(!room.miniTween)room.miniPaint(room.miniC)}
+    const dot=room.mapHere||=room.s.add.graphics().setScrollFactor(0).setDepth(49.05);
+    const c=room.miniC,L=MINI.x+16,R=MINI.x+MINI.w-16,cx=MINI.x+MINI.w/2,cy=MINI.y+2+MINI.h/2;
+    if(!at||!g.visible){dot.setVisible(false);return}
+    const x=r.g.x*MW+5+at.x*(r.g.w*MW-10),y=r.g.y*MH+6+at.y*(r.g.h*MH-12);
+    let px=cx+x-c.x*MW;
+    if(!room.miniTween&&(px<L||px>R)){const go=px<L?px-L:px-R;if(Math.abs(go)>1.5||!dot.drawn){room.miniPaint({x:c.x+go/MW,y:c.y});px-=go}}
+    const py=cy+y-room.miniC.y*MH;
+    if(!dot.drawn){dot.drawn=true;dot.fillStyle(0x0a0d22,1).fillCircle(0,0,6).fillStyle(0xffffff,1).fillCircle(0,0,4.6).fillStyle(0xe0485a,1).fillCircle(0,0,3)}
+    dot.setVisible(true).setAlpha(g.alpha).setScale(g.scaleX).setPosition(g.x+px*g.scaleX,g.y+py*g.scaleY);
+  }
 
   function drawMini(room){
     const s=room.s,g=room.mapG,m=model();
@@ -11,7 +33,7 @@ const CastleMapMini = ({ model, MINI, MW, MH, links, goalSpot, fit }) => {
     const target=m.rooms[m.cur]?.g||{x:0,y:0,w:1,h:1},to={x:target.x+target.w/2,y:target.y+target.h/2};
     const paint=c=>{
       if(!g.active)return;
-      g.clear();
+      room.miniC=c;g.clear();
       g.fillStyle(0x070a1c,.78).fillRoundedRect(MINI.x,MINI.y,MINI.w,MINI.h+30,9);g.lineStyle(1.5,typeof UI94!=="undefined"?UI94.zoneHex():0xc9a227,.85).strokeRoundedRect(MINI.x,MINI.y,MINI.w,MINI.h+30,9);
       const L=MINI.x+4,T=MINI.y+4,R=MINI.x+MINI.w-4,B=MINI.y+MINI.h,cx=(L+R)/2,cy=(T+B)/2;
       const px=x=>cx+(x-c.x)*MW,py=y=>cy+(y-c.y)*MH;
@@ -21,12 +43,20 @@ const CastleMapMini = ({ model, MINI, MW, MH, links, goalSpot, fit }) => {
         if(!r.visited&&r.open)continue;
         const b=box(r),here=r.key===m.cur;
         if(!r.open&&!r.visited){fill(b.x-1,b.y-1,b.w+2,b.h+2,0x8ea4d8,.34);continue}
-        fill(b.x,b.y,b.w,b.h,here?0xffe9a8:0xb9962f);
-        fill(b.x+1.5,b.y+1.5,b.w-3,b.h-3,here?0xf3c64a:Phaser.Display.Color.HexStringToColor(m.zones.find(z=>z.id===r.zone).color).color);
+        const rim=here?0xffe9a8:0xb9962f,floor=here?0xf3c64a:Phaser.Display.Color.HexStringToColor(m.zones.find(z=>z.id===r.zone).color).color,t=r.trod;
+        if(!t){fill(b.x,b.y,b.w,b.h,rim);fill(b.x+1.5,b.y+1.5,b.w-3,b.h-3,floor);continue}
+        /* 沒走到的角落只留暗暗的輪廓，走過的格子才亮 */
+        fill(b.x,b.y,b.w,b.h,0x3a4268);fill(b.x+1,b.y+1,b.w-2,b.h-2,0x10142c);
+        const w=b.w/t.c,h=b.h/t.r;
+        for(let y=0;y<t.r;y++)for(let x=0;x<t.c;x++)if(t.m>>(y*t.c+x)&1){
+          const x1=b.x+x*w,y1=b.y+y*h,l=x?0:1.5,u=y?0:1.5;
+          fill(x1,y1,w,h,rim);fill(x1+l,y1+u,w-l-(x<t.c-1?0:1.5),h-u-(y<t.r-1?0:1.5),floor);
+        }
       }
       const list=links(m),flag=(x,y)=>g.fillStyle(0xff6a4a,1).fillTriangle(x-2.6,y-3.6,x+3.8,y-1.4,x-2.6,y+.8).fillRect(x-3.2,y-3.6,1.2,7.4);
       const stateHex={open:0xf0cf7e,locked:0xf08c42,shortcut:0x66c9e0,form:0xc28cff,closed:0x8c98b8};
       for(const l of list){
+        if(l.dark)continue;
         const k=l.seam,sc=stateHex[l.state]||0xffe694;
         if(!k){
           /* 非相鄰開口（船、升降籠、遠距捷徑）：只在出發房邊上畫一個小記號，讓玩家知道這裡有路 */
@@ -69,13 +99,14 @@ const CastleMapMini = ({ model, MINI, MW, MH, links, goalSpot, fit }) => {
       const spot=goalSpot(m,list);
       if(spot){const x=px(spot.x),y=py(spot.y);if(x>L+5&&x<R-5&&y>T+5&&y<B-5){g.fillStyle(0x0a0d22,1).fillCircle(x,y,5);flag(x,y)}}
     };
-    const from=miniAt||to;miniAt=to;
+    const from=miniAt||to;miniAt=to;room.miniPaint=paint;model.last=m;
     if(room.miniTween?.parent)room.miniTween.remove();room.miniTween=null; /* 播完的動畫沒有 parent，再 remove 會丟錯 */
     if((from.x!==to.x||from.y!==to.y)&&!s.fxReduced&&Math.hypot(to.x-from.x,to.y-from.y)<6){
       paint(from);
       room.miniTween=s.tweens.addCounter({from:0,to:1,duration:260,ease:"Sine.easeOut",onUpdate:tw=>{const k=tw.getValue();paint({x:from.x+(to.x-from.x)*k,y:from.y+(to.y-from.y)*k})},onComplete:()=>{paint(to);room.miniTween=null}});
     }else paint(to);
     room.mapT.setText(room.mapTitle).setPosition(MINI.x+MINI.w/2-(room.mapDx||0),MINI.y+MINI.h+6);
+    miniHere(room);
   }
 
   /* ---------- 房間裡：霧牆 ---------- */
@@ -153,5 +184,5 @@ const CastleMapMini = ({ model, MINI, MW, MH, links, goalSpot, fit }) => {
     fog.was=on;
   }
 
-  return { drawMini, fogSprite, setFog };
+  return { drawMini, miniHere, heroAt, fogSprite, setFog };
 };

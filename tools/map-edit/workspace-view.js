@@ -53,6 +53,8 @@ window.MapWorkspaceView=(()=>{
 #me-direct-layer .selected{fill:#d7aa3c35;stroke:#ffdb86;stroke-width:2.5}
 #me-direct-layer .hover{fill:#d7aa3c17;stroke:#ffe4a3;stroke-width:2}
 #me-direct-layer .locked{fill:#a1adbc18;stroke:#d0d7e0;stroke-dasharray:5 4}
+#me-direct-layer .ghost-foe{opacity:.68;filter:drop-shadow(0 0 1.5px #a9d4ff) drop-shadow(0 0 5px #5fa8ff)}
+#me-direct-layer text.when{font-size:12px;fill:#cfe0ff}
 #me-direct-layer .handle{fill:#ffd76a;stroke:#321c08;stroke-width:1}
 #me-direct-layer .drop{fill:#d7aa3c40;stroke:#ffdb86;stroke-width:2;stroke-dasharray:5 3}
 #me-direct-layer .invalid{fill:#f34d5077;stroke:#ff7373;stroke-width:2;stroke-dasharray:5 3}
@@ -62,6 +64,7 @@ window.MapWorkspaceView=(()=>{
 #me-direct-layer text{font:600 16px "PingFang TC",sans-serif;fill:#fff1cb;stroke:#111522;stroke-width:4px;paint-order:stroke;text-anchor:middle}
 #me-direct-layer .hint{fill:#b8ecff}
 #me-direct-layer .danger{fill:#ffd4d0}
+#me-direct-layer text.why{font-size:15px;fill:#ffd0a6}
 #me-direct-layer image{opacity:.58}
 #me-direct-layer .foe image{opacity:1;filter:brightness(1.7)}
 #me-catalog canvas,#me-guide canvas{filter:brightness(1.7)}

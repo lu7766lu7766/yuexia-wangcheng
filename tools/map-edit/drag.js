@@ -28,6 +28,7 @@ const describe=(kind,g)=>kind==="gap"?"缺口　x "+g.from+"～"+g.to+"　寬 "+
 function describeEdit(e){
   try{
     if(e.kind==="wall")return "補牆　x="+e.to.x+"　"+(e.to.top?"高 "+(GROUND-e.to.top):"整面");
+    if(e.kind==="lamp")return "搬動存檔燈　x="+e.at.x+" → x="+e.to.x+(e.to.y===GROUND?"":" 高 "+(GROUND-e.to.y));
     const where=g=>e.kind==="gap"?"x "+g.from+"～"+g.to:"x "+g.x1+"～"+g.x2+" 高 "+(GROUND-g.top),name=e.kind==="gap"?"缺口":e.kind==="step"?"石台":"";
     if(!name)return "認不得的修改";
     if(e.op==="add")return "新增"+name+"　"+where(e.to);
@@ -79,7 +80,7 @@ const HTML=`
   <div class="me-row"><button id="me-tnarrow">－ 窄一點</button><button id="me-twide">＋ 寬一點</button></div>
  </div>
 </div>
-<div id="me-dragnote" hidden><small class="mut">這間只能補牆。擺設請用物件選單。</small></div>
+<div id="me-dragnote" hidden><small class="mut">石台、怪和東西直接在畫面上拖；移上去就看得到能不能搬。</small></div>
 `;
 
 root.MapDrag=function(api){
@@ -106,8 +107,9 @@ root.MapDrag=function(api){
     const out=[];
     for(const t of api.room().things||[]){
       if(/^(run-(course|veil|abyss|stars|webs)|b-mood|c1-mood|edit-wall)$/.test(t.type))continue;
-      const label=MapCheck.nameOf(t.type),base=t.base??t.floor??GROUND;
+      const look=MapEdits.look(t),label=look?.name||MapCheck.nameOf(t.type),base=t.base??t.floor??GROUND;
       let b=null;
+      if(look?.box){const q=MapThings.geometry.thingBox(t);b=[q.x1,q.x2,q.y1,q.y2]}else
       if(Number.isFinite(t.x1)&&Number.isFinite(t.x2)){const top=t.top??GROUND;b=/spikes|belt|steam/.test(t.type)?[t.x1,t.x2,top-30,top+8]:[t.x1,t.x2,top-6,top+28]}
       else if(Number.isFinite(t.x)){const y=t.type==="run-blade"?(t.floor??GROUND):t.y??base,half=/blade|lamp/.test(t.type)?48:28;b=[t.x-half,t.x+half,y-(t.type==="run-lamp"?120:80),y+4]}
       if(b)out.push({label,movable:!!t.id&&Object.prototype.hasOwnProperty.call(MapEdits.THINGS,t.type),x1:b[0],x2:b[1],y1:b[2],y2:b[3]});

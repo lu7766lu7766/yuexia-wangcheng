@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
 const { test } = require('node:test');
+const trialMode = require('./lib/trial-mode.cjs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 console.log('受測目錄', ROOT);
@@ -191,17 +192,18 @@ test('T-13 保底計數 0～12 密語往返（45／52／60／72 字）、舊密�
 
 test('v82 固定編號表涵蓋全部裝備；超過上限要說明；測試模式的裝備與舊存檔缺欄位', { timeout: 60000 }, async t => {
   const page = await boot(t);
+  await trialMode.install(page);
   const r = await page.evaluate(() => {
     const listed = new Set([...PASS_DROPS, ...PASS_EXTRA, ...PASS_FIXED, ...PASS_WEAR.flatMap(w => w[2]), ...PASS_WEAPONS.flat()]);
     const missing = GEAR.filter(g => !listed.has(g.id) || g.drop && !PASS_DROPS.includes(g.id) && !PASS_EXTRA.includes(g.id) || g.room && PASS_FIXED[PASS_ROOMS.findIndex(x => x[0] === g.room)] !== g.id
       || !PASS_EXTRA.includes(g.id) && !(g.slot === 'weapon' ? PASS_WEAPONS[PASS_JOBS.indexOf(g.job)].includes(g.id) : PASS_WEAR.find(w => w[0] === g.slot)[2].includes(g.id))).map(g => g.id);
     const over = makeState(3); over.classes[112].moonShards = 9000; over.classes[112].loot.scraps = 5000;
     const o = encodePass(over), p = decodePass(o.code);
-    /* 教師版測試模式：身上穿著沒打到的裝備 */
-    const TRIAL0 = TRIAL.on, is = Teacher.is; TRIAL.on = true; Teacher.is = () => true;
+    /* 老師測試模式：身上穿著沒打到的裝備 */
+    window.__testTrial(true);
     const trial = { job: 'builder', gender: '女版', cls: '112', classes: { 112: blankClass() } };
     trial.classes[112].loot.wear = { weapon: { builder: 'w-builder-5' }, outfit: 'o11', boots: 'b-star', charm: 'c-phoenix', aura: 'a-crown' };
-    const tp = decodePass(encodePass(trial).code); TRIAL.on = TRIAL0; Teacher.is = is;
+    const tp = decodePass(encodePass(trial).code); window.__testTrial(false);
     /* v74 寫的自動存檔沒有 study／hallChest／hero／quest */
     const oldSave = { job: 'mechanic', gender: '男版', cls: '203', classes: { 203: { lit: ['pro-01'], boss: 100, equipment: [{ slot: 'aura', name: '塔樓光環', room: 'pro-01' }] } } };
     const op = decodePass(encodePass(oldSave).code);

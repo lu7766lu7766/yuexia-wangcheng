@@ -112,8 +112,6 @@ h2{text-shadow:0 2px 6px #000}
 /* ===== v3 流程：主選單 / 立繪選角 / 探索 ===== */
 body[data-bg="title"]{background-image:linear-gradient(180deg,rgba(7,8,24,.35),rgba(7,8,24,.78) 78%),url("../assets/hd94/ui/menu-castle.webp")}
 .title-screen{min-height:calc(100vh - 40px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 12px;position:relative}
-.title-moon{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#fff6d8,#f3d27a 55%,#c9a227);box-shadow:0 0 60px #f3d27a99,0 0 140px #f3d27a55;margin-bottom:6px}
-.title-sub{letter-spacing:6px;color:var(--mut);margin:10px 0 0}
 .game-title{font-size:clamp(52px,13vw,104px);letter-spacing:14px;margin:4px 0;color:var(--gold2);font-family:"Noto Serif TC","PMingLiU",serif;text-shadow:0 3px 0 #000,0 0 34px #c9a22788;white-space:nowrap}
 .title-chapter{letter-spacing:10px;color:var(--ink);font-size:clamp(15px,3.4vw,21px);margin:2px 0 26px}
 .student-menu{margin-top:14px;background:rgba(14,19,52,.88);border:1px solid var(--gold);border-radius:8px;padding:12px 16px}
@@ -152,8 +150,6 @@ main>section{height:100%;max-height:100%}
 
 /* 主選單：全螢幕置中，尺寸隨高度縮放，不捲動 */
 .title-screen{min-height:0;height:100%;padding:calc(8px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom));justify-content:center;gap:0}
-.title-moon{width:min(110px,17dvh);height:min(110px,17dvh);margin-bottom:2px}
-.title-sub{margin:4px 0 0;font-size:clamp(12px,2.6dvh,17px)}
 .game-title{font-size:clamp(40px,12dvh,104px)}
 .title-chapter{margin:2px 0 clamp(8px,2.6dvh,26px);font-size:clamp(13px,3dvh,21px)}
 .student-menu{margin-top:8px;padding:8px 12px}
@@ -228,7 +224,6 @@ button.primary{background:linear-gradient(180deg,#e8c65a,#a87c18 55%,#7a5608)}
  box-shadow:0 0 0 1px #000,0 12px 30px #000d,inset 0 0 0 1px #c9a22733}
 input,select,textarea{border-radius:2px}
 .game-title{text-shadow:0 3px 0 #000,0 0 6px #c9a227,0 0 38px #c9a22799,3px 3px 0 #7a1f3d}
-.title-moon{display:none}
 .hero-preview{width:min(300px,44dvh);height:min(400px,58dvh);max-width:100%;aspect-ratio:auto;
  background-size:contain;background-position:center bottom;background-repeat:no-repeat;
  image-rendering:auto;animation:portraitIn .45s ease-out}
@@ -314,7 +309,7 @@ button.primary{
    - 選角數值條：game.js statBar() 產 .stat>.track>.fill[style=width%]，本層只換皮。
    - Phaser canvas HUD（drawHud）CSS 改不到，DOM HUD 浮層為哥德版血/魔/EXP 條。 */
 :root{--wine:#7a1f3d;--blood:#e5484d;--bone:#e8e4d8}
-img,.title-moon,.title-rule,.h2-rule,.arch-wrap::after,.job .portrait::after,.dice-out{image-rendering:auto}
+img,.h2-rule,.arch-wrap::after,.job .portrait::after,.dice-out{image-rendering:auto}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--gold2);outline-offset:2px}
 
 /* ---- 按鈕：石材 + 金屬雕花邊（border-image）+ hover/按下/選中箭頭 ---- */
@@ -361,16 +356,10 @@ header{background:#0d1233 url("../assets/ui/stone-tile.png");background-size:128
 .student-menu a:hover{filter:brightness(1.3)}
 
 /* ---- 主選單標題美術字：金字紅影 + 月亮徽記 + 裝飾線 ---- */
-.title-moon{display:block;width:min(124px,16dvh);height:min(124px,16dvh);border-radius:0;
- background:url("../assets/ui/moon-emblem.png") center/contain no-repeat;box-shadow:none;
- filter:drop-shadow(0 0 18px #c9a22788)}
-.title-sub{color:var(--gold2);text-shadow:0 2px 4px #000;letter-spacing:8px;text-indent:8px}
 .game-title{background:linear-gradient(180deg,#fff4d6 0,#f3d27a 38%,#c9a227 62%,#8a6410 100%);
  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
  text-shadow:none;filter:drop-shadow(4px 4px 0 var(--wine)) drop-shadow(0 0 22px #c9a22766);
  letter-spacing:.14em;text-indent:.14em;font-weight:900}
-.title-rule{width:min(560px,86vw);height:clamp(20px,4dvh,34px);
- background:url("../assets/ui/divider.png") center/contain no-repeat;margin:2px 0}
 .title-chapter{position:relative;display:inline-block;text-indent:10px;color:var(--bone);text-shadow:0 2px 4px #000}
 .title-foot{background:rgba(5,6,20,.66);border:1px solid #c9a22788;padding:7px 16px;color:#d8dcf2}
 
@@ -512,7 +501,6 @@ header{background:#0d1233 url("../assets/ui/stone-tile.png");background-size:128
 
 /* ---- 矮螢幕（手機橫向）不捲動保底 ---- */
 @media(max-height:520px){
- .title-moon{width:64px;height:64px}
  .title-foot{display:none}
  .game-title{font-size:clamp(38px,11dvh,72px)}
  .title-chapter{margin-bottom:6px}
@@ -586,10 +574,7 @@ main>section{box-sizing:border-box;max-width:100%}
  /* 主選單：標題縮小、選單改兩欄（開始/繼續、學生/加入主畫面） */
  .title-screen{padding-top:calc(4px + env(safe-area-inset-top));
   padding-bottom:calc(4px + env(safe-area-inset-bottom))}
- .title-moon{width:38px;height:38px}
- .title-sub{margin:0;font-size:11px;letter-spacing:4px;text-indent:4px}
  .game-title{font-size:clamp(32px,9.5dvh,48px);margin:0;line-height:1.15}
- .title-rule{height:14px;margin:0}
  .title-chapter{margin:0 0 6px;font-size:13px;letter-spacing:6px;text-indent:6px}
  .student-menu{margin-top:6px;padding:6px 10px}
  .student-menu a{min-height:36px;font-size:15px;padding:2px 10px}

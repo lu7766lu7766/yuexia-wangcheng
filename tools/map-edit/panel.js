@@ -178,7 +178,7 @@ function commit(){
   if(tool&&sig(curKey())!==builtSig)rebuild();
 }
 /* 石台、缺口、怪、東西的樣子：跟蓋房間時的不一樣，就要重進（牆原地重砌就好） */
-const sig=key=>(tool?.sig(key)||"")+(things?.sig(key)||"");
+const sig=key=>(tool?.sig(key)||"")+(things?.sig(key)||"")+JSON.stringify(ZONES.rooms[key]?.savelamp||"");
 /* 石台、缺口、怪、東西變了要重進這一間，畫面、碰撞、怪的站位才是真的。連按幾下方向鍵只重進一次 */
 function rebuild(){
   clearTimeout(rebuildTimer);panel.dataset.pending="1";
@@ -571,6 +571,8 @@ function build(){
     }else if(li){
       const it=issues[+li.dataset.i];
       const pick=()=>{if(it.id){clearTools();selected={room:it.room,id:it.id};if(curRoom()?.rise)tool?.pick({x:it.x,top:GROUND});drawMarks();render()}
+        /* 直接拖的模式：選到出問題的那一個、畫面捲過去 */
+        else if(workspace?.focus(it)){}
         /* 正在搬石台、這間又沒改過怪和東西＝問題是石台造成的：留在搬石台，只把畫面帶過去 */
         else if((it.mob||it.thing)&&!(prefs.drag&&!MAP_EDITS[it.room]?.edits.some(e=>e.kind==="mob"||e.kind==="thing")))things?.pick(it);else tool?.pick(it)};
       if(it.room&&it.room!==curKey())enter(it.room).then(pick);else pick();
@@ -604,7 +606,7 @@ async function start(){
   try{
     await waitFor(()=>typeof preloadState!=="undefined"&&preloadState.done,180000);
     Castle.gateStatus=()=>({open:true,reason:""}); /* 編輯器裡每一區都開 */
-    TRIAL.on=false;AIR_JUMP.trial=false;
+    Teacher.trial=()=>false; /* 編輯器照一般玩家的樣子看，不開測試模式 */
     Intro.due=()=>false;
     if(typeof Lore!=="undefined")Lore.show=()=>{}; /* 知識卡不要擋住畫面 */
     FOES.off=!(trialMobs??prefs.mobs);

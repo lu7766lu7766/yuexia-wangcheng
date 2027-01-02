@@ -409,3 +409,21 @@ test("支撐物承重、手上只抱一件，存檔不含動畫且瀏覽器全�
   vm.runInContext(readFileSync(join(__dirname, "../js/puzzles/puzzle-stack.js"), "utf8"), context);
   assert.equal(context.PuzzleStack.start(7).room, "7");
 });
+
+test("已經解開、盤面卻不見的存檔：補上的樣子真的是解開的，讀得回來，也走得到", () => {
+  for (const id of Object.keys(PuzzleStack.rooms)) {
+    const end = PuzzleStack.ending(id), key = s => JSON.stringify([Object.entries(s.at).sort(), Object.keys(s.on).sort(), !!s.seen]);
+    assert.equal(PuzzleStack.rooms[id].unlocked(end), true, id);
+    assert.equal(key(PuzzleStack.load(id, PuzzleStack.save(end))), key(end), id);
+    const queue = [PuzzleStack.start(id)], seen = new Set([JSON.stringify(queue[0])]);
+    let hit = false;
+    for (let i = 0; i < queue.length && !hit; i++) {
+      hit = !queue[i].hold && key(queue[i]) === key(end);
+      for (const act of PuzzleStack.actions(queue[i])) {
+        const next = PuzzleStack.apply(queue[i], act), k = JSON.stringify(next);
+        if (!seen.has(k)) { seen.add(k); queue.push(next); }
+      }
+    }
+    assert.ok(hit, id + "：玩家自己也擺得出這個樣子");
+  }
+});

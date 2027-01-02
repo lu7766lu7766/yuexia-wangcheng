@@ -12,7 +12,14 @@ const HARNESS = () => {
     step(n = 1) { for (let i = 0; i < n; i++) { battleScene?.clearHitstop(); if (battleScene?.physics?.world) battleScene.physics.world.timeScale = 1; /* 稀有裝備落地的慢動作照真實時間結束，推格時不算 */ phaserGame.step(T.now += 1000 / 60, 1000 / 60); T.frames++; } return 'ok'; },
     put(x, y = 470) { const s = battleScene; s.hero.setPosition(x, y); s.hero.setVelocity(0, 0); s.syncHeroBody(); if (s.quest) s.quest.lastX = x; },
     q: () => battleScene.quest, o: id => battleScene.quest.thing(id),
-    walk(x) { const q = T.q(), h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; let i = 0; for (; i < 900 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(4); return Math.abs(h.x - x) < 60 || T.q() !== q /* 走過邊緣，已經換到下一間 */ ? 'ok' : 'stuck at ' + Math.round(h.x) + ' ' + JSON.stringify([T.q()?.phase, T.q()?.busy, QuestUi.open, QuestUi.mode, battleScene.actionLock, battleScene.sys.isPaused(), h.body.moves, h.body.velocity.x, enteringExplore, battleScene.moveAxis?.()]); },
+    /* 水池升起來的擋水石牆：走到牆邊就像玩家一樣跳過去 */
+    weir(dir) {
+      const s = battleScene, h = s.hero, on = h.body.blocked.down; if (T.hopUntil > T.frames) { BattleInput.axisX = T.hopDir; return true; } BattleInput.jump = false;
+      if (!on || !dir || !s.quest.walls?.length && !s.ledges.some(l => l.lift)) return false;
+      if (!s.ledges.some(l => l.lift && l.top < h.body.bottom - 14 && l.top > h.body.bottom - 125 && Math.abs((l.x1 + l.x2) / 2 - h.x) < 48 && ((l.x1 + l.x2) / 2 - h.x) * dir > 0 && l.x2 - l.x1 < 40)) return false;
+      BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = T.hopDir = dir; T.hopUntil = T.frames + 34; return true;
+    },
+    walk(x) { const q = T.q(), h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.axisX = dir; let i = 0; for (; i < 900 && (x - h.x) * dir > 0; i++) { T.weir(dir); T.step(); } BattleInput.axisX = 0; BattleInput.jump = false; if (T.hopUntil > 0) for (let k = 0; k < 90 && T.q() === q && !h.body.blocked.down; k++) T.step(); T.hopUntil = 0; T.step(4); return Math.abs(h.x - x) < 60 || T.q() !== q /* 走過邊緣，已經換到下一間 */ ? 'ok' : 'stuck at ' + Math.round(h.x) + ' ' + JSON.stringify([T.q()?.phase, T.q()?.busy, QuestUi.open, QuestUi.mode, battleScene.actionLock, battleScene.sys.isPaused(), h.body.moves, h.body.velocity.x, enteringExplore, battleScene.moveAxis?.()]); },
     hop(x) { const h = battleScene.hero, dir = Math.sign(x - h.x); BattleInput.jumpTap = true; BattleInput.jump = true; BattleInput.axisX = dir; for (let i = 0; i < 120 && (x - h.x) * dir > 0; i++) T.step(); BattleInput.axisX = 0; T.step(30); BattleInput.jump = false; T.step(20); return 'ok'; },
     /* 單跳並在空中往目標修方向（各職跑速不同，落點一致） */
     leap(x, top) {
@@ -27,8 +34,8 @@ const HARNESS = () => {
     clear() {
       const s = battleScene, alive = () => s.mobs.getChildren().filter(m => !m.getData('dead') && m.body?.enable);
       /* v94 伏擊有第二波：伏擊旗標沒解就繼續等、繼續打 */
-      let i = 0; for (; i < 7200 && (alive().length || T.q().ambushOn); i++) { s.invulnUntil = 1e12; if (!alive().length) { BattleInput.axisX = 0; T.step(); continue; } const m = alive().sort((a, b) => Math.abs(a.x - s.hero.x) - Math.abs(b.x - s.hero.x))[0]; T.strikeAt(m.x, i, true); T.step(); }
-      BattleInput.axisX = 0; T.step(30); return alive().length ? 'mobs left ' + alive().length : 'ok';
+      let i = 0; for (; i < 7200 && (alive().length || T.q().ambushOn); i++) { s.invulnUntil = 1e12; if (!alive().length) { BattleInput.axisX = 0; T.step(); continue; } const m = alive().sort((a, b) => Math.abs(a.x - s.hero.x) - Math.abs(b.x - s.hero.x))[0]; if (!T.weir(Math.sign(m.x - s.hero.x))) T.strikeAt(m.x, i, true); T.step(); }
+      BattleInput.axisX = 0; BattleInput.jump = false; T.hopUntil = 0; T.step(30); return alive().length ? 'mobs left ' + alive().length : 'ok';
     },
     fight() {
       const s = battleScene, q = T.q(); s.hurtHero = () => {};
@@ -79,11 +86,10 @@ const T = async (page, op, arg) => {
 };
 /* 換房：停格走到淡出結束，再讓時鐘跑起來等新房間載好 */
 async function through(page, id, key) {
-  /* v84：房間之間走邊緣換房；井口要先掀蓋、再跳進去；門、梯子、升降台仍按上 */
+  /* v84：房間之間走邊緣換房；門、梯子、升降台仍按上 */
   const kind = await run(page, ([id, key]) => {
     if (T.q().key === key) return 'edge'; /* 剛才那段路已經走過邊緣 */
     const op = Castle.openings(T.q().key).find(o => o.to === key && o.pass);
-    if (T.o(id)?.def.type === 'well') return 'well';
     if (op) return op.pass === 'ride' ? 'ride' : op.pass === 'hole' && op.dir === 'down' ? 'drop' : 'jump';
     return Castle.isEdgeReplacedDoor(T.q().key, id) ? 'edge' : T.o(id)?.def.type;
   }, [id, key]);
@@ -103,9 +109,8 @@ async function through(page, id, key) {
     await page.keyboard.down(arrow); await inRoom(page, key); await page.keyboard.up(arrow);
   } else {
     await T(page, 'use', id);
-    if (kind === 'well') { await run(page, () => T.step(30)); await page.evaluate(() => { BattleInput.jumpTap = true; BattleInput.jump = true; }); await run(page, () => T.step(8)); }
     await run(page, () => { T.step(20); T.wake(); });
-    await inRoom(page, key); await run(page, () => { BattleInput.jump = false; });
+    await inRoom(page, key);
   }
   await run(page, () => T.freeze());
 }
@@ -126,7 +131,7 @@ async function puzzles(page, ops) {
 const solved = k => `zoneWorld('pro-01').solved.includes('${k}')`;
 const ROUTES = {
   吊橋: [['walk', 842], ['use', 'barrel'], ['until', solved('bridge')], ['step', 60], ['walk', 1526], ['through', ['toCourt', 'rampart']], ['go', ['court', 'toBridge']]],
-  地下水道: [['walk', 545], ['through', ['water', 'water1']],
+  地下水道: [['walk', 650], ['use', 'water'], ['step', 40], ['through', ['water', 'water1']],
     ['walk', 395], ['step', 60], ['walk', 300], ['step', 10], ['use', 'valve'], ['until', "T.o('grate').open"], ['walk', 1090], ['through', ['next', 'catacomb']], ['go', ['water2']],
     ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 520], ['use', 'crate'], ['step', 40], ['walk', 270], ['use', 'valve'], ['until', solved('water2')], ['step', 90], ['clear'], ['walk', 590], ['leap', [670, 375]], ['leap', [780, 285]], ['through', ['next', 'water3']],
     ['walk', 240], ['use', 'gold'], ['step', 90], ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 568], ['use', 'crate'], ['step', 40], ['walk', 858], ['use', 'blue'], ['until', solved('water3')], ['step', 80], ['walk', 1018], ['use', 'key'], ['step', 60], ['walk', 1150], ['leap', [1200, 360]], ['leap', [1400, 250]], ['leap', [1280, 140]], ['through', ['up', 'court-rest']], ['restOut']],
@@ -134,7 +139,7 @@ const ROUTES = {
     ['walk', 430], ['use', 'm1'], ['step', 45], ['use', 'm1'], ['until', solved('tower1')], ['step', 30], ['walk', 1095], ['through', ['next', 'rooftops']], ['go', ['tower2']],
     ['walk', 300], ['use', 'm1'], ['step', 45], ['walk', 470], ['use', 'boards'], ['step', 30], ['walk', 520], ['hop', 640], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['until', solved('tower2')], ['step', 70], ['clear'], ['walk', 1110], ['through', ['next', 'tower3']],
     ['walk', 342], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['step', 45], ['walk', 620], ['use', 'm1'], ['step', 240], ['use', 'm1'], ['step', 60], ['until', "T.o('stone').open&&T.q().phase==='explore'"], ['walk', 1018], ['use', 'key'], ['through', ['home', 'court']]],
-  鐘樓: [['walk', 1860], ['hop', 1640], /* 跳過歇腳間缺口 */ ['walk', 420], ['leap', [330, 360]], ['leap', [200, 250]], ['leap', [190, 140]], ['through', ['belfry', 'belfry1']],
+  鐘樓: [['walk', 1860], ['hop', 1640], /* 跳過歇腳間缺口 */ ['walk', 655], ['hop', 435], /* 跳過水道口 */ ['walk', 420], ['leap', [330, 360]], ['leap', [200, 250]], ['leap', [190, 140]], ['through', ['belfry', 'belfry1']],
     ['walk', 420], ['use', 'bell'], ['walk', 585], ['until', solved('belfry1')], ['walk', 862], ['through', ['next', 'clockhall']], ['go', ['belfry2']],
     ['walk', 235], ['use', 'bell'], ['walk', 384], ['until', "T.o('liftA').ledge.top===295&&T.o('liftB').ledge.top===295"], ['walk', 528], ['until', solved('belfry2')], ['step', 90],
     /* 怪物在地面：下去打退，再讓左邊的升降台接回高台 */

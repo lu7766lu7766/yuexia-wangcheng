@@ -100,7 +100,7 @@ function hallBoxPart(room,d){
 
 /* 第 6 房：牆上有一節刻羽紋的管子，偷信鬼當著面叼走，塞進右邊的窩，再叫出同伴 */
 function hallTheftPart(room,d){
-  const s=room.s,x=d.x,y=196,nestX=d.nest;
+  const s=room.s,x=d.x,y=196,nestX=room.data.things.find(t=>t.type==="hall-nest")?.x??d.nest; /* 窩搬走了，偷信鬼跟著飛過去 */
   const tube=(cx,w)=>{const t=s.textures.exists("h-pipe-straight")&&s.textures.get("h-pipe-straight").getSourceImage();
     return (t?s.add.tileSprite(cx,y,w,28,"h-pipe-straight").setTileScale(28/t.height):s.add.rectangle(cx,y,w,20,0x2f6f66)).setDepth(3.6)};
   tube(x-102,132);tube(x+102,132);

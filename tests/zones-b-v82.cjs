@@ -15,7 +15,7 @@ async function open(t, { job = 'builder', mobs = false, phone = null } = {}) {
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async ([j, mobs]) => {
-    TRIAL.on = false; AIR_JUMP.trial = false; ZONES.on = true; await showSelect(); S.tutorialDone = true; FOES.off = !mobs; pickJob(j); startGame();
+    ZONES.on = true; await showSelect(); S.tutorialDone = true; FOES.off = !mobs; pickJob(j); startGame();
     /* 停掉時鐘自己一幀一幀走：結果不受機器快慢影響 */
     window.T = {
       now: 0, freeze() { phaserGame.loop.sleep(); T.now = battleScene.time.now; }, wake() { phaserGame.loop.wake(); },
@@ -157,14 +157,14 @@ test('城樓跳不過：三變身、二段跳全開時石門仍擋住，出口�
     await go(page, room);
     await forms(page);
     const far = await run(page, () => {
-      const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = true;
+      const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true, airJump: true }; S.transformMode = 'manual';
       for (const form of ['蝙蝠', '霧', '狼', '人']) {
         T.put(600); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') { s.transform(form); if (s.form !== form) throw new Error('沒變成' + form); }
         let max = 0; BattleInput.axisX = 1; if (form === '蝙蝠') BattleInput.axisY = -1;
         for (let i = 0; i < 200; i++) { s.mana = 100; if (form === '人' && i % 25 === 0) BattleInput.jumpTap = true; T.step(); max = Math.max(max, s.hero.x); }
         BattleInput.axisX = BattleInput.axisY = 0; out[form] = Math.round(max); if (s.form !== '人') s.revertForm('toggle'); T.step(90);
       }
-      AIR_JUMP.trial = false; return out;
+      S.relics.airJump = false; return out;
     });
     for (const [form, x] of Object.entries(far)) assert.ok(x < wall - 40, room + ' ' + form + ' 到了 ' + x);
     /* 就算硬放到門前，門和鑰匙也不理 */
@@ -330,14 +330,14 @@ test('水道跳不過：單跳上不了高台；變身、二段跳過不了鐵�
     await go(page, room);
     await forms(page);
     const far = await run(page, () => {
-      const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = true;
+      const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true, airJump: true }; S.transformMode = 'manual';
       for (const form of ['蝙蝠', '霧', '狼', '人']) {
         T.put(600); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') { s.transform(form); if (s.form !== form) throw new Error('沒變成' + form); }
         let max = 0; BattleInput.axisX = 1; if (form === '蝙蝠') BattleInput.axisY = -1;
         for (let i = 0; i < 200; i++) { s.mana = 100; if (form === '人' && i % 25 === 0) BattleInput.jumpTap = true; T.step(); max = Math.max(max, s.hero.x); }
         BattleInput.axisX = BattleInput.axisY = 0; out[form] = Math.round(max); if (s.form !== '人') s.revertForm('toggle'); T.step(90);
       }
-      AIR_JUMP.trial = false; return out;
+      S.relics.airJump = false; return out;
     });
     for (const [form, x] of Object.entries(far)) assert.ok(x < wall - 30, room + ' ' + form + ' 到了 ' + x);
   }
@@ -365,7 +365,7 @@ test('水道離房重進：沒解的回到初始，解過的水位、箱子、�
   for (const room of ['water1', 'water2', 'water3']) { await go(page, room); await WATER[room](page); await run(page, () => T.step(90)); }
   await go(page, 'water1'); assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('grate').open, T.q().clampX(600, 900)]), [false, true, 900]);
   await go(page, 'water2'); await run(page, () => T.step(30));
-  assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('crate').slot, T.q().lifts[0].ledge.top, T.press('valve'), T.o('pool').full]), [true, 2, 375, 'ok', true]);
+  assert.deepEqual(await run(page, () => [T.o('pool').full, T.o('crate').slot, T.q().lifts.some(l => l.ledge.top === 375), T.press('valve'), T.o('pool').full]), [true, 2, true, 'ok', true]);
   await go(page, 'water3'); await run(page, () => T.step(30));
   assert.deepEqual(await run(page, () => [T.o('crate').slot, T.o('left').full, T.o('right').full, T.o('stone').open]), [2, false, true, true]);
 });
@@ -459,14 +459,14 @@ test('鐘樓跳不過：變身、二段跳全開也拿不到進度與鑰匙', { 
   for (const room of ['belfry1', 'belfry2', 'belfry3']) {
     await go(page, room); await forms(page);
     await run(page, () => {
-      const s = battleScene; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = true;
+      const s = battleScene; S.relics = { wolf: true, bat: true, mist: true, airJump: true }; S.transformMode = 'manual';
       for (const form of ['蝙蝠', '霧', '狼', '人']) {
         T.put(500); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') { s.transform(form); if (s.form !== form) throw new Error('沒變成' + form); }
         BattleInput.axisX = 1; if (form === '蝙蝠') BattleInput.axisY = -1;
         for (let i = 0; i < 200; i++) { s.mana = 100; if (form === '人' && i % 20 === 0) BattleInput.jumpTap = true; T.step(); }
         BattleInput.axisX = BattleInput.axisY = 0; if (s.form !== '人') s.revertForm('toggle'); T.step(90);
       }
-      AIR_JUMP.trial = false;
+      S.relics.airJump = false;
     });
     const out = await run(page, () => {
       if (T.o('home')) return [T.drop(), T.q().key];
@@ -548,7 +548,7 @@ const doubleJump = (page, x, y, dir, gap) => page.evaluate(([x, y, dir, gap]) =>
 for (const job of JOBS) test('鐘樓二不敲鐘過不去：' + job + ' 二段跳、狼、霧、蝠都不能記成解開', { timeout: 200000 }, async t => {
   const page = await open(t, { job });
   await go(page, 'belfry2'); await forms(page);
-  await run(page, () => { S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = true; });
+  await run(page, () => { S.relics = { wolf: true, bat: true, mist: true, airJump: true }; S.transformMode = 'manual'; });
   /* 驗收重現的走法：從地面左台二段跳上右台；換起跳點、換第二段時機都上不去（出口高台也是） */
   for (const [x, dir] of [[330, 1], [400, 1], [440, 1], [528, 0], [700, 0]]) for (const gap of [10, 18, 26]) {
     const [high] = await doubleJump(page, x, 470, dir, gap);
@@ -573,7 +573,7 @@ for (const job of JOBS) test('鐘樓二不敲鐘過不去：' + job + ' 二段�
   await run(page, () => { T.reset(300); T.press('bell', 6); T.put(528, 212); T.step(300); });
   assert.deepEqual(await solved(page), []);
   /* 照正解還是走得通 */
-  await run(page, () => { AIR_JUMP.trial = false; });
+  await run(page, () => { S.relics.airJump = false; });
   assert.equal(await solveRoom(page, BELFRY, 'belfry2'), true);
 });
 
@@ -680,7 +680,7 @@ for (const [name, form] of [['二段跳', ''], ['狼', '狼'], ['霧', '霧'], [
   for (const rise of [42, 80]) {
     const r = await page.evaluate(([form, rise]) => {
       const s = battleScene;
-      zoneWorld('pro-01').solved = []; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = !form;
+      zoneWorld('pro-01').solved = []; S.relics = { wolf: true, bat: true, mist: true, airJump: !form }; S.transformMode = 'manual';
       T.reset(400); const A = T.o('liftA'), q = T.q(); T.press('bell', 6); T.walk(384); T.until(() => A.ledge.top < A.low - rise, 500);
       if (form) { s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; s.transform(form); if (s.form !== form) return '沒變成' + form; }
       if (form === '蝙蝠') { BattleInput.axisY = -1; T.step(45); BattleInput.axisY = 0; T.walk(528); }
@@ -688,7 +688,7 @@ for (const [name, form] of [['二段跳', ''], ['狼', '狼'], ['霧', '霧'], [
         for (let i = 0; i < 90 && s.hero.x < 520; i++) { if (!form && i === 18) { BattleInput.jumpTap = true; } s.mana = 100; T.step(); }
         BattleInput.axisX = 0; BattleInput.jump = false; }
       if (s.form !== '人') s.revertForm('toggle');
-      T.step(400); AIR_JUMP.trial = false;
+      T.step(400); S.relics.airJump = false;
       return { solved: zoneWorld('pro-01').solved.slice(), chain: q.memo.chain };
     }, [form, rise]);
     assert.deepEqual(r, { solved: [], chain: '' }, '左台升了 ' + rise);

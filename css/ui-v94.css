@@ -91,7 +91,7 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 /* ---------- 按鈕四態 ----------
    style.css 對所有按鈕下了 !important（邊框、底圖），這裡也得用 !important。
    框畫得比邊線寬（border-image-width 9px 疊在 1.5px 邊上），按鈕大小不變。 */
-:is(#pausePanel,#slotPanel,#settingsPanel,#teacherPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot),
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot),
 #scr-title .title-main button,
 #scr-title #installPanel button,
 #view-map .map-head button,
@@ -103,7 +103,7 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
  border-image:var(--art-btn) 20 fill / 9px / 0 stretch!important;
  box-shadow:0 4px 9px #0008!important;color:var(--ui-ink);text-shadow:0 2px 2px #000;
 }
-:is(#pausePanel,#slotPanel,#settingsPanel,#teacherPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):hover,
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):hover,
 #scr-title .title-main button:hover,
 #scr-title #installPanel button:hover,
 #view-map .map-head button:hover,
@@ -112,7 +112,7 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 #questUi .q-foot button:hover,
 .ui-btn:hover{
  border-image-source:var(--art-btn-hover)!important;filter:none}
-:is(#pausePanel,#slotPanel,#settingsPanel,#teacherPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot),
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot),
 #scr-title .title-main button.primary,
 #scr-title #installPanel button.primary,
 #view-map .map-head button.primary,
@@ -120,7 +120,7 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 #questUi .q-foot button.primary,
 .ui-btn.primary{
  border-image-source:var(--art-btn-gold)!important;color:#1f1402!important;text-shadow:0 1px 0 #fff2bd!important;box-shadow:0 4px 12px #0009,0 0 14px rgba(243,210,122,.22)!important}
-:is(#pausePanel,#slotPanel,#settingsPanel,#teacherPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot):hover,
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot):hover,
 #scr-title .title-main button.primary:hover,
 #scr-title #installPanel button.primary:hover,
 #view-map .map-head button.primary:hover,
@@ -128,7 +128,7 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 #questUi .q-foot button.primary:hover,
 .ui-btn.primary:hover{
  border-image-source:var(--art-btn-gold-hover)!important}
-:is(#pausePanel,#slotPanel,#settingsPanel,#teacherPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):active,
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):active,
 #scr-title .title-main button:active,
 #scr-title #installPanel button:active,
 #view-map .map-head button:active,
@@ -137,14 +137,14 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 #questUi .q-foot button:active,
 .ui-btn:active{
  border-image-source:var(--art-btn-down)!important;transform:translateY(1px) scale(.96);box-shadow:0 2px 4px #0009!important}
-:is(#pausePanel,#slotPanel,#settingsPanel,#teacherPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot):active,
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button.primary:not(.slot):not(.job-card):not(.key-slot):active,
 #scr-title .title-main button.primary:active,
 #scr-title #installPanel button.primary:active,
 #view-map .map-head button.primary:active,
 #equip .gear-detail button.primary:active,
 #questUi .q-foot button.primary:active,
 .ui-btn.primary:active{border-image-source:var(--art-btn-gold-down)!important}
-:is(#pausePanel,#slotPanel,#settingsPanel,#teacherPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):disabled,
+:is(#pausePanel,#slotPanel,#settingsPanel,#roomPanel,#jobPanel,#helpPanel,#proofPanel,#bossMissingPanel,#ch1BoardModal,#charCard) button:not(.slot):not(.job-card):not(.key-slot):disabled,
 #scr-title .title-main button:disabled,
 #scr-title #installPanel button:disabled,
 #view-map .map-head button:disabled,
@@ -154,7 +154,7 @@ body[data-zone="ch1"]{--zone:#ece3c8;--zone-rgb:236,227,200}
 .ui-btn:disabled{
  border-image-source:var(--art-btn-off)!important;filter:none;opacity:1;color:#a6abc6!important;text-shadow:none!important;box-shadow:none!important;cursor:not-allowed}
 /* 清除紀錄這類危險按鈕：字帶紅 */
-#teacherPanel button.danger:not(.slot){color:#ffb4a6}
+#cloudPanel button.danger:not(.slot){color:#ffb4a6}
 /* 課程面板頁籤：目前這頁發光，還不能開的壓暗 */
 #charCard .main-tabs button.sel-tab:not(.slot):not(.job-card):not(.key-slot){border-image-source:var(--art-btn-hover)!important;color:#ffe9a8;box-shadow:0 0 14px rgba(var(--zone-rgb),.55),0 3px 8px #0008!important}
 #charCard .main-tabs button:disabled{opacity:.6}
@@ -309,7 +309,7 @@ button:active{transition:none}
 }
 
 /* 只在裝備頁放大（地圖頁的高度是照原本那一列算的） */
-body[data-input="touch"][data-tab="equip"] #charCard .main-tabs button,body[data-input="touch"][data-tab="equip"] #charCard .char-actions button{min-height:44px}
+body[data-input="touch"]:is([data-tab="equip"],[data-tab="status"]) #charCard .main-tabs button,body[data-input="touch"]:is([data-tab="equip"],[data-tab="status"]) #charCard .char-actions button{min-height:44px}
 
 /* ---------- 設定分頁 ---------- */
 .ui-tabs{display:flex;gap:6px;justify-content:center;flex:0 0 auto;margin:0 0 8px}
@@ -418,19 +418,19 @@ body[data-input="touch"] #settingsPanel #setKeys{display:none}
  .help-panel button:active,.ui-btn:active{transform:none}
 }
 
-/* ---------- 線索頁（學生版）：和地圖、裝備同一套版面；左邊筆記、右邊知識卡，各自捲 ---------- */
-body[data-tab="tools"]:not([data-role="teacher"]) :is(#topbar,#mobileTimer,#view-tools .sub-tabs,#loreJump,#charCard .char-actions button:nth-child(n+2)){display:none!important}
-body[data-tab="tools"]:not([data-role="teacher"]) #charCard{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
-body[data-tab="tools"]:not([data-role="teacher"]) #charCard #charTitle{display:block;margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body[data-tab="tools"]:not([data-role="teacher"]) #charCard .main-tabs{grid-column:2}
-body[data-tab="tools"]:not([data-role="teacher"]) #charCard .char-actions{grid-column:3;justify-self:end}
-@media(min-height:521px){body[data-tab="tools"]:not([data-role="teacher"]) #charCard{padding:9px 34px}}
+/* ---------- 線索頁：和地圖、裝備同一套版面；左邊筆記、右邊知識卡，各自捲 ---------- */
+body[data-tab="tools"] :is(#topbar,#loreJump,#charCard .char-actions button:nth-child(n+2)){display:none!important}
+body[data-tab="tools"] #charCard{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+body[data-tab="tools"] #charCard #charTitle{display:block;margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-tab="tools"] #charCard .main-tabs{grid-column:2}
+body[data-tab="tools"] #charCard .char-actions{grid-column:3;justify-self:end}
+@media(min-height:521px){body[data-tab="tools"] #charCard{padding:9px 34px}}
 #view-tools .tools-pane .card .clue-sub{margin:0 0 6px!important;font-size:15px!important;line-height:1.4!important;color:var(--mut)}
 .clue-empty{opacity:.66}
 @media(min-width:640px) and (orientation:landscape){
- body[data-tab="tools"]:not([data-role="teacher"]) #view-tools{overflow:hidden}
- body[data-tab="tools"]:not([data-role="teacher"]) #view-tools .tools-pane[data-tools-pane="clues"]{display:grid;grid-template-columns:minmax(230px,2fr) 3fr;align-items:stretch;gap:10px;overflow:hidden!important;padding:0;width:min(1240px,100%);margin:0 auto;height:100%}
- body[data-tab="tools"]:not([data-role="teacher"]) #view-tools .tools-pane[data-tools-pane="clues"]>.card{width:auto;height:auto;min-height:0;max-height:100%;overflow-y:auto;margin:0;overscroll-behavior:contain}
- body[data-tab="tools"]:not([data-role="teacher"]) #view-tools .tools-pane[data-tools-pane="clues"]>.card{justify-content:flex-start}
- body[data-tab="tools"]:not([data-role="teacher"]) #clues{flex:0 0 auto;max-height:none;min-height:44px;overflow:visible}
+ body[data-tab="tools"] #view-tools{overflow:hidden}
+ body[data-tab="tools"] #view-tools .tools-pane[data-tools-pane="clues"]{display:grid;grid-template-columns:minmax(230px,2fr) 3fr;align-items:stretch;gap:10px;overflow:hidden!important;padding:0;width:min(1240px,100%);margin:0 auto;height:100%}
+ body[data-tab="tools"] #view-tools .tools-pane[data-tools-pane="clues"]>.card{width:auto;height:auto;min-height:0;max-height:100%;overflow-y:auto;margin:0;overscroll-behavior:contain}
+ body[data-tab="tools"] #view-tools .tools-pane[data-tools-pane="clues"]>.card{justify-content:flex-start}
+ body[data-tab="tools"] #clues{flex:0 0 auto;max-height:none;min-height:44px;overflow:visible}
 }

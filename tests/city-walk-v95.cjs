@@ -1,6 +1,7 @@
 /* v95 城門區拆掉電梯：每個新的上下口都用真按鍵跳上去、掉下來。截圖目錄用 V95_SHOTS 指定 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const overWeirs = require('./lib/over-weirs.cjs');
 const ROOT = path.join(__dirname, '..');
 const SHOTS = process.env.V95_SHOTS || '';
 
@@ -41,7 +42,7 @@ async function walk(page, x) {
   const from = (await where(page)).x; if (Math.abs(from - x) < 8) return;
   const dir = Math.sign(x - from);
   await page.keyboard.down(key(dir));
-  await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -4, [x, dir], { polling: 'raf', timeout: 25000 })
+  await overWeirs(page, dir, ([x, d]) => (battleScene.hero.x - x) * d >= -4, [x, dir])
     .catch(async () => { throw new Error(`走不到 ${x}：${JSON.stringify(await where(page))}`); });
   await page.keyboard.up(key(dir)); await page.waitForTimeout(60);
 }
@@ -68,7 +69,7 @@ async function jumpOut(page, room) {
 /* 往 dir 一直走，直到換房（左右邊緣，或踩進地板缺口） */
 async function goTo(page, dir, room) {
   await page.keyboard.down(key(dir));
-  await page.waitForFunction(k => battleScene?.quest?.key === k, room, { timeout: 30000 })
+  await overWeirs(page, dir, k => battleScene?.quest?.key === k, room, { timeout: 30000 })
     .catch(async () => { throw new Error(`到不了 ${room}：${JSON.stringify(await where(page))}`); });
   await page.keyboard.up(key(dir)); await settled(page, room); await quiet(page);
 }
@@ -190,13 +191,9 @@ test('鑑定師：前庭石台↔鐘樓；大鐘機房↔雙升降台（沒解�
   await goTo(page, 1, 'court'); await stays(page, 'court'); await shot(page, 'court-from-belfry');
   at = await where(page); assert.equal(at.y, 470); assert.ok(Math.abs(at.x - 820) < 110, `落點 ${at.x}`);
   await walk(page, 820); await cannotLeave(page, '前庭的回聲橋口只能從上面下來');
-  /* 歇腳口是跟引水口一樣的井：走過去、走回來都不會掉，跳起來才落進去 */
-  await walk(page, 1900); await walk(page, 1620);
-  assert.deepEqual([(await where(page)).room, (await where(page)).y], ['court', 470], '走路經過歇腳口不會掉下去');
-  await walk(page, 1685);
-  await page.keyboard.down('ArrowRight'); await page.keyboard.down('Space');
-  await page.waitForFunction(() => battleScene.hero.x > 1745, null, { polling: 'raf', timeout: 5000 });
-  await page.keyboard.up('ArrowRight');
+  /* 歇腳口是地板缺口：走過去就掉進歇腳間 */
+  await walk(page, 1620); assert.equal((await where(page)).room, 'court');
+  await page.keyboard.down('ArrowRight');
   await page.waitForFunction(() => battleScene?.quest?.key === 'court-rest', null, { timeout: 8000 });
-  await page.keyboard.up('Space'); await settled(page, 'court-rest'); await stays(page, 'court-rest'); await shot(page, 'court-rest-jumped');
+  await page.keyboard.up('ArrowRight'); await settled(page, 'court-rest'); await stays(page, 'court-rest'); await shot(page, 'court-rest-jumped');
 });

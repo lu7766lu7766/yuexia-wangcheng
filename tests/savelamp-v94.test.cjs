@@ -2,6 +2,7 @@
    設 SHOTS=資料夾 會存「燈未亮／已亮／倒下／重新開始」的電腦與手機截圖。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const trialMode = require('./lib/trial-mode.cjs');
 const ROOT = path.join(__dirname, '..'), SHOTS = process.env.SHOTS;
 
 async function open(t, { viewport = { width: 1280, height: 720 }, touch = false } = {}) {
@@ -18,7 +19,7 @@ async function open(t, { viewport = { width: 1280, height: 720 }, touch = false 
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async () => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; pickJob('builder'); startGame(); });
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('builder'); startGame(); });
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   return page;
 }
@@ -53,6 +54,7 @@ test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使�
         const half = (o.w || 100) / 2;
         if ((o.pass === 'ride' || o.pass === 'boat' || (o.pass === 'hole' && o.dir === 'down' && !o.shaft)) && Math.abs(x - o.x) < half + 20) say('壓到開口 ' + o.id);
       }
+      if (!Passage.safeAt(key, x + SAVE_LAMP.stand, saveLampBase(key))) say('倒下後站起來的地方太靠近缺口');
       for (const o of room.things || []) if (o.type === 'door' && Math.abs(x - o.x) < 80) say('壓到門 ' + o.id);
       for (const m of [...(room.mobs || []), ...(room.afterMobs?.mobs || [])]) if (Math.abs(x - m[0]) < 100) say('太靠近怪的出生點 ' + m[0]);
     }
@@ -64,7 +66,7 @@ test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使�
 
 test('每一間都進得去、走到燈前會亮；有機關要解的房間地上不放燈，一進門就記住', { timeout: 300000 }, async t => {
   const page = await open(t);
-  await page.evaluate(() => { TRIAL.on = true; });
+  await trialMode.set(page, true);
   const keys = await page.evaluate(() => Object.keys(SAVE_LAMPS)), quiet = [];
   for (const key of keys) {
     await page.evaluate(k => Zones.enter(k, '', { startX: SAVE_LAMPS[k], startY: saveLampBase(k) }), key);
@@ -83,7 +85,7 @@ test('走到燈前自動點亮並存檔；重新整理後在別房倒下回到�
   assert.deepEqual(await castle(page), { savepoint: { kind: 'lamp', zone: 'pro-01', room: 'bridge' }, lamps: ['bridge'] }, '進過解謎房：門口就記住了；前庭的燈還沒點');
   await page.evaluate(() => { window.__toast.length = 0; });
   await shot(page, 'desktop-1-unlit');
-  await walkTo(page, 430);
+  await walkTo(page, 385);
   await page.waitForFunction(() => Castle.world().lamps?.includes('court'));
   assert.deepEqual(await page.evaluate(() => window.__toast), ['已存檔'], '點亮的當下跳出已存檔');
   await shot(page, 'desktop-2-lit');
@@ -97,7 +99,7 @@ test('走到燈前自動點亮並存檔；重新整理後在別房倒下回到�
   await page.evaluate(() => { const w = zoneWorld('pro-01'); w.solved.push('bridge', 'water1'); w.keys.push(ZONE_KEYS[0][0]); w.chests.push('court-chest'); S.exp.__probe = 7; save(true); });
   await go(page, 'water2');
   await page.reload(); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; continueGame(); });
+  await page.evaluate(() => { continueGame(); });
   await inRoom(page, 'water2');
   const before = await page.evaluate(() => ({ exp: JSON.stringify(S.exp), own: S.loot.own.length, equip: S.equipment.length }));
   await page.evaluate(() => { CastleRun.mobRespawn.set('court', new Map([[0, 1e15], [1, 1e15]])); battleScene.mana = 3; window.__say = []; const old = setMsg; setMsg = (m, ...a) => { window.__say.push(m); old(m, ...a); }; });
@@ -204,7 +206,7 @@ test('月光泉喝過就是存檔點；舊存檔沒有存檔點照舊規則；�
 
 test('第 1 章 Boss 倒下回前廳的燈，打到第幾段記著，回來不必重答', { timeout: 120000 }, async t => {
   const page = await open(t);
-  await page.evaluate(() => { TRIAL.on = true; });
+  await trialMode.set(page, true);
   await go(page, 'ch1-ante', { startX: 1075 });
   await page.waitForFunction(() => Castle.world().savepoint?.room === 'ch1-ante');
   const boss = async () => { await page.evaluate(() => Zones.enter('ch1-boss', 'from-ante')); await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-boss' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 }); };
@@ -235,7 +237,7 @@ test('手機：燈未亮、已亮、倒下、重新開始', { timeout: 120000 },
   const page = await open(t, { viewport: { width: 844, height: 390 }, touch: true });
   await start(page, 'pro-01', 'bridge'); await go(page, 'court');
   await shot(page, 'mobile-1-unlit');
-  await walkTo(page, 430);
+  await walkTo(page, 385);
   await page.waitForFunction(() => Castle.world().lamps?.includes('court'));
   await shot(page, 'mobile-2-lit');
   await die(page);

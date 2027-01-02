@@ -3,6 +3,7 @@
    盤面解法由 puzzle-stack.js 在 node 裡搜出來。設 SHOTS=資料夾 會順便存截圖（含手機尺寸）。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const trialMode = require('./lib/trial-mode.cjs');
 const ROOT = path.join(__dirname, '..');
 const P = require(path.join(ROOT, 'js/puzzles/puzzle-stack.js'));
 const ROOMS = ['2', '3', '4', '5', '7', '8'];
@@ -53,12 +54,12 @@ async function open(t, { job = 'builder', viewport = { width: 1280, height: 720 
   });
   await page.goto('http://localhost');
   await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async ([j, tr]) => {
-    TRIAL.on = tr; AIR_JUMP.trial = false;
+  await page.evaluate(async j => {
     await showSelect(); S.tutorialDone = true; FOES.off = true;
     pickJob(j); startGame();
-  }, [job, trial]);
+  }, job);
   await inRoom(page, 'trunk-hall');
+  if (trial) await trialMode.set(page, true);
   return page;
 }
 
@@ -522,7 +523,8 @@ test('讀檔：放好的石頭和拉過的桿都在，手上的東西回到上�
   await page.evaluate(() => { save(true); flushAuto(); });
   await page.reload();
   await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(() => { TRIAL.on = true; AIR_JUMP.trial = false; FOES.off = true; continueGame(); });
+  await trialMode.set(page, true);
+  await page.evaluate(() => { FOES.off = true; continueGame(); });
   await inRoom(page, 'stack-4');
   const got = await page.evaluate(() => ({ at: battleScene.quest.stack.state.at, held: battleScene.quest.stack.heldId() }));
   assert.equal(got.held, null);

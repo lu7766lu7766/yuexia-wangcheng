@@ -333,20 +333,20 @@ test('菁英：每種新怪都放大、血傷加倍率、掉得出裝備，打�
     e.setData('untouchable', false); s.damageMob(e, 9999, 1, false, 0, 0); if (s.physics.world.isPaused) s.clearHitstop();
     row.dead = e.getData('dead'); T.step(900); return row;
   }), KINDS);
-  /* 每一區、每一種怪（含舊怪）：菁英的血一定比同房一般的多四成 */
+  /* 每一區、每一種怪（含舊怪）：菁英的血一定是同房一般的三倍以上 */
   const zones = await page.evaluate(() => {
     const s = battleScene, was = s.cfg.zone, out = [];
     for (const zone of Object.keys(ENCOUNTER_HP)) {
       const room = Object.keys(ZONES.rooms).find(k => Castle.zoneOf(k) === zone); if (!room) { out.push([zone, '沒有房間']); continue; }
       s.cfg.zone = room;
-      for (const kind of Object.keys(ELITES)) { T.clear(); T.place(90); const n = T.spawn(kind, 560), e = T.spawn(kind, 720, undefined, true); if (!(e.getData('maxhp') >= n.getData('maxhp') * 1.39)) out.push([zone, kind, n.getData('maxhp'), e.getData('maxhp')]); }
+      for (const kind of Object.keys(ELITES)) { T.clear(); T.place(90); const n = T.spawn(kind, 560), e = T.spawn(kind, 720, undefined, true); if (!(e.getData('maxhp') >= n.getData('maxhp') * 3.1)) out.push([zone, kind, n.getData('maxhp'), e.getData('maxhp')]); }
     }
     s.cfg.zone = was; T.clear(); return out;
   });
   assert.deepEqual(zones.filter(x => x[1] !== '沒有房間'), []);
   for (const x of r) {
-    assert.ok(Math.abs(x.big - 1.15) < .02, JSON.stringify(x)); assert.ok(x.hp >= Math.max(95, x.plain * 1.39), JSON.stringify(x));
-    assert.ok(x.dmg > x.baseDmg, JSON.stringify(x)); assert.ok(x.name.startsWith('強壯的'), x.name); assert.ok(x.loot > 0 && x.normal > 0, JSON.stringify(x)); assert.ok(x.dead, x.kind);
+    assert.ok(Math.abs(x.big - 1.32) < .02, JSON.stringify(x)); assert.ok(x.hp >= Math.max(220, x.plain * 3.1), JSON.stringify(x));
+    assert.ok(x.dmg > x.baseDmg, JSON.stringify(x)); assert.ok(!x.name.startsWith('強壯的'), x.name); assert.ok(x.loot > 0 && x.normal > 0, JSON.stringify(x)); assert.ok(x.dead, x.kind);
   }
 });
 

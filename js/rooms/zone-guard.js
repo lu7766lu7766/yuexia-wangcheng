@@ -26,7 +26,7 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     this.edgeDwell=0;this.edgeDir=null;this.edgeLockUntil=0;this._disposed=false;
     const s=this.s,w=zoneWorld(this.zoneId);
     const at=typeof Castle!=="undefined"&&Castle.openings(key).some(o=>o.id===s.cfg.at)?s.cfg.at:"back"; /* 從哪個口進來就記哪個 */
-    w.here=key;w.safe=at;if(!w.seen.includes(key))w.seen.push(key);
+    w.here=key;w.safe=at;if(!w.seen.includes(key)){w.seen.push(key);if(typeof Castle!=="undefined")Castle.trodStart(w,key)}
     if(typeof CASTLE!=="undefined"&&CASTLE.on){const cw=Castle.world();cw.zone=this.zoneId;cw.room=key;cw.entry=at} /* 重新整理要回到守衛房 */
     save(true);
     this.shownKeys="";
@@ -146,7 +146,7 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     {const s=this.s,x=this.clampX(this.lastX,s.hero.x);if(x!==s.hero.x){s.hero.x=x;s.syncHeroBody()}this.lastX=x} /* 狼衝是直接改座標 */
     this.mark.setVisible(false);
     const calm=this.phase==="explore";
-    this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.goalT.setVisible(calm);
+    this.mapG.setVisible(calm);this.mapT.setVisible(calm);this.mapHere?.setVisible(calm);this.goalT.setVisible(calm);
     this.drawGoal();this.bandGoal();if(calm)this.fadeMap(dt); /* 走到小地圖底下就淡掉 */
     const b=this.boss;if(this.backlight)this.backlight.setPosition(b?.visible?b.x:this.data.bossX,b?.visible?b.y-70:GROUND_Y-90);
   }
