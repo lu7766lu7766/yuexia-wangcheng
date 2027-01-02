@@ -293,8 +293,10 @@ test('v64 右上角三顆圖示鍵與選單（設定收在選單裡）：Esc 開
   }
   await page.click('#btnMenu'); await page.click('#menuSystem'); await page.locator('#pausePanel').getByRole('button', { name: '設定', exact: true }).click(); assert.ok(await shown('#settingsPanel') && await paused());
   await page.keyboard.press('Escape'); assert.ok(!await shown('#settingsPanel') && !await shown('#pausePanel') && !await paused(), 'Esc 先關設定，不會又打開選單');
-  await page.click('#btnMenu'); await page.click('#menuSystem'); await page.click('#btnMute');
-  assert.ok(await shown('#pausePanel') && await paused(), '切換音效時選單留著、遊戲仍暫停');
+  await page.click('#btnMenu'); await page.click('#menuSystem'); await page.click('#menuSettings'); await page.evaluate(() => UI94.setTab('sound'));
+  assert.equal(await page.textContent('#btnMute'), '聲音開', '聲音預設開'); await page.click('#btnMute');
+  assert.equal(await page.textContent('#btnMute'), '聲音關'); assert.ok(await shown('#settingsPanel') && await paused(), '切換音效時設定留著、遊戲仍暫停');
+  await page.click('#btnMute'); await page.keyboard.press('Escape'); await page.click('#btnMenu'); await page.click('#menuSystem');
   await page.keyboard.press('Escape'); assert.ok(await shown('#menuResume') && await paused(), '在「系統」按 Esc 先回第一層');
   await page.keyboard.press('Escape'); assert.ok(!await shown('#pausePanel') && !await paused(), '再按一次才關');
   for (const [w, h] of [[667, 375], [740, 360], [844, 390], [932, 430], [1024, 768], [1280, 720], [1920, 1080]]) {

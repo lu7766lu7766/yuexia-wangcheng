@@ -234,7 +234,9 @@
 .set-status{min-height:1.4em;margin:8px 0 4px;font-weight:700;color:#bff2c9}
 .set-status.bad{color:#ffb4a8}
 .set-line{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
-.set-sound input[type=range]{flex:1 1 180px;min-width:140px;min-height:32px}.set-sound label{min-width:5em}
+#btnMute{min-height:44px;min-width:150px}
+@media (max-height:400px){#setSound{position:relative}#setSound .set-line:has(#btnMute){position:absolute;right:10px;top:0;margin:6px 0}#setSound .set-line:not(:first-child){padding-right:170px}}
+.set-sound:has(#btnMute[aria-pressed="true"]) .set-line:not(:first-child){opacity:.45}.set-sound input[type=range]{flex:1 1 180px;min-width:140px;min-height:32px}.set-sound label{min-width:5em}
 .set-radios{border:0;padding:0}
 .set-radios legend{padding:0;font-weight:700;margin-bottom:4px}
 .set-radios label{display:inline-flex;gap:6px;align-items:center}
