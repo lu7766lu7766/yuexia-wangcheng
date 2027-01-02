@@ -1,6 +1,6 @@
 "use strict";
 /* v94 第 5 輪：打寶的驚喜＋還想再玩一下。
-   第一件保證、金色信鬼、稀有以上落地、撿到新裝備的小卡、解謎回報、連斬、三枚印記、「接下來」、這趟冒險、倒下提示。
+   第一件保證、金色信鬼、稀有以上落地、撿到新裝備的小卡、解謎回報、連斬、三枚印記、「接下來」、這趟冒險、倒下的標語。
    只從外面包一層，原本的流程不動；掉落率與保底（gear.js 的 LOOT）不改。印記全部由現有旗標推算，不另存。 */
 const TREASURE={
  early:3,                                    /* 第一件裝備：前幾隻內一定掉 */
@@ -10,7 +10,8 @@ const TREASURE={
  card:4000,slow:250,                         /* 小卡停多久；稀有以上落地的慢動作 */
  solveScraps:1,solveHearts:2,markScraps:8
 };
-/* 一般怪的死因（foes-more.js 與 foes.js 的新怪自己帶 hint） */
+const FALL_LINE="還有人在等回信"; /* 倒下畫面的標語（使用者 2027-01-02：不說明怎麼死的，固定一句） */
+/* 守衛戰輸了的卡片用：被什麼打倒、怎麼躲（foes-more.js 與 foes.js 的新怪自己帶 hint） */
 const DEATH_HINT={
  skeleton:["骷髏兵","牠靠近才打得到你：打兩下就退一步，或跳到牠背後。"],
  grimoire:["咒語書","丟出來的信箋可以打掉，也能跳過去；別站在遠處乾等。"],
@@ -405,7 +406,7 @@ const Treasure={
   }).join("");
   list.after(el);
  },
- /* ---- 倒下：被什麼打倒、怎麼躲 ---- */
+ /* ---- 倒下：畫面上只有固定一句標語；被什麼打倒、怎麼躲只留給守衛戰輸了的那張卡 ---- */
  source(s,fromX){
   if(s.bossFight)return DEATH_HINT.boss;
   if(s.quest&&["intro","fight"].includes(s.quest.phase))return DEATH_HINT.guard;
@@ -421,11 +422,9 @@ const Treasure={
   return near&&Math.abs(near.x-fromX)<60?of(near):DEATH_HINT.other;
  },
  fell(){
-  const [name,hint]=this.hurtBy||DEATH_HINT.other;
   let el=$("treasureFall");
-  if(!el){el=document.createElement("div");el.id="treasureFall";el.className="ui-card";el.setAttribute("role","status");$("scr-game").append(el)}
-  el.innerHTML=`<b>被${htmlText(name)}打倒了</b><span>${htmlText(hint)}</span>`;
-  el.hidden=false;this.fallLeft=3800;
+  if(!el){el=document.createElement("div");el.id="treasureFall";el.setAttribute("role","status");$("scr-game").append(el)}
+  el.innerHTML=`<b>${FALL_LINE}</b>`;el.hidden=false; /* 起身後由 css/fall.css 收掉 */
   this.endCombo();this.closeCard();this.queue=[];
  },
  reset(){
@@ -434,7 +433,6 @@ const Treasure={
  },
  tick(dt){
   const s=battleScene,game=!$("scr-game").classList.contains("hidden");
-  if(this.fallLeft>0&&(this.fallLeft-=dt)<=0){const el=$("treasureFall");if(el)el.hidden=true}
   this.renderStats();
   if(!game){this.closeCard();return}
   const live=this.live(s);

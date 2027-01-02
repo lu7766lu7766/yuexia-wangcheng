@@ -192,9 +192,11 @@ test('解謎回報、連斬、倒下提示', { timeout: 120000 }, async t => {
   });
   assert.equal(t0, true);
   await page.waitForSelector('#treasureFall:not([hidden])');
-  assert.match(await page.textContent('#treasureFall'), /被骷髏兵打倒了.*退一步/);
+  assert.equal(await page.textContent('#treasureFall'), '還有人在等回信', '固定一句標語，不說明怎麼死的');
   await shot(page, 'fall');
   await page.waitForFunction(() => battleScene && !battleScene.dead, null, { timeout: 20000 });
+  await page.waitForFunction(() => !document.body.classList.contains('hero-fallen'), null, { timeout: 8000 });
+  assert.equal(await page.isVisible('#treasureFall'), false, '起身後不留小卡片');
 });
 
 test('三枚印記：由旗標推算、缺的寫明在哪間、第一次湊齊給碎片 8、讀進來已齊不補發', { timeout: 120000 }, async t => {
