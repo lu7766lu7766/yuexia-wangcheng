@@ -12,7 +12,7 @@ const HERO_DOWN_FRAME={builder:0,mechanic:0,appraiser:1};
 const HERO_DOWN_SHAFT={builder:{len:70,w:7},appraiser:{len:104,w:4.5}};
 /* 倒下時整個畫面暗下來（現場還看得到），只留人和手邊的武器在亮處；上面是一句固定的標語（treasure.js 的 #treasureFall，樣式在 css/fall.css，認 body.hero-fallen）。
    dim＝暗到幾成；depth＝暗幕連畫面上的目標字、小地圖（49）一起蓋住；voice＝同一個人聲，三個職業高低不同 */
-const HERO_FALL={dim:.87,calm:.8,light:.68,fade:480,out:260,depth:52,voice:{builder:.92,mechanic:1.05,appraiser:1}};
+const HERO_FALL={dim:.9,calm:.9,light:.68,fade:480,out:260,depth:52,voice:{builder:.92,mechanic:1.05,appraiser:1}};
 const heroDownKey=sheet=>sheet+"-down"; /* 開頭跟站立圖一樣，換角色時 releaseOtherHeroes 會一起放掉 */
 const heroDownFile=sheet=>"assets/hd94/"+sheet+"-down.webp";
 
