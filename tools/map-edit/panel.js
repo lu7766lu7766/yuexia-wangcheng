@@ -606,7 +606,7 @@ async function start(){
   try{
     await waitFor(()=>typeof preloadState!=="undefined"&&preloadState.done,180000);
     Castle.gateStatus=()=>({open:true,reason:""}); /* 編輯器裡每一區都開 */
-    TRIAL.on=false;AIR_JUMP.trial=false;
+    Teacher.trial=()=>false; /* 編輯器照一般玩家的樣子看，不開測試模式 */
     Intro.due=()=>false;
     if(typeof Lore!=="undefined")Lore.show=()=>{}; /* 知識卡不要擋住畫面 */
     FOES.off=!(trialMobs??prefs.mobs);
