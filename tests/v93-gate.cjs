@@ -1,6 +1,7 @@
 /* v93 工包 1「城門」：逐對用真按鍵從房間入口走。截圖目錄用 V93_SHOTS 指定 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const overWeirs = require('./lib/over-weirs.cjs');
 const ROOT = path.join(__dirname, '..');
 const JOBS = ['builder', 'mechanic', 'appraiser'];
 const SHOTS = process.env.V93_SHOTS || '';
@@ -42,7 +43,7 @@ async function walk(page, x) {
   const from = (await where(page)).x; if (Math.abs(from - x) < 8) return;
   const dir = Math.sign(x - from);
   await page.keyboard.down(key(dir));
-  await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -4, [x, dir], { polling: 'raf', timeout: 25000 })
+  await overWeirs(page, dir, ([x, d]) => (battleScene.hero.x - x) * d >= -4, [x, dir])
     .catch(async () => { throw new Error(`走不到 ${x}：${JSON.stringify(await where(page))} ${await run(page, () => $('tutorialMsg').textContent)}`); });
   await page.keyboard.up(key(dir)); await page.waitForTimeout(60);
 }

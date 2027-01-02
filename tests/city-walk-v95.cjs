@@ -1,6 +1,7 @@
 /* v95 城門區拆掉電梯：每個新的上下口都用真按鍵跳上去、掉下來。截圖目錄用 V95_SHOTS 指定 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const overWeirs = require('./lib/over-weirs.cjs');
 const ROOT = path.join(__dirname, '..');
 const SHOTS = process.env.V95_SHOTS || '';
 
@@ -41,7 +42,7 @@ async function walk(page, x) {
   const from = (await where(page)).x; if (Math.abs(from - x) < 8) return;
   const dir = Math.sign(x - from);
   await page.keyboard.down(key(dir));
-  await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -4, [x, dir], { polling: 'raf', timeout: 25000 })
+  await overWeirs(page, dir, ([x, d]) => (battleScene.hero.x - x) * d >= -4, [x, dir])
     .catch(async () => { throw new Error(`走不到 ${x}：${JSON.stringify(await where(page))}`); });
   await page.keyboard.up(key(dir)); await page.waitForTimeout(60);
 }
@@ -68,7 +69,7 @@ async function jumpOut(page, room) {
 /* 往 dir 一直走，直到換房（左右邊緣，或踩進地板缺口） */
 async function goTo(page, dir, room) {
   await page.keyboard.down(key(dir));
-  await page.waitForFunction(k => battleScene?.quest?.key === k, room, { timeout: 30000 })
+  await overWeirs(page, dir, k => battleScene?.quest?.key === k, room, { timeout: 30000 })
     .catch(async () => { throw new Error(`到不了 ${room}：${JSON.stringify(await where(page))}`); });
   await page.keyboard.up(key(dir)); await settled(page, room); await quiet(page);
 }

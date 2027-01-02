@@ -1,6 +1,7 @@
 /* v84 主幹、雲渡口、城門開口：每個開口雙向走一次、三職從渡口走遍再走回來、老師只開一區、變身與二段跳跳不過、舊存檔落點、捷徑與存讀檔 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const overWeirs = require('./lib/over-weirs.cjs');
 const { installBot, RAMPART, CATACOMB, ROOFTOPS, CLOCKHALL, SIDE } = require('./lib/run-city-bot.cjs');
 const ROOT = path.join(__dirname, '..');
 const JOBS = ['builder', 'mechanic', 'appraiser'];
@@ -217,15 +218,7 @@ const walker = page => ({
     const at = await where(page), arrow = x > at.x ? 'ArrowRight' : 'ArrowLeft';
     await page.keyboard.down(arrow);
     try {
-      for (let hops = 0; ; hops++) { /* 水池升起來的擋水石牆：走到牆邊就像玩家一樣跳過去 */
-        const got = await (await page.waitForFunction(([x, d]) => {
-          const h = battleScene.hero; if ((h.x - x) * d >= 0) return 'there';
-          return h.body.blocked.down && battleScene.ledges.some(l => { const m = (l.x1 + l.x2) / 2; return l.lift && l.x2 - l.x1 < 40 && l.top < h.body.bottom - 14 && l.top > h.body.bottom - 125 && (m - h.x) * d > 0 && Math.abs(m - h.x) < 34; }) && 'weir';
-        }, [x, x > at.x ? 1 : -1], { timeout: 20000, polling: 'raf' })).jsonValue();
-        if (got === 'there') break;
-        if (hops > 4) throw new Error('weir');
-        await press(page, 'Space', 260); await page.waitForTimeout(250);
-      }
+      await overWeirs(page, x > at.x ? 1 : -1, ([x, d]) => (battleScene.hero.x - x) * d >= 0, [x, x > at.x ? 1 : -1], { timeout: 20000 });
     }
     catch (e) { throw new Error('走不到 x=' + x + ' ' + JSON.stringify(await where(page))); }
     finally { await page.keyboard.up(arrow); }
@@ -357,7 +350,7 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   await go('exit', 'ArrowRight', 'rooftops'); await go('course', ROOFTOPS, 'tower3', true); await go('exit', 'ArrowLeft', 'rooftops');
   await climb('rooftops', 'tower2'); await go('exit', 'ArrowLeft', 'rooftops');
   await climb('rooftops', 'tower2'); await go('exit', 'ArrowRight', 'tower3'); await go('exit', 'ArrowRight', 'court');
-  await toTower(); await go('exit', 'ArrowLeft', 'court'); /* 地板缺口落回前庭 */
+  await go('vault', 1865, 1655); await toTower(); /* 落點在歇腳口右邊，往回要跳過去 */ await go('exit', 'ArrowLeft', 'court'); /* 地板缺口落回前庭 */
   /* 鐘樓：左邊石台跳上去 → 大鐘機房 → 回聲橋 → 支線雙升降台兩頭 → 回聲橋地板口掉回前庭 */
   const toBelfry = async () => { await go('walk', 420); await go('leap', 330, 360); await go('leap', 200, 250); await go('leap', 190, 140); await go('jumpUp', 'belfry1'); };
   const liftUp = async () => { await go('walk', 384); await go('height', 295); await go('walk', 425); await go('leap', 660, 212); };
