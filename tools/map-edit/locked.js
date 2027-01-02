@@ -1,5 +1,5 @@
 /* 地圖編輯器搬不動的東西：每一種零件附一句「為什麼」，滑鼠移上去就會看到；也管哪些地形、哪幾隻怪動不得。
-   搬得動的寫在 js/rooms/edit-movable.js，兩張表加起來要涵蓋全城每一種零件（tests/map-editor-move-all.cjs 會掃）。 */
+   搬得動的寫在 js/fields/edit-movable.js，兩張表加起來要涵蓋全城每一種零件（tests/map-editor-move-all.cjs 會掃）。 */
 "use strict";
 window.MapLocked=(()=>{
   const EXIT="這是出口的一部分，方向要跟大地圖一致，不能搬。";

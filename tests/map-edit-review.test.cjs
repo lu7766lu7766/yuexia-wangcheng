@@ -2,7 +2,7 @@
 const { test } = require('node:test'), assert = require('node:assert/strict');
 globalThis.window = globalThis; /* locked.js 只掛在 window 上 */
 const { MapEdits } = globalThis.MapEdits ? globalThis : Object.assign(globalThis, require('../map-edits.js'));
-const { EDIT_MOVABLE } = Object.assign(globalThis, require('../js/rooms/edit-movable.js'));
+const { EDIT_MOVABLE } = Object.assign(globalThis, require('../js/fields/edit-movable.js'));
 require('../tools/map-edit/locked.js');
 const { MapCheck } = require('../tools/map-edit/check.js');
 const { describe } = require('../tools/map-edit/things.js');

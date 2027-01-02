@@ -11,7 +11,7 @@
        mobs 可以換種類、拿掉、加在最後（跟進度連動的那間不行）；其他組只能搬位置。
      出現區（wave）：可以調整既有波的位置或在最後新增，既有波的索引不變。
        怪種可以放這間原本沒有的：套用時補進這間的 foes，圖才會跟著載。
-     寶箱、道具、擺設、陷阱、人、牌子（thing）：用代號 id 認。守衛房以外都能搬；哪些能搬見 THINGS 與 js/rooms/edit-movable.js。原有的改位置（陷阱另可改寬度、節奏；沒有跟主線連動的
+     寶箱、道具、擺設、陷阱、人、牌子（thing）：用代號 id 認。守衛房以外都能搬；哪些能搬見 THINGS 與 js/fields/edit-movable.js。原有的改位置（陷阱另可改寬度、節奏；沒有跟主線連動的
        跑圖房寶箱可改內容）；新增的代號用 edit- 開頭。新寶箱 edit-chest-…、道具 edit-item-… 的代號全城不重複，
        打開、撿過就用代號記在存檔裡。裡面能放什麼寫在 js/fields/edit-loot-rules.js。
        鐵柵 edit-gate 只立在地面；拉桿 edit-lever、壓板 edit-plate 用 gate 指同一間新增的鐵柵代號（js/fields/edit-gate.js）。
@@ -31,8 +31,8 @@ const MapEdits={
   MOBS:["skeleton","grimoire","gargoyle","imp","boneguard","rollbug","merman","raven","hound","archer","spider","ghost","mimic","clockwork","inkslime","quill","snakehead","rubble","portrait"],
   /* 可以搬的東西：名字是「高度寫在哪個欄位」。寶箱只能搬位置，內容和代號不能改 */
   THINGS:{"run-cache":"base",chest:"base","run-reward":"base","edit-chest":"base","edit-item":"base","edit-gate":"base","edit-lever":"base","edit-plate":"base",candle:"y","run-decor":"y","run-spikes":"top","run-crumble":"top","run-mover":"top","run-blade":"floor","run-lamp":"y"},
-  /* 全部能搬的：上面那張加 js/rooms/edit-movable.js。回傳 {y 高度欄位, rest, hang, along, rise…}，不能搬的回 null */
-  movable(){return typeof EDIT_MOVABLE!=="undefined"?EDIT_MOVABLE:require("./js/rooms/edit-movable.js").EDIT_MOVABLE},
+  /* 全部能搬的：上面那張加 js/fields/edit-movable.js。回傳 {y 高度欄位, rest, hang, along, rise…}，不能搬的回 null */
+  movable(){return typeof EDIT_MOVABLE!=="undefined"?EDIT_MOVABLE:require("./js/fields/edit-movable.js").EDIT_MOVABLE},
   spec(type){return Object.hasOwn(this.THINGS,type)?{y:this.THINGS[type]}:Object.hasOwn(this.movable(),type)?this.movable()[type]:null},
   /* 這一個東西的樣子：同一種零件有好幾種畫法時（斷鍊、廢齒輪），以它自己的為準 */
   look(t){const s=this.spec(t.type),own=s?.look?.(t);return own?{...s,...own}:s},
