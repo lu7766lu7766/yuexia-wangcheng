@@ -30,7 +30,9 @@ Object.assign(ZONE_PARTS,{
      （開口要寫 stairs:true；缺口本身由 passage.js 管，這裡畫地道、決定這一刻踏不踏得住） */
   well(room,d){
     const s=room.s,B=d.base,open=()=>!!d.open||room.opened("well-open"),tex=()=>open()?"z-well-open":"z-well-shut";
-    const im=s.add.image(d.x,B+1,tex()).setOrigin(.5,1).setDisplaySize(STAIRS.w,STAIRS.h).setDepth(3.2);
+    /* 圖沒載到就用替身（一塊暗色石板），不露出綠色的缺圖框 */
+    const dress=im=>im.setTexture(s.textures.exists(tex())?tex():zoneStandIn(s,STAIRS.w,STAIRS.h)).setDisplaySize(STAIRS.w,STAIRS.h);
+    const im=dress(s.add.image(d.x,B+1,"__WHITE").setOrigin(.5,1).setDepth(3.2));
     /* 人沉下去、冒上來時，走道前緣要擋在人前面：照原本那塊地板的花紋疊一條 */
     const tile=s.floorTiles.find(f=>Math.abs(f.x-d.x)<f.width/2),W=STAIRS.w+80;
     const front=tile&&s.add.tileSprite(d.x,tile.y,W,tile.height,"raw-floor").setTileScale(tile.tileScaleX,tile.tileScaleY)
@@ -40,7 +42,7 @@ Object.assign(ZONE_PARTS,{
       use:()=>{
         if(open())return;
         zoneWorld(room.zoneId).solved.push("well-open");save(true);
-        im.setTexture(tex()).setDisplaySize(STAIRS.w,STAIRS.h);
+        dress(im);
         playCue("prop-stamp",.7);room.say0("鐵柵拉開了。跳起來，就會落進地道。");t.use=null;
       },
       update:()=>{

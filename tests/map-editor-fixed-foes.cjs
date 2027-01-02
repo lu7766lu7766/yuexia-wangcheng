@@ -24,16 +24,19 @@ test('固定的怪看得到身體、半透明、寫明何時出現；試玩時�
   assert.ok(bones, '前庭門前的骷髏畫得出來：' + JSON.stringify(list));
   assert.ok(bones.opacity > .3 && bones.opacity < .7, '半透明');
   assert.ok(bones.height > 120, '照遊戲裡的大小，不是縮在小框裡');
-  assert.equal(bones.when, '現在進度不出現', '鑰匙都拿到了，門前的骷髏就不來');
+  assert.equal(bones.when, '還沒拿到鑰匙時才出現', '鑰匙拿到了，門前的骷髏就不來');
   await page.mouse.move(...await screen(page, bonesX, 430)); await frames(page, 4);
   assert.ok((await page.locator('#me-direct-layer text.hint').allTextContents()).includes('骷髏'), '移上去寫名字');
+  await page.mouse.down(); await page.mouse.up(); await frames(page, 4);
+  const info = await page.evaluate(() => { const find = r => { for (const e of r.querySelectorAll('*')) { if (e.id === 'selection-info') return e.textContent; if (e.shadowRoot) { const t = find(e.shadowRoot); if (t) return t; } } return ''; }; return find(document); });
+  assert.match(info, /骷髏.*跟關卡流程連動/, '點下去說明為什麼不能搬，也不可以出錯');
   await shot(page, 'fixed-court');
 
   await page.click('#me-play'); await inRoom(page, 'court'); await frames(page, 12);
   assert.equal(await page.isVisible('#me-direct-layer'), false, '試玩時不留影子');
   await page.click('#me-play'); await inRoom(page, 'court');
 
-  for (const [room, text] of [['water1', '解完謎才出現'], ['water2', '伏擊時才出現']]) {
+  for (const [room, text] of [['water1', '解完謎才出現'], ['hall-2', '解完謎、再進來才出現'], ['water2', '伏擊時才出現']]) {
     await goRoom(page, room); await frames(page, 6);
     const at = await page.evaluate(() => { const r = battleScene.quest.data; return (r.afterMobs || r.ambush).mobs[0][0]; });
     await stand(page, at); await frames(page, 6);
