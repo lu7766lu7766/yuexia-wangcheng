@@ -1,0 +1,109 @@
+{
+"bg-engine": {
+"front": "iron"
+},
+"bg-belfry": {
+"front": "iron"
+},
+"clockhall": {
+"front": "iron"
+},
+"bg-hall-pipe": {
+"front": "iron"
+},
+"bg-hall-main": {
+"front": "iron"
+},
+"bg-hall-front": {
+"front": "iron"
+},
+"bg-sort-front": {
+"front": "iron"
+},
+"bg-sort-belt": {
+"front": "iron"
+},
+"bg-sort-main": {
+"front": "iron"
+},
+"field-sort": {
+"front": "iron"
+},
+"field-hall": {
+"front": "iron"
+},
+"bg-station": {
+"front": "iron"
+},
+"bg-giant-works": {
+"front": "iron"
+},
+"catacomb": {
+"front": "rock"
+},
+"deepmine": {
+"front": "rock"
+},
+"bonegorge": {
+"front": "rock"
+},
+"bg-mine": {
+"front": "rock"
+},
+"bg-stack-quarry": {
+"front": "rock"
+},
+"field-ch1": {
+"front": "rock"
+},
+"bg-rift-narrow": {
+"front": "rock"
+},
+"bg-water": {
+"front": "rock"
+},
+"bg-square": {
+"front": ""
+},
+"bg-trial": {
+"front": ""
+},
+"bg-boss": {
+"front": ""
+},
+"bg-ante-narrow": {
+"front": ""
+},
+"moon-spring": {
+"front": ""
+},
+"bg-hall-up": {
+"erase": [
+[
+0.18,
+0.3,
+0.89,
+0.84
+]
+]
+},
+"rampart": {
+"erase": [
+[
+0.186,
+0.5,
+0.222,
+0.566
+],
+[
+0.56,
+0.5,
+0.584,
+0.566
+]
+]
+},
+"bg-ferry": {
+"front": ""
+}
+}

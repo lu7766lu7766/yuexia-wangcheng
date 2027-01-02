@@ -108,8 +108,14 @@ button:where(:not(.skill,.hud-ico,.slot,.job-card,.key-slot,.gear-card,.gear-lac
 @media(prefers-reduced-motion:reduce){#scr-title .title-main button{transition:none!important}#scr-title .title-main button:not(.title-back):is(:hover,:focus-visible){transform:none!important}}
 
 /* ---------- 設定「畫面」：三個選項排成一列，矮手機不用捲就看得到 ---------- */
-#settingsPanel #setPower{display:flex;flex-wrap:wrap;gap:4px 14px}
-#settingsPanel #setPower legend{float:left;width:100%}
-#settingsPanel #setPower label{flex:1 1 0;min-width:150px}
-#setPower label span{display:grid;line-height:1.25}
-#setPower small{font-size:12px;opacity:.8}
+#settingsPanel :is(#setPower,#setLight){display:flex;flex-wrap:wrap;gap:4px 14px}
+#settingsPanel :is(#setPower,#setLight) legend{float:left;width:100%}
+#settingsPanel :is(#setPower,#setLight) label{flex:1 1 0;min-width:150px}
+:is(#setPower,#setLight) label span{display:grid;line-height:1.25}
+:is(#setPower,#setLight) small{font-size:12px;opacity:.8}
+@media(max-height:400px){ /* 矮手機：標題放到左邊、跟選項同一排，兩組一次看完 */
+ #settingsPanel :is(#setPower,#setLight){flex-wrap:nowrap;align-items:center;width:100%;margin:0;gap:4px 8px}
+ #settingsPanel :is(#setPower,#setLight) legend{display:contents}
+ #settingsPanel :is(#setPower,#setLight) label{min-width:0}
+ #settingsPanel .set-screen{gap:2px}
+}

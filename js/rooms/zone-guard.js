@@ -35,6 +35,7 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     Passage.attach(this);
     if(s.cfg.carry&&typeof Castle!=="undefined"){Castle.applyCarry(s,this,s.cfg.carry,s.cfg.opening);Passage.dock(this);Passage.landed(this)} /* 重開場景沒有捲動：畫面到位就是現在 */
     else Passage.settle(this);
+    this.roomLight=typeof RoomLight!=="undefined"?RoomLight.attach(this):null; /* 光影（js/ui/room-light.js） */
     this.extras();this.buildDecor();this.buildMap();this.drawGoal();zoneBody(true);
     s.events.once("shutdown",()=>{Passage.detach(this);s.dropTexture(this.data.guard.bg);zoneBody(false)});
     s.cameras.main.fadeIn(180,5,6,20);
@@ -51,7 +52,7 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     s.bgFore?.setVisible(false);
     if(s.textures.exists(r.guard.bg)){
       s.bgFar.setVisible(false);s.bgMid.setVisible(false);
-      s.add.image(585,0,r.guard.bg).setOrigin(.5,0).setDepth(1.2); /* 原尺寸貼齊畫面頂，圖裡的地面線就在 GROUND_Y */
+      this.bgPic=s.add.image(585,0,r.guard.bg).setOrigin(.5,0).setDepth(1.2); /* 原尺寸貼齊畫面頂，圖裡的地面線就在 GROUND_Y */
     }
     softShadow(s,r.exit,GROUND_Y+5,132,16,.6);zoneImg(s,"door",r.exit,GROUND_Y+8,190,3.4);
     this.plate(r.exit,GROUND_Y-204,r.talk.exit);
@@ -142,7 +143,7 @@ const GuardRoom=typeof QuestRoom==="function"?class GuardRoom extends QuestRoom{
     return [[label,()=>{journalLocation(this.id);Zones.enter(key,at)}],...done.map(([text,act])=>text===home?[text,()=>this.toHall(act)]:[text,act])];
   }
   update(time,dt){
-    super.update(time,dt);
+    super.update(time,dt);this.roomLight?.update(time,dt);
     {const s=this.s,x=this.clampX(this.lastX,s.hero.x);if(x!==s.hero.x){s.hero.x=x;s.syncHeroBody()}this.lastX=x} /* 狼衝是直接改座標 */
     this.mark.setVisible(false);
     const calm=this.phase==="explore";

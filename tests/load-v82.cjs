@@ -1,4 +1,4 @@
-/* v82 載入瘦身：真實 service worker 下首次到長廊 ≤5.2MB、延後的圖用到時都在、閒置只預抓一關、下載全部後可離線、清單完整 */
+/* v82 載入瘦身：真實 service worker 下首次到長廊 ≤5.3MB、延後的圖用到時都在、閒置只預抓一關、下載全部後可離線、清單完整 */
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -11,7 +11,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..');
 console.log('受測目錄', ROOT);
 /* v87：上限由 6MB 降到 5.2MB。舊長廊的石牆與亮門、沒遇到的小怪改成用到才抓，三職都在 5MB 以下；降上限是防止再長回去 */
-const LIMIT = 5.2e6;
+/* v98.5：光影的遠近兩層讓開局多約 70KB（圖已重壓過），上限放到 5.3MB */
+const LIMIT = 5.3e6;
 /* 大地圖上第一次進遊戲用不到的圖 */
 const LATE = /corridor-|door-(lit|boss)\.webp|foe-(gargoyle|imp|grimoire)-s/;
 const MIME = { '.svg': 'image/svg+xml', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.html': 'text/html', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
@@ -93,7 +94,7 @@ test('v82 清單：檔案都在、不重複，首頁引用的都在必載清單�
 });
 
 for (const [job, gender] of [['builder', '女版'], ['mechanic', '男版'], ['appraiser', '男版']]) {
-  test(`v82 首次載入到可操作長廊 ≤5.2MB（${job} ${gender}），含背景快取；之後離線照常進得去`, { timeout: 180000 }, async t => {
+  test(`v82 首次載入到可操作長廊 ≤5.3MB（${job} ${gender}），含背景快取；之後離線照常進得去`, { timeout: 180000 }, async t => {
     const srv = await serve(t), page = await open(t, srv.base);
     await start(page, job, gender); await controlled(page);
     /* 其餘音效在場面出來後才於背景補，不擋進場，另計；進場前那一批（按鈕、門、揮擊）照算 */
@@ -361,8 +362,8 @@ test('v82 從 v81 直接更新到現在這版：裝到一半缺檔時舊版照�
   await page.reload(); await page.waitForFunction(() => preloadState.done);
   if (await page.locator('#scr-title').isVisible()) await page.click('#btnContinue');
   await ready(page);
-  /* 更新後立刻斷網：只有「點亮後的門」還沒抓過，用同一扇門的平常樣子頂著 */
-  assert.deepEqual(await page.evaluate(() => [GAME_VERSION, S.job, S.hero.lv, S.lit, battleScene.missing.filter(k => !/^door-.*-on$/.test(k)).join()]), [now, 'mechanic', 4, ['pro-01', 'pro-02'], '']);
+  /* 更新後立刻斷網：只有「點亮後的門」還沒抓過，用同一扇門的平常樣子頂著；光影的圖（rl-）沒抓到就是原本的畫面 */
+  assert.deepEqual(await page.evaluate(() => [GAME_VERSION, S.job, S.hero.lv, S.lit, battleScene.missing.filter(k => !/^door-.*-on$|^rl-/.test(k)).join()]), [now, 'mechanic', 4, ['pro-01', 'pro-02'], '']);
   /* v93 大廳改成升降籠：更新完馬上斷網，籠子（含往歇腳間的）照樣畫得出來（回到遊戲的人要用的圖，更新時一起抓好） */
   assert.deepEqual(await page.evaluate(() => ['p93-cage'].filter(k => !battleScene.textures.exists(k))), []);
 });

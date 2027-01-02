@@ -1,5 +1,5 @@
 /* sw.js 裡「程式檔」的兩份清單照 index.html 產生：PRECACHE 的程式檔那一段、fetch「網路優先」的檔名正則。
-     node tools/sw-list.cjs           重寫 sw.js 那兩段，並把所有 ?v= 對齊 CACHE_PREFIX 那一行的版號
+     node tools/sw-list.cjs           重寫 sw.js 那兩段，並把 sw.js 與首頁所有 ?v= 對齊 CACHE_PREFIX 那一行的版號
      node tools/sw-list.cjs --check   只比對，不一樣就列出檔名、回傳失敗
    新增 js／css：寫進 index.html（帶 ?v=；用到才載的寫在 data-lazy）後跑一次。圖、音效、assets/ 底下的檔照舊手動列在 sw.js。 */
 "use strict";
@@ -56,17 +56,29 @@ function problems(sw, files, lazy = lazyFiles()) {
   return out;
 }
 
-module.exports = { codeFiles, lazyFiles, build, problems };
+/* 首頁與遊戲裡顯示的版號也要跟著走：漏改的話，玩家離線會找不到檔、或讀到上一版 */
+function staleVersions(sw, html, game) {
+  const { version } = parts(sw), old = [...new Set([...html.matchAll(/\?v=([\d.]+)/g)].map(m => m[1]))].filter(v => v !== version);
+  const shown = game.match(/GAME_VERSION="([\d.]+)"/)?.[1], out = old.map(v => "index.html 還有舊版號 " + v);
+  if (shown !== version) out.push("js/core/game.js 的 GAME_VERSION 是 " + shown + "，sw.js 是 " + version);
+  return out;
+}
+
+module.exports = { codeFiles, lazyFiles, build, problems, staleVersions };
 
 if (require.main === module) {
+  const home = path.join(ROOT, "index.html"), html = fs.readFileSync(home, "utf8"), game = fs.readFileSync(path.join(ROOT, "js/core/game.js"), "utf8");
   const file = path.join(ROOT, "sw.js"), sw = fs.readFileSync(file, "utf8"), files = codeFiles();
   if (process.argv.includes("--check")) {
-    const bad = problems(sw, files);
+    const bad = [...problems(sw, files), ...staleVersions(sw, html, game)];
     if (bad.length) { console.error("sw.js 清單跟首頁對不上（跑 node tools/sw-list.cjs）：\n  " + bad.join("\n  ")); process.exit(1); }
     console.log("sw.js 清單一致（" + files.length + " 支程式檔）");
   } else {
     const next = build(sw, files);
     if (next !== sw) fs.writeFileSync(file, next);
+    const home2 = sameVersion(html, parts(next).version);
+    if (home2 !== html) { fs.writeFileSync(home, home2); console.log("首頁的版號已對齊"); }
+    for (const s of staleVersions(next, home2, game)) { console.error("要手改：" + s); process.exitCode = 1; }
     console.log((next !== sw ? "已更新 sw.js（" : "sw.js 不用改（") + files.length + " 支程式檔）");
   }
 }
