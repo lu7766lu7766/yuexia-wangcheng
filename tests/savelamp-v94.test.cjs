@@ -54,6 +54,7 @@ test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使�
         const half = (o.w || 100) / 2;
         if ((o.pass === 'ride' || o.pass === 'boat' || (o.pass === 'hole' && o.dir === 'down' && !o.shaft)) && Math.abs(x - o.x) < half + 20) say('壓到開口 ' + o.id);
       }
+      if (!Passage.safeAt(key, x + SAVE_LAMP.stand, saveLampBase(key))) say('倒下後站起來的地方太靠近缺口');
       for (const o of room.things || []) if (o.type === 'door' && Math.abs(x - o.x) < 80) say('壓到門 ' + o.id);
       for (const m of [...(room.mobs || []), ...(room.afterMobs?.mobs || [])]) if (Math.abs(x - m[0]) < 100) say('太靠近怪的出生點 ' + m[0]);
     }
@@ -84,7 +85,7 @@ test('走到燈前自動點亮並存檔；重新整理後在別房倒下回到�
   assert.deepEqual(await castle(page), { savepoint: { kind: 'lamp', zone: 'pro-01', room: 'bridge' }, lamps: ['bridge'] }, '進過解謎房：門口就記住了；前庭的燈還沒點');
   await page.evaluate(() => { window.__toast.length = 0; });
   await shot(page, 'desktop-1-unlit');
-  await walkTo(page, 430);
+  await walkTo(page, 385);
   await page.waitForFunction(() => Castle.world().lamps?.includes('court'));
   assert.deepEqual(await page.evaluate(() => window.__toast), ['已存檔'], '點亮的當下跳出已存檔');
   await shot(page, 'desktop-2-lit');
@@ -236,7 +237,7 @@ test('手機：燈未亮、已亮、倒下、重新開始', { timeout: 120000 },
   const page = await open(t, { viewport: { width: 844, height: 390 }, touch: true });
   await start(page, 'pro-01', 'bridge'); await go(page, 'court');
   await shot(page, 'mobile-1-unlit');
-  await walkTo(page, 430);
+  await walkTo(page, 385);
   await page.waitForFunction(() => Castle.world().lamps?.includes('court'));
   await shot(page, 'mobile-2-lit');
   await die(page);

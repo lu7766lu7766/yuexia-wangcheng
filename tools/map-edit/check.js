@@ -341,7 +341,7 @@ const MapCheck={
   /* 改過之後才出現的問題；改之前就是那樣的不算 */
   changed(now,before){
     const sign=i=>[i.code,i.item?JSON.stringify(i.item.geo):"",i.tag||""].join("|"),all=ctx=>[...this.terrain(ctx),...this.traps(ctx),...this.mobs(ctx),...this.loot(ctx),...this.gates(ctx),
-      ...Things.placed(ctx),...Things.squads(ctx),...Things.stranded(ctx,{flood:this.flood.bind(this),spans:this.spans.bind(this)})];
+      ...Things.placed(ctx),...Things.lamp(ctx,{flood:this.flood.bind(this),spans:this.spans.bind(this)}),...Things.squads(ctx),...Things.stranded(ctx,{flood:this.flood.bind(this),spans:this.spans.bind(this)})];
     const had=new Set(all(before).map(sign));
     let out=all(now).filter(i=>!had.has(sign(i)));
     /* 同一隻怪的同一個毛病只說一次：浮在半空用怪的規則說（比較嚴），缺口壓到怪用缺口的說法（看得出是哪個缺口） */
@@ -496,6 +496,7 @@ const MapCheck={
     if(num(stand?.x)){if((stand.base??GROUND)<GROUND)floats.push({x:stand.x,y:stand.base,label:"獸印石座"});else posts.push({x:stand.x,half:36,label:"獸印石座"})}
     for(const x of this.spawns(key))landings.push({x,y:GROUND,label:"「遊戲開始」",entry:"遊戲開始時站的位置"});
     const zone=Castle.zoneOf(key);
+    const lamp=typeof SAVE_LAMPS!=="undefined"&&num(SAVE_LAMPS[key])?d.savelamp||{x:SAVE_LAMPS[key],y:SAVE_LAMP_BASE[key]??d.lampBase??GROUND}:null; /* d 可能是預覽用的房間 */
     const squad=(set,a)=>list(a).map(m=>({...m,set,label:MOB_NAME[m.kind]||"怪"}));
     return {
       key,width,zone,guard:!!d.arena,
@@ -515,8 +516,8 @@ const MapCheck={
       frames:things.filter(t=>t.type==="field-frame").flatMap(t=>(t.posts||[]).map(x=>({x,top:t.top??0}))),
       exits,holes,landings,
       doors:things.filter(t=>t.type==="door"&&t.to&&num(t.x)).map(t=>({x:t.x,y:t.base??GROUND,label:"往「"+name(t.to)+"」的門"})),
-      lamp:typeof SAVE_LAMPS!=="undefined"&&num(SAVE_LAMPS[key])?SAVE_LAMPS[key]:null,
-      lampY:typeof SAVE_LAMP_BASE!=="undefined"?SAVE_LAMP_BASE[key]??ZONES.rooms[key]?.lampBase:undefined, /* 高層的燈 */
+      lamp:lamp?lamp.x:null,
+      lampY:lamp&&lamp.y!==GROUND?lamp.y:undefined,lampHidden:!!d.solve&&!d.noReset, /* 高層的燈 */
       chests:things.filter(t=>CHEST.test(t.type)&&num(pos(t))).map(t=>({x:pos(t),y:t.base??GROUND})),
       /* 搬得動的東西、固定的怪、擋路的牆（check-things.js 用） */
       placed:typeof MapLocked==="undefined"?[]:things.filter(t=>t.id&&spec(t)&&!TRAP.test(t.type)&&!/^(candle|run-decor|edit-)/.test(t.type)&&num(t.x??t.x1)).map(t=>{

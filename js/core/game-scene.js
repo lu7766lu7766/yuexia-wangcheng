@@ -133,7 +133,7 @@ const BattleScene = typeof Phaser === "undefined" ? null : class BattleScene ext
     /* 手機右側的按鍵蓋住約 240px：分區房間讓鏡頭能多往右帶，走到門口、鑰匙台時露在按鍵外面；padL 同理讓開左下搖桿 */
     this.padL=zroom&&zroom.padL&&!isDesktop()?zroom.padL:0;
     this.padR=zroom?.padR??(zroom&&!zroom.arena&&!zroom.safe&&!isDesktop()?250:0);
-    this.floorTiles=[];this.buildFloor(zroom?Passage.floorArt(this.cfg.zone,gaps,this.worldW):spans);
+    this.floorTiles=[];this.buildFloor(spans);
     if(this.cfg.mode==="quest"){
       this.bgFore = this.add.tileSprite(585, 270, 1290, 540, "__WHITE").setScrollFactor(0).setDepth(20).setAlpha(0.34).setVisible(false);
     }else{

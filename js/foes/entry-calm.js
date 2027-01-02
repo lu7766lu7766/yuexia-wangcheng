@@ -49,7 +49,7 @@ const EntryCalm={
         if(op.to===key&&Number.isFinite(op.toX))add(op.at,op.toX,op.toY??GROUND_Y);
       for(const t of room.things||[])if(t.type==="door"&&Number.isFinite(t.x)&&!Castle.isEdgeReplacedDoor(key,t.id))add(t.id,t.x,t.base??GROUND_Y);
     }
-    if(typeof SAVE_LAMPS!=="undefined"&&SAVE_LAMPS[key]!==undefined)add("lamp",SAVE_LAMPS[key]+SAVE_LAMP.stand,saveLampBase(key));
+    if(typeof SAVE_LAMPS!=="undefined"&&SAVE_LAMPS[key]!==undefined)add("lamp",saveLampX(key)+SAVE_LAMP.stand,saveLampBase(key));
     /* 沒帶入口代號的讀檔、傳送、備援（Zones.data）：沒門的房站左邊 */
     if(!room.entry&&typeof Castle!=="undefined"&&key===Castle.zone(Castle.zoneOf(key))?.start&&!(room.things||[]).some(t=>t.type==="door"))add("start",room.width?120:585);
     return out;

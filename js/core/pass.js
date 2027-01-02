@@ -87,7 +87,7 @@ const PASS_ZONES=[{id:"pro-01",name:"城門",stage:"pro-01",flags:PASS_FLAGS,key
   implied:{solved:["map-2","map-3","map-4","map-5","map-ambush","map-7","map-8","trunk"],chests:["map-c1","map-c2","map-c3"]},rooms:PASS_MAP_ROOMS,main:PASS_MAP_ROOMS.slice(0,9)},
  {id:"pro-04",name:"分揀室",stage:"pro-04",flags:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short","sort-wall"],keys:[],chests:["sort-vent-chest","sort-r1-chest","sort-r2-chest","sort-r3-chest","sort-r4-chest","sort-4-chest"],short:{},
   implied:{solved:["sort-2","sort-3","sort-4","sort-5","sort-ambush","sort-7","sort-8","sort-short"],chests:["sort-vent-chest"]},flagShort:{"sort-short":"trunk"},rooms:PASS_SORT_ROOMS,main:PASS_SORT_ROOMS.slice(0,9)},
- {id:"pro-05",name:"回信室",stage:"pro-05",flags:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short","reply-wall"],keys:[],chests:["reply-c1","reply-c2","reply-c3","reply-r1-chest","reply-r2-chest","reply-r3-chest","reply-r4-chest","reply-4-chest"],short:{},
+ {id:"pro-05",name:"回信室",stage:"pro-05",flags:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short","reply-wall","reply-hatch"],keys:[],chests:["reply-c1","reply-c2","reply-c3","reply-r1-chest","reply-r2-chest","reply-r3-chest","reply-r4-chest","reply-4-chest"],short:{},
   implied:{solved:["reply-2","reply-3","reply-4","reply-5","reply-ambush","reply-7","reply-8","reply-short"],chests:["reply-c1","reply-c2","reply-c3"]},flagShort:{"reply-short":"trunk"},rooms:PASS_REPLY_ROOMS,main:PASS_REPLY_ROOMS.slice(0,9)},
  /* v90 第 1 章。這幾區沒有「點亮」紀錄（stage 不會出現在 lit），有進度就一律帶細節 */
  {id:"ch1",name:"石骨迴廊",stage:"ch1",flags:["nameless"],keys:[],chests:[],short:{},rooms:PASS_CH1_ROOMS,main:PASS_CH1_ROOMS},

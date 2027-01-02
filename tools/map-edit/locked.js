@@ -11,7 +11,7 @@ window.MapLocked=(()=>{
   const WHOLE="整間房的背景或氣氛，沒有單一位置，不能搬。";
   const SCENE="看不見的觸發點，怪可以搬，它不用搬。";
   const LIST=[
-    [EXIT,"door zonedoor gate well cut sign rest-mark sort-vent run-wall map-bridge-teaser c1rift hall-shelf hall-crack fr-crack reply-crack giant-crack grate"],
+    [EXIT,"door zonedoor gate hatch cut sign rest-mark sort-vent run-wall map-bridge-teaser c1rift hall-shelf hall-crack fr-crack reply-crack giant-crack grate"],
     [DOOR,"stone hall-door sort-door map-door reply-door fr-guard-door giant-gate bird-gate field-bone-wall c1-blank-door"],
     [MAIN,"key pedestal c1-blank-key c1-blank-back c1-blank-chest"],
     [ROUTE,"niche hall-mist c1-barrier giant-cliff trial"],
@@ -26,7 +26,7 @@ window.MapLocked=(()=>{
   ];
   const WHY=Object.fromEntries(LIST.flatMap(([why,types])=>types.split(" ").map(type=>[type,why])));
   /* 名字比「機關」清楚一點的 */
-  const NAME={well:"地道口",cut:"地板口",sign:"出口的牌子","rest-mark":"歇腳口",gate:"城門",stone:"石門",grate:"鐵柵",ctl:"把手",pedestal:"石座",bell:"鐘",pool:"水池",crate:"浮箱",niche:"壁龕",
+  const NAME={hatch:"鐵柵的拉桿",cut:"地板口",sign:"出口的牌子","rest-mark":"歇腳口",gate:"城門",stone:"石門",grate:"鐵柵",ctl:"把手",pedestal:"石座",bell:"鐘",pool:"水池",crate:"浮箱",niche:"壁龕",
     "c1-barrier":"石樑","hall-shelf":"信櫃","map-ferry":"渡台","run-wall":"裂牆","bird-post":"鳥架","bird-bell":"喚鳥鈴","field-belt":"輸送帶","field-chute":"包裹口","field-slab":"骨板","field-prop":"撐柱",
     "field-ladder":"書梯","field-shade":"暗道","sort-vent":"通風口",claws:"吊爪","star-ring":"星圖環",span:"吊橋",window:"高窗","map-lever":"把手",c1slot:"石槽",c1stone:"刻字石","giant-spot":"石槽"};
   /* 擋路的牆與斷橋：怪和過關要用的東西不可以搬到另一邊 */

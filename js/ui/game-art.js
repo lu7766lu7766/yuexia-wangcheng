@@ -302,6 +302,23 @@ function stonePit(scene,x1,x2){
   }
   return made;
 }
+/* 坑底的碎石刺：下不去的坑一定有，看到尖的就知道要跳過去（下得去的洞是亮的、寫著去哪裡，見 passage-build.js 的 holeSign） */
+function pitShards(scene,x1,x2,depth){
+  const w=Math.round(x2-x1-16);if(w<30)return null;
+  const key=stoneArt(scene,"stone-shards-"+w,w,46,({ctx,cut})=>{
+    let x=-6,i=Math.round(x1)%7;
+    while(x<w){
+      const b=20+(i*13)%17,h=20+(i*19)%25,tip=x+b*(.35+.3*((i*7)%5)/5);i++;
+      ctx.save();ctx.beginPath();ctx.moveTo(x,46);ctx.lineTo(tip,46-h);ctx.lineTo(x+b,46);ctx.closePath();ctx.clip();
+      cut(540+(i*61)%500,50,b*3,h*3,x,46-h,b,h);
+      const g=ctx.createLinearGradient(0,46-h,0,46);g.addColorStop(0,"rgba(8,11,26,.3)");g.addColorStop(1,"rgba(2,3,9,.92)");ctx.fillStyle=g;ctx.fillRect(x,46-h,b,h);
+      ctx.fillStyle="rgba(2,3,9,.5)";ctx.beginPath();ctx.moveTo(tip,46-h);ctx.lineTo(x+b,46);ctx.lineTo(x+b*.55,46);ctx.closePath();ctx.fill();ctx.restore(); /* 背光的那一面 */
+      ctx.strokeStyle="rgba(176,198,244,.55)";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x+1,45);ctx.lineTo(tip,46-h);ctx.stroke(); /* 一線月光 */
+      x+=b*.72;
+    }
+  });
+  return stoneImage(scene,key,x1+8,GROUND_Y+24).setDepth(depth);
+}
 /* 斷橋端的短石柱 */
 function stonePillarStub(scene,cx,top,h){
   const key=stoneArt(scene,"stone-stub-"+h,16,h,({cut,fill,fade})=>{

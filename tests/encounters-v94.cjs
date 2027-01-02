@@ -163,9 +163,13 @@ test('第二波搬上石台（地圖編輯器）：在那座台上出生、走�
       part = name;
       for (let i = 0; i < n; i++) { v91.put(x, y); v91.tick(); if (m.x < ledge.x1 || m.x > ledge.x2 || Math.abs(m.body.bottom - ledge.top) > 5) off.push([name, i, Math.round(m.x), Math.round(m.body.bottom)]); }
     }
+    /* 發怒後的震地、腳下光圈也在台上那一層：台上的人會中，底下的人不會 */
+    const quake = (x, y) => { let hurt = 0; s.hurtHero = () => { hurt++; }; const e = m.elite; e.act = { quake: true, stage: 'wind', age: 0, dir: 1 }; for (let i = 0; i < 90 && e.act?.quake && e.act.stage === 'wind'; i++) { v91.put(x, y); v91.tick(); } e.act = null; return hurt; };
+    const ring = Math.round(m.elite.ring.y), shake = [quake(mid, GROUND_Y), quake(mid, ledge.top)];
     s.hurtHero = real; v91.wake();
-    return { off: off.slice(0, 4), hits };
+    return { off: off.slice(0, 4), hits, ring, shake };
   }, ledge);
+  assert.equal(r.ring, ledge.top + 3, '光圈在腳下'); assert.ok(r.shake[0] === 0 && r.shake[1] > 0, '震地只打台上的人 ' + r.shake);
   assert.deepEqual(r.off, [], '不掉下去、不走出台子'); assert.equal(r.hits.low, 0, '台上的揮砍打不到底下的人'); assert.ok(r.hits.high > 0, '台上的人會被打到 ' + JSON.stringify(r.hits));
   await clearMobs(page);
   await page.waitForFunction(() => zoneWorld('pro-01').solved.includes('engine2-fight'), null, { timeout: 8000 });

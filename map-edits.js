@@ -14,6 +14,7 @@
      寶箱、道具、擺設、陷阱、人、牌子（thing）：用代號 id 認。守衛房以外都能搬；哪些能搬見 THINGS 與 js/fields/edit-movable.js。原有的改位置（陷阱另可改寬度、節奏；沒有跟主線連動的
        跑圖房寶箱可改內容）；新增的代號用 edit- 開頭。新寶箱 edit-chest-…、道具 edit-item-… 的代號全城不重複，
        打開、撿過就用代號記在存檔裡。裡面能放什麼寫在 js/fields/edit-loot-rules.js。
+     存檔燈（lamp）：每間最多一盞，只能搬。at 是原本的位置，y 是燈座的高度。
        鐵柵 edit-gate 只立在地面；拉桿 edit-lever、壓板 edit-plate 用 gate 指同一間新增的鐵柵代號（js/fields/edit-gate.js）。
    指紋跟現在的房間不同（程式後來改過那間）時，找不到原本那一項就跳過那一項，不會亂猜。 */
 /* MAP_EDITS:START */
@@ -25,9 +26,9 @@ const MapEdits={
   NEAR:24,              /* 指紋不同時，位置差多少以內算同一個 */
   WALL:{half:26,w:51},  /* 一道牆：擋人的半寬、圖寬 */
   FLOOR:-2000,          /* 不知道是哪一間時（伺服器端），高度最低收到這裡 */
-  OPS:{wall:["add"],step:["add","move","delete"],gap:["add","move","delete"],mob:["add","move","delete"],wave:["add","move"],thing:["add","move","hide"]},
+  OPS:{wall:["add"],step:["add","move","delete"],gap:["add","move","delete"],mob:["add","move","delete"],wave:["add","move"],thing:["add","move","hide"],lamp:["move"]},
   OP_NAME:{add:"新增",move:"搬動",delete:"刪掉",hide:"隱藏"},
-  KIND_NAME:{wall:"牆",step:"石台",gap:"缺口",mob:"怪",wave:"出現區",thing:"東西"},
+  KIND_NAME:{wall:"牆",step:"石台",gap:"缺口",mob:"怪",wave:"出現區",thing:"東西",lamp:"存檔燈"},
   MOBS:["skeleton","grimoire","gargoyle","imp","boneguard","rollbug","merman","raven","hound","archer","spider","ghost","mimic","clockwork","inkslime","quill","snakehead","rubble","portrait"],
   /* 可以搬的東西：名字是「高度寫在哪個欄位」。寶箱只能搬位置，內容和代號不能改 */
   THINGS:{"run-cache":"base",chest:"base","run-reward":"base","edit-chest":"base","edit-item":"base","edit-gate":"base","edit-lever":"base","edit-plate":"base",candle:"y","run-decor":"y","run-spikes":"top","run-crumble":"top","run-mover":"top","run-blade":"floor","run-lamp":"y"},
@@ -186,7 +187,7 @@ const MapEdits={
     if(!(field in o)){
       o[field]={had:Object.prototype.hasOwnProperty.call(room,field),value:room[field]};
       if(Array.isArray(room[field]))room[field]=[...room[field]];
-      else if(room[field]===undefined&&field!=="pier")room[field]=[];
+      else if(room[field]===undefined&&field!=="pier"&&field!=="savelamp")room[field]=[];
     }
     return room[field];
   },
@@ -202,7 +203,7 @@ const MapEdits={
   original(room){
     const o=this._orig.get(room)||{},raw=f=>f in o?o[f].value:room[f],was=f=>raw(f)||[];
     return {steps:was("steps"),platforms:was("platforms"),gaps:was("gaps"),things:was("things"),foes:was("foes"),
-      mobs:raw("mobs"),afterMobs:raw("afterMobs"),ambush:raw("ambush"),wave2:raw("wave2")};
+      savelamp:raw("savelamp"),mobs:raw("mobs"),afterMobs:raw("afterMobs"),ambush:raw("ambush"),wave2:raw("wave2")};
   },
   /* 畫面上現在的那一座石台或缺口 cur 要變成 next（null＝刪掉）：併進原有的那一項，at 永遠是原本的樣子 */
   reshape(edits,kind,cur,next){
@@ -254,7 +255,7 @@ const MapEdits={
     const box=v=>v!==null&&typeof v==="object"&&!Array.isArray(v),nums=(o,keys)=>box(o)&&keys.every(k=>Number.isFinite(o[k])),text=v=>typeof v==="string"&&v!=="";
     if(!box(e))return false;
     if(!Object.hasOwn(this.OPS,e.kind)||!this.OPS[e.kind].includes(e.op))return true;
-    const spot={wall:["x","top"],step:["x1","x2","top"],gap:["from","to"],wave:["x1","x2"],mob:["x"],thing:["x","y"]}[e.kind];
+    const spot={wall:["x","top"],step:["x1","x2","top"],gap:["from","to"],wave:["x1","x2"],mob:["x"],thing:["x","y"],lamp:["x","y"]}[e.kind];
     if(e.op!=="delete"&&e.op!=="hide"&&!nums(e.to,spot))return false;
     if(e.op!=="add"&&!nums(e.at,spot))return false;
     if(e.kind==="wall")return text(e.id);
@@ -276,6 +277,10 @@ const MapEdits={
       this._touch(room,"things").push({type:"edit-wall",id:e.id,x:e.to.x,top:e.to.top,art:e.to.art});
       this._touch(room,"pier");room.pier=true; /* 石牆的圖要跟著房間先載好 */
       return "";
+    }
+    if(e.kind==="lamp"){ /* 位置由 savelamp.js 的 saveLampX／saveLampBase 讀 */
+      if(room.arena)return "守衛房沒有存檔燈";
+      this._touch(room,"savelamp");room.savelamp={x:e.to.x,y:e.to.y};return "";
     }
     if(e.kind==="mob"||e.kind==="thing"||e.kind==="wave")return this._thing(room,e);
     const gap=e.kind==="gap",fields=gap?["gaps"]:["steps","platforms"];
@@ -436,6 +441,10 @@ const MapEdits={
         const fields=e.kind==="wave"?["op","kind","wave","to",...(e.op==="move"?["at"]:own(e,"off")?["off"]:[])]:e.kind==="thing"?{add:["op","kind","id","to"],move:["op","kind","id","type","at","to"],hide:["op","kind","id","type","at"]}[e.op]
           :{add:{wall:["op","kind","id","to"],mob:["op","kind",own(e,"set")?"set":"wave","to",...(own(e,"off")?["off"]:[])]}[e.kind]||["op","kind","to"],move:["op","kind","at","to"],delete:["op","kind","at"]}[e.op];
         if(!only(e,fields)){errs.push(what+"：資料多了或少了東西");return}
+        if(e.kind==="lamp"){
+          if(!spot(e.at)||!spot(e.to)||ids.has("lamp"))errs.push(what+"：存檔燈的位置不合理，或搬了兩次");
+          ids.add("lamp");return;
+        }
         if(e.kind==="wave"){
           if(!WAVE(e.wave)||!waveRange(e.to)||e.op==="move"&&!waveRange(e.at)||own(e,"off")&&e.off!==true)errs.push(what+"：出現區的位置不合理");
           return;

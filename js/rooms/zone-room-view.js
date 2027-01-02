@@ -37,7 +37,7 @@ if(typeof ZoneRoom!=="undefined")Object.assign(ZoneRoom.prototype,{
       this._bgImg=s.add.rectangle((d.width+s.padR-s.padL)/2,270,Math.max(1290,d.width+s.padL+s.padR+400),560,0x16192e,1).setDepth(1.2);
       if(d.smallMap)this._bgImg.setScrollFactor(1,0);
     }
-    for(const {from,to} of d.gaps||[])for(const im of stonePit(s,from,to))im.setDepth(2.2);
+    for(const {from,to} of d.gaps||[]){for(const im of stonePit(s,from,to))im.setDepth(2.2);pitShards(s,from,to,2.27)}
   },
   plate(x,y,text){
     const t=this.s.add.text(x,y,text,{fontFamily:FLOAT_FONT,fontSize:"19px",fontStyle:"bold",color:"#fff4d6",stroke:"#120a1c",strokeThickness:5,padding:{top:2,bottom:2}}).setOrigin(.5).setDepth(9.2);

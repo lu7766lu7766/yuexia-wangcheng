@@ -31,13 +31,11 @@ async function open(t, { job = 'builder', on = true } = {}) {
 const inRoom = (page, key) => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy, key, { timeout: 30000 });
 const inRest = page => page.waitForFunction(() => battleScene?.quest?.key === 'court-rest' && !battleScene.quest.busy && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 });
 const forms = page => page.evaluate(() => Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f))));
-/* v97 前庭的歇腳口是井：走過去不會掉，在口子上跳一下才落進去 */
+/* 前庭的歇腳口是地板缺口：走過去就掉下去 */
 async function fallToRest(page) {
   await page.evaluate(() => T.put(1640));
   await page.waitForFunction(() => !battleScene.quest.busy && battleScene.hero.body.blocked.down); /* 剛進房站穩了才按，不然按鍵會被吃掉 */
-  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.x > 1745); await page.keyboard.up('ArrowRight');
-  await page.waitForFunction(() => battleScene.hero.body.blocked.down && Math.abs(battleScene.hero.body.velocity.x) < 5);
-  await page.keyboard.press('Space', { delay: 120 }); await inRest(page);
+  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene?.quest?.key === 'court-rest', null, { timeout: 15000 }); await page.keyboard.up('ArrowRight'); await inRest(page);
 }
 /* v96 解謎房一進門就記住復活點；這幾條驗的是「還沒有存檔點」的規則，先拿掉 */
 async function start(page) { await page.evaluate(() => startQuest('pro-01')); await inRoom(page, 'bridge'); await page.evaluate(() => { const w = Castle.world(); delete w.savepoint; delete w.lamps; syncClass(); }); }

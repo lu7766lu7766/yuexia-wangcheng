@@ -2,7 +2,7 @@
    只看 MapCheck.context 整理好的資料，不碰畫面。由 check.js 的 changed() 呼叫；改之前就有的不算。 */
 (function(root){
 "use strict";
-const GROUND=470,HERO=21,EXIT_NEAR=110,HOME=260,LEVEL=200;
+const GROUND=470,HERO=21,EXIT_NEAR=110,HOME=260,LEVEL=200,STAND=40; /* STAND 跟 SAVE_LAMP.stand 一樣 */
 const issue=(ctx,level,code,text,x,y,extra)=>({level,code,room:ctx.key,text:text+"（x="+Math.round(x)+"）。",x,top:y-70,box:{x1:x-30,x2:x+30,top:y-70,bottom:y},...extra});
 const MapThingRules={
   /* 東西放的地方：出房、壓住落點、出口、往下的通路、存檔燈；跟別的東西擠在一起只提醒 */
@@ -26,6 +26,32 @@ const MapThingRules={
     }
     return out;
   },
+  /* 存檔燈：人倒下後站在燈的右邊（STAND），那裡也要站得住、不壓出口和要按的東西。flood、spans 借 check.js 的 */
+  lamp(ctx,{flood,spans}){
+    const x=ctx.lamp,y=ctx.lampY??GROUND,out=[];
+    if(!Number.isFinite(x))return out;
+    const add=(level,code,text)=>out.push(issue(ctx,level,code,"存檔燈"+text,x,y,{tag:[x,y].join(",")})),level=v=>Math.abs(v-y)<40;
+    const ground=spans(ctx.gaps||[],ctx.width),fixed=(ctx.steps||[]).filter(p=>!p.locked),all=[...ground,...fixed,...(ctx.bridges||[])],still=[...ground,...fixed,...(ctx.supports||[])];
+    const on=(s,at)=>Math.abs(s.top-y)<4&&at>=s.x1&&at<=s.x2;
+    if(x<20||x+STAND>ctx.width-20)add("red","lamp-outside","太靠近房間邊緣，倒下後站不進來");
+    else if(![x,x+STAND].every(at=>still.some(s=>on(s,at))))add("red","lamp-float","或它右邊那一格底下沒有東西可以站");
+    const hole=(ctx.holes||[]).find(h=>h.dir==="down"&&y>=GROUND-4&&x+STAND+8>h.from&&x-8<h.to);
+    if(hole)add("red","lamp-hole","蓋住了"+hole.label);
+    const exit=(ctx.exits||[]).find(e=>level(e.y)&&(e.dir==="left"?x<60:x+STAND>ctx.width-30));
+    if(exit)add("red","lamp-exit","壓在"+exit.label+"上");
+    const door=(ctx.doors||[]).find(d=>level(d.y)&&Math.abs(d.x-x)<70);
+    if(door)add("red","lamp-door","擋住"+door.label);
+    const near=!ctx.lampHidden&&(ctx.placed||[]).find(t=>t.press&&level(t.y)&&Math.abs(t.x-x)<36);
+    if(near)add("red","lamp-thing","和"+near.label+"擠在一起");
+    const wall=(ctx.barriers||[]).find(w=>Math.abs(w.x-x)<60||Math.abs(w.x-x-STAND)<30);
+    if(wall)add("red","lamp-wall","擠在"+wall.label+"上");
+    if(y<GROUND-4){
+      const entries=[...(ctx.landings||[]),...(ctx.exits||[])].filter(e=>e.y<GROUND-4);
+      const got=flood(all,[...ground,...all.filter(s=>entries.some(e=>Math.abs(s.top-e.y)<4&&e.x>=s.x1-20&&e.x<=s.x2+20))],1);
+      if(![...got].some(s=>on(s,x)))add("red","lamp-stranded","放在跳不上去的石台上，走不到");
+    }
+    return out;
+  },
   /* 伏擊的怪遊戲不會自動挪開：離出入口太近要先講 */
   squads(ctx){
     return (ctx.squads||[]).filter(m=>m.set!=="mobs"&&m.set!=="after").flatMap(m=>{
@@ -40,6 +66,9 @@ const MapThingRules={
       const was=(before.squads||[]).find(o=>o.set===m.set&&o.i===m.i),wall=was&&m.set!=="mobs"&&between(was.x,m.x);
       if(wall)out.push(issue(now,"red","squad-crossed",m.label+"被"+wall.label+"隔在另一邊，打不到牠，門就不會開",m.x,m.top??GROUND,{tag:[m.set,m.i].join(",")}));
     }
+    /* 燈搬到門或斷橋的另一邊：倒下後會從還沒打開的那一頭站起來 */
+    const wall=Number.isFinite(now.lamp)&&Number.isFinite(before.lamp)&&between(before.lamp,now.lamp);
+    if(wall)out.push(issue(now,"red","lamp-crossed","存檔燈被搬到"+wall.label+"的另一邊，倒下後會從那裡站起來",now.lamp,now.lampY??GROUND,{tag:"lamp"}));
     for(const t of now.placed||[]){
       const was=(before.placed||[]).find(o=>o.id===t.id),from=was?.reach||[was?.x],ends=t.reach||[t.x];
       /* 過關要用的連觸發線一起看：線在石樑後面，伏擊就叫不出來 */

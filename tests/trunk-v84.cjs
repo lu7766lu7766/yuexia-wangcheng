@@ -77,19 +77,12 @@ async function passThrough(page, op) {
       await page.waitForFunction(id => !Passage.why(battleScene.quest, Castle.openings(battleScene.quest.key).find(x => x.id === id)), op.id, { timeout: 8000 });
     }
   }
-  const well = await openWell(page, op.id);
-  if (well !== null) { await put(page, well - 110, 470); await page.waitForTimeout(350); await hopIn(page, well, op.to); return; }
   if (op.pass === 'hole' && op.dir === 'up') {
     assert.ok(info.step, '頂口下面要有台面');
     await page.waitForFunction(() => battleScene.quest.passage.steps.every(s => !s.on || s.zone.body.enable));
     await put(page, Math.max(info.step.x1 + 30, Math.min(info.step.x2 - 30, info.x)), info.step.top); await page.waitForTimeout(350);
     await page.keyboard.down('Space');
     try { await inRoom(page, op.to); } finally { await page.keyboard.up('Space'); }
-    return;
-  }
-  if (op.id === 'water') { /* v93 井口：走過去不會掉，站到井上原地跳 */
-    await put(page, info.x, info.y); await page.waitForTimeout(350);
-    await press(page, 'Space', 200); await inRoom(page, op.to);
     return;
   }
   /* 從同一高度的安全落點走向開口，避免試裂口房缺口時先踩到東翼升降籠；高處的升降籠要從撐得住人的那一側走 */
@@ -107,18 +100,7 @@ async function passThrough(page, op) {
   if (op.pass === 'ride') await settle(page, info.x);
   await inRoom(page, op.to);
 }
-/* v97 常開的井（歇腳口、回信室捷徑）：走路經過不會掉，從旁邊起跳才落得進去。回傳井口 x；不是這種井回傳 null */
-const openWell = (page, id) => run(page, id => { const t = battleScene.quest.things?.find(t => t.def.type === 'well' && t.def.op === id && t.def.open); return t ? t.def.x : null; }, id);
-async function hopIn(page, x, to) {
-  const d = Math.sign(x - (await where(page)).x) || 1, arrow = d > 0 ? 'ArrowRight' : 'ArrowLeft';
-  await page.keyboard.down(arrow); await page.keyboard.down('Space');
-  try {
-    await page.waitForFunction(([x, d]) => (battleScene.hero.x - x) * d >= -20, [x, d], { polling: 'raf', timeout: 5000 });
-    await page.keyboard.up(arrow);
-    await inRoom(page, to);
-  } finally { await page.keyboard.up(arrow); await page.keyboard.up('Space'); }
-}
-/* 照遊戲裡的操作走一個開口：左右邊緣按方向鍵走出去；缺口跳上去或落下、升降籠踩上去；井口按上掀蓋再跳；門、梯子、舊升降台站到跟前按上 */
+/* 照遊戲裡的操作走一個開口：左右邊緣按方向鍵走出去；缺口跳上去或落下、升降籠踩上去；門、梯子、舊升降台站到跟前按上 */
 async function take(page, from, op) {
   await jump(page, from);
   const vertical = op.dir === 'up' || op.dir === 'down';
@@ -186,10 +168,6 @@ async function take(page, from, op) {
       await page.keyboard.down('ArrowUp');
       try { await page.waitForFunction(k => battleScene?.quest?.key === k, op.to, { timeout: 15000 }); } finally { await page.keyboard.up('ArrowUp'); }
       if (await run(page, () => battleScene.form === '蝙蝠')) await press(page, 'Digit2');
-    }
-    if (spot.type === 'well') {
-      await page.waitForTimeout(500);
-      if ((await where(page)).room === from) await press(page, 'Space', 200);
     }
     await inRoom(page, op.to);
   }
@@ -265,7 +243,6 @@ const walker = page => ({
   },
   /* 按上進門／樓梯／升降台 */
   async up(to) { await page.waitForTimeout(200); await press(page, 'ArrowUp'); try { await inRoom(page, to); } catch (e) { throw new Error('按上沒到 ' + to + ' ' + JSON.stringify(await where(page))); } await page.waitForTimeout(350); },
-  async well(to) { await press(page, 'ArrowUp'); await page.waitForTimeout(500); if ((await where(page)).room === 'court') await press(page, 'Space', 200); await inRoom(page, to); await page.waitForTimeout(350); },
   /* v93 升降籠：走到籠子中間停住就載走（不做放鍵後的往回修正，那會按到下一房） */
   async board(x, to) {
     const at = await where(page), arrow = x > at.x ? 'ArrowRight' : 'ArrowLeft';
@@ -295,7 +272,6 @@ const walker = page => ({
   /* v95 地板缺口：朝它走過去就掉下去 */
   async drop(to) {
     const op = await run(page, to => { const o = Castle.openings(battleScene.quest.key).find(o => o.to === to && o.pass === 'hole'); return { id: o.id, x: o.x }; }, to);
-    if (await openWell(page, op.id) !== null) { await this.walk(op.x + ((await where(page)).x < op.x ? -110 : 110)); await hopIn(page, op.x, to); await page.waitForTimeout(300); return; }
     await this.exit(op.x > (await where(page)).x ? 'ArrowRight' : 'ArrowLeft', to);
   },
   /* v95 歇腳間、試煉場的三階石台：跳回上面那間 */
@@ -361,39 +337,38 @@ for (const job of JOBS) test('v84 走遍一圈：' + job + ' 不變身、不二�
   const go = async (fn, ...a) => { await w[fn](...a); await run(page, () => { battleScene.invulnUntil = 1e12; }); await mark(); };
   /* 雲渡口 → 吊橋 → 前庭 → 歇腳間來回 */
   await go('exit', 'ArrowRight', 'bridge'); await go('exit', 'ArrowRight', 'rampart'); await go('course', RAMPART, 'court', true);
-  /* v97 前庭的歇腳口是井：走路經過不會掉，起跳才落進歇腳間 */
-  await go('drop', 'court-rest'); await go('climb', 'court');
+  /* v98.4 前庭的水道口、歇腳口都是地板缺口：要過去就跳，走過去就掉 */
+  await go('vault', 440, 650); await go('drop', 'court-rest'); await go('climb', 'court');
   /* 跑圖房尾端跳上支線房 */
   const climb = async (room, to) => { /* 剛掉下來可能停在最高石台上：先往右走下石台到地面，再回到最低一階左邊 */
     await go('walk', SIDE[room][1][0] + 140); await go('height', 470); await go('walk', SIDE[room][0][0] - 60); for (const [x, y] of SIDE[room]) await go('leap', x, y); await go('jumpUp', to); };
   const waterTop = async () => { await go('walk', 590); await go('leap', 670, 375); await go('leap', 780, 285); };
   /* 地下水道：井口下去 → 墓道 → 支線浮箱間（走回頭掉回墓道、再跳上去） → 解開的那頭掉進雙水池 → 石台上歇腳間 */
-  await go('walk', 545); await go('well', 'water1'); await go('exit', 'ArrowRight', 'catacomb');
+  await go('drop', 'water1'); await go('exit', 'ArrowRight', 'catacomb');
   await go('course', CATACOMB, 'water3', true); await go('exit', 'ArrowLeft', 'catacomb');
   await climb('catacomb', 'water2'); await go('exit', 'ArrowLeft', 'catacomb');
   await climb('catacomb', 'water2'); await waterTop(); await go('exit', 'ArrowRight', 'water3');
   await go('walk', 1150); await go('leap', 1200, 360); await go('leap', 1400, 250); await go('leap', 1280, 140); await go('jumpUp', 'court-rest'); await go('climb', 'court');
-  await go('walk', 545); await go('well', 'water1');
+  await go('drop', 'water1');
   await go('walk', 700); await go('height', 470); await go('walk', 320); await go('leap', 200, 360); await go('leap', 170, 250); await go('leap', 270, 140); await go('jumpUp', 'court');
   /* 城樓：三階石台跳進頂口 → 屋脊 → 雙鏡間兩頭 → 望塔地板口掉回前庭 */
   const toTower = async () => { await go('walk', 1150); await go('leap', 1240, 360); await go('leap', 1380, 250); await go('leap', 1325, 140); await go('jumpUp', 'tower1'); };
-  await toTower();
+  await go('vault', 440, 650); await toTower();
   await go('exit', 'ArrowRight', 'rooftops'); await go('course', ROOFTOPS, 'tower3', true); await go('exit', 'ArrowLeft', 'rooftops');
   await climb('rooftops', 'tower2'); await go('exit', 'ArrowLeft', 'rooftops');
   await climb('rooftops', 'tower2'); await go('exit', 'ArrowRight', 'tower3'); await go('exit', 'ArrowRight', 'court');
-  await go('walk', 1640); /* v97 走過歇腳口的井不會掉 */
   await toTower(); await go('exit', 'ArrowLeft', 'court'); /* 地板缺口落回前庭 */
   /* 鐘樓：左邊石台跳上去 → 大鐘機房 → 回聲橋 → 支線雙升降台兩頭 → 回聲橋地板口掉回前庭 */
   const toBelfry = async () => { await go('walk', 420); await go('leap', 330, 360); await go('leap', 200, 250); await go('leap', 190, 140); await go('jumpUp', 'belfry1'); };
   const liftUp = async () => { await go('walk', 384); await go('height', 295); await go('walk', 425); await go('leap', 660, 212); };
-  await toBelfry();
+  await go('vault', 650, 440); await toBelfry();
   await go('walk', 588); await go('height', 285); await go('exit', 'ArrowRight', 'clockhall'); await go('course', CLOCKHALL, 'belfry3', true);
   await go('exit', 'ArrowLeft', 'clockhall');
   await climb('clockhall', 'belfry2'); await go('exit', 'ArrowLeft', 'clockhall');
   await climb('clockhall', 'belfry2'); await liftUp(); await go('exit', 'ArrowRight', 'belfry3');
   await go('exit', 'ArrowRight', 'court'); await go('walk', 640); await go('leap', 420, 470); /* 貼著井口起跳，跳過井口 */
   await toBelfry(); await go('exit', 'ArrowLeft', 'court');
-  await go('walk', 1880); /* 往側廊前經過歇腳口 */
+  await go('vault', 440, 650); await go('vault', 1655, 1865); /* 往側廊要跳過兩個地板口 */
   /* 內門機房 → 守衛廳 → 主幹 */
   await go('exit', 'ArrowRight', 'engine1'); /* v93 機房解完：前庭右邊的側廊 */ await go('exit', 'ArrowRight', 'engine2'); await go('exit', 'ArrowRight', 'engine3');
   await go('walk', 1100); await go('up', 'square');
@@ -601,27 +576,12 @@ test('v84 預抓過的分區圖被釋放以後，下次靠近還會再抓', { ti
   await page.waitForFunction(() => Castle.roomTextures('square').every(([k]) => battleScene.textures.exists(k)), null, { timeout: 30000 });
 });
 
-test('v84 井口：井口範圍內原地跳就落得進去；中間幾幀沒跑到也算；走過去不會掉', { timeout: 120000 }, async t => {
+test('v98.4 前庭水道口：鐵柵關著踩得過去、拉桿扳一次就打開、打開後跳得過去、走過去就掉下去', { timeout: 120000 }, async t => {
   const page = await open(t); await openAll(page);
-  const x = await (async () => { await jump(page, 'court', 'toBridge'); return run(page, () => battleScene.quest.things.find(t => t.def?.type === 'well').x); })();
-  for (const off of [-50, 50]) { /* v93 落井看的是井口本身（寬 150），整個人要在井口上方 */
-    await jump(page, 'court', 'toBridge'); await put(page, x + off, 470); await page.waitForTimeout(300);
-    assert.notEqual(await run(page, () => battleScene.quest.near()?.def?.type), 'well', off + '：蓋子開了就沒有可以按的東西');
-    await press(page, 'Space', 200); await inRoom(page, 'water1');
-  }
-  /* 走過去不會掉 */
-  await jump(page, 'court', 'toBridge'); await put(page, x - 100, 470);
-  await press(page, 'ArrowRight', 900);
-  assert.equal((await where(page)).room, 'court');
-  /* 畫面卡頓：只看到「在空中」和「已經落地」兩幀 */
-  await put(page, x, 470); await page.waitForTimeout(300);
-  await run(page, () => {
-    const s = battleScene, well = s.quest.things.find(t => t.def?.type === 'well'), b = s.hero.body, real = { bottom: b.bottom };
-    s.scene.pause();
-    b.blocked.down = false; b.y -= 90; b.velocity.y = -200; well.update();
-    b.y += 90; b.blocked.down = true; b.velocity.y = 0; well.update();
-    s.scene.resume();
-    return real;
-  });
-  await inRoom(page, 'water1');
+  await run(page, () => { const w = zoneWorld('pro-01'); w.solved = ['bridge']; S.lit = []; save(true); battleScene.invulnUntil = 1e12; });
+  await jump(page, 'court', 'toBridge'); const w = walker(page), lever = await run(page, () => battleScene.quest.thing('water').x);
+  await w.walk(lever); assert.equal((await where(page)).room, 'court', '鐵柵關著，踩得過去');
+  await press(page, 'ArrowUp'); await page.waitForFunction(() => zoneWorld('pro-01').solved.includes('well-open') && !battleScene.quest.passage.holes.find(h => h.op.id === 'water').shut);
+  await w.vault(650, 440); await w.vault(440, 650);
+  await w.drop('water1'); await page.waitForTimeout(600); assert.equal((await where(page)).room, 'water1');
 });

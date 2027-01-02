@@ -203,7 +203,8 @@ const FOE_SCENE={
         this.hurtHero(this.foeDmg(m.elite?.dmg||d.dmg),m.x);
       }
       const left=(a.end-x)*a.dir,wall=a.dir>0?m.body.blocked.right:m.body.blocked.left;
-      if(left>2&&!wall&&m.body.bottom<=GROUND_Y+19){
+      a.still=Math.abs(x-from)<.5?(a.still||0)+dt:0; /* 被缺口或東西擋住、衝不過去：停一下就收招，不會一直卡在衝刺 */
+      if(left>2&&!wall&&a.still<120&&m.body.bottom<=GROUND_Y+19){
         m.setVelocityX(a.dir*Math.min(d.rush*slow,left*1000/dt));
         return;
       }

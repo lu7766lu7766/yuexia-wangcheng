@@ -1,9 +1,9 @@
-/* v97 回信室回程捷徑：藏書高塔入口旁的井，走過不會掉，跳起來才落到上層迴廊；從下面跳不回去。 */
+/* v97 回信室回程捷徑：藏書高塔入口旁的地板口。鐵柵關著踩得過去，扳開拉桿才掉得到上層迴廊；從下面跳不回去。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = path.join(__dirname, '..'), SHOTS = process.env.SHOTS;
 
-test('藏書高塔的井：走過不掉、跳進去回上層迴廊、下面跳不回去', { timeout: 120000 }, async t => {
+test('藏書高塔的地板口：關著踩得過去、扳開拉桿掉回上層迴廊、下面跳不回去', { timeout: 120000 }, async t => {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block' });
@@ -29,13 +29,15 @@ test('藏書高塔的井：走過不掉、跳進去回上層迴廊、下面跳�
     await page.waitForFunction(([x, dir]) => (battleScene.hero.x - x) * dir >= 0, [x, dir], { polling: 'raf', timeout: 15000 });
     await page.keyboard.up(key);
   };
-  await walk(420); await walk(80);
-  assert.deepEqual(await where(), ['reply-r1', 470], '走路經過井口不會掉');
-  await walk(110);
-  await page.keyboard.down('ArrowRight'); await page.keyboard.down('Space');
-  await page.waitForFunction(() => battleScene.hero.x > 175, null, { polling: 'raf', timeout: 5000 });
-  await page.keyboard.up('ArrowRight');
-  await ready('trunk-upper'); await page.keyboard.up('Space');
+  await walk(620); await page.waitForTimeout(200);
+  assert.deepEqual(await where(), ['reply-r1', 470], '鐵柵關著，踩得過去');
+  if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'shortcut-shut.png') }); }
+  await page.keyboard.press('ArrowUp', { delay: 90 });
+  await page.waitForFunction(() => zoneWorld('pro-05').solved.includes('reply-hatch') && !battleScene.quest.passage.holes.find(h => h.op.id === 'short-trunk').shut, null, { timeout: 8000 });
+  if (SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: path.join(SHOTS, 'shortcut-open.png') }); }
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => battleScene?.quest?.key === 'trunk-upper', null, { polling: 'raf', timeout: 8000 }); await page.keyboard.up('ArrowLeft');
+  await ready('trunk-upper');
   assert.deepEqual(await where(), ['trunk-upper', 470]);
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'shortcut-arrive.png') }); }
   await page.keyboard.down('Space'); await page.waitForTimeout(700); await page.keyboard.up('Space');

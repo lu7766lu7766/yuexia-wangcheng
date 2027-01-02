@@ -24,7 +24,7 @@ const ELITE_SCENE={
     const n=Math.max(1,Math.min(dmg,Math.ceil(max*R.ult)-e.ult.sum));e.ult.sum+=n;return n;
   },
   rageAt(){return ELITE_RAGE.at[this.diffRoom?.().id]||ELITE_RAGE.at.normal},
-  eliteFloor(m){return m.more?.floor??GROUND_Y},
+  eliteFloor(m){return m.more?.floor??FoeLedge.floor(m)},
   /* 頭頂的高度：血條和名字都排在這上面 */
   eliteTop(m){return m.y-(m.getData("barDY")??m.elite.half)},
   eliteBar(m){

@@ -126,31 +126,23 @@ for (const job of JOBS) test(`第 2 對 前庭↔城樓（${job}，1 級沒裝�
   at = await where(page); assert.ok([140, 250, 360, 470].includes(at.y), '落點 ' + at.y); await stays(page, 'court');
 });
 
-test('第 3 對 前庭↔水道：蓋著跳不下去；掀開後走過和從高台走下都不會掉，從地面跳起才落井；水道三階跳回來', { timeout: 240000 }, async t => {
+test('第 3 對 前庭↔水道：鐵柵關著掉不下去；扳開拉桿後走過去就掉、跳得過去；水道三階跳回來', { timeout: 240000 }, async t => {
   const page = await open(t);
   await solve(page, ['bridge']);
   await enter(page, 'court', 'toBridge');
   await walk(page, 545);
   await page.keyboard.down('Space'); await page.waitForTimeout(300); await page.keyboard.up('Space'); await page.waitForTimeout(900);
-  let at = await where(page); assert.equal(at.room, 'court', '井蓋蓋著就掉下去了'); assert.equal(at.y, 470);
-  await up(page); await page.waitForFunction(() => zoneWorld('pro-01').solved.includes('well-open'));
-  await shot(page, 'p3-well-open');
-  await walk(page, 700); await walk(page, 400); await walk(page, 545); await page.waitForTimeout(700);
-  at = await where(page); assert.equal(at.room, 'court', '走過井口就掉下去了'); assert.equal(at.y, 470);
-  await walk(page, 545);
-  await page.keyboard.down('Space'); await page.waitForFunction(() => battleScene.quest.key === 'water1', null, { timeout: 8000 }); await page.keyboard.up('Space');
-  await settled(page, 'water1'); await quiet(page); await shot(page, 'p3-water-landed');
+  let at = await where(page); assert.equal(at.room, 'court', '鐵柵關著就掉下去了'); assert.equal(at.y, 470);
+  await walk(page, 668); await up(page); await page.waitForFunction(() => zoneWorld('pro-01').solved.includes('well-open'));
+  await page.waitForTimeout(700); await shot(page, 'p3-well-open');
+  await walk(page, 650); await hop(page, 420, 470);
+  at = await where(page); assert.equal(at.room, 'court', '跳不過水道口'); assert.ok(at.x < 470, '' + at.x);
+  await walkOut(page, 1, 'water1'); await shot(page, 'p3-water-landed');
   await stays(page, 'water1');
   await walk(page, 400); await walk(page, 320); await hop(page, 200, 360); await hop(page, 170, 250); await hop(page, 270, 140);
   await shot(page, 'p3-water-before');
   await jumpOut(page, 'court');
-  at = await where(page); assert.equal(at.y, 470); assert.ok(at.x < 470 || at.x > 620, `落在井旁 ${at.x}`); await stays(page, 'court');
-  /* 井左邊的石台（上鐘樓那一組）：從石台往右走下來，落在井蓋上方也不掉 */
-  await enter(page, 'court', 'toBridge');
-  await walk(page, 420); await hop(page, 340, 360);
-  await page.keyboard.down('ArrowRight'); await page.waitForFunction(() => battleScene.hero.body.blocked.down && battleScene.hero.body.bottom > 460, null, { timeout: 8000 }); await page.keyboard.up('ArrowRight');
-  await page.waitForTimeout(700);
-  at = await where(page); assert.equal(at.room, 'court', '從高台走下來掉進井裡了'); assert.equal(at.y, 470);
+  at = await where(page); assert.equal(at.y, 470); assert.ok(at.x < 470 || at.x > 620, `落在洞口旁 ${at.x}`); await stays(page, 'court');
 });
 
 test('第 3 對回歸 水道一向上頂口：輕點跳錯開幀相位 3 次皆回前庭；第 2 階滿跳不誤觸', { timeout: 180000 }, async t => {

@@ -157,6 +157,21 @@ window.MapObjects=(()=>{
       handles:["l","r","t","b"],
       deletable:(item,env)=>env.edits.some(e=>e.kind==="wave"&&e.op==="add"&&e.wave===item.wave)
     },
+    /* 存檔燈：每間最多一盞，只能搬（位置表在 js/core/savelamp.js，搬過的記在房間的 savelamp） */
+    lamp:{
+      box:g=>({x1:g.x-24,x2:g.x+24,y1:g.y-124,y2:g.y+6}),
+      move(item,dx,dy,part,env){
+        const x=limit(snap(item.geo.x+dx),20,width(env.room)-20),want=item.geo.y+dy;
+        return {x,y:anchored(env,x-10,x+10,want)??limit(snap(want),sky(env.room),G)};
+      },
+      edit(env,edits,item,g){
+        const i=edits.findIndex(e=>e.kind==="lamp"),same=g.x===item.at.x&&g.y===item.at.y;
+        if(i>=0)edits.splice(i,1);
+        if(!same)edits.push({op:"move",kind:"lamp",at:item.at,to:g}); /* 搬回原位＝沒改 */
+        return item.key;
+      },
+      copy:()=>undefined,text:g=>"存檔燈　x "+g.x,deletable:()=>false
+    },
     mob:{
       spawn({x,y},o,env){
         const crowd=crew(env.room,o.wave)?.mobs.filter(m=>!m[3]?.off).map(m=>m[0])||[];
@@ -255,7 +270,6 @@ window.MapObjects=(()=>{
       add("mob","mob:"+set+":"+i,mob,{set,wave:set,i,off,...shown,name,still:set!=="mobs"||!MapLocked.crewFree(room),edit:src?.edit,
         orig:src?.edit?.op==="add"?undefined:MapEdits.mobAt(src?.orig||tuple),at:src?.edit?.at||{set,i,x:Math.round(mob.x),kind:mob.kind}});
     });
-    const seen=new Set();
     for(const [i,t] of room.things.entries()){
       if(t.type==="edit-wall"){
         const edit=findEdit(edits,"wall",t.id);if(edit)add("wall","wall:"+t.id,edit.to,{id:t.id});
@@ -274,10 +288,9 @@ window.MapObjects=(()=>{
       const y=t.base??t.floor??t.y??t.top??G;
       const b=t.x2!==undefined?{x1:x,x2:t.x2,y1:y-26,y2:y+24}:{x1:x-32,x2:x+32,y1:y-(t.type==="door"?145:85),y2:y+8};
       lock("locked:"+i,b,thingName(t.type,t.name),why||MapLocked.WHOLE);
-      if(t.id)seen.add(t.id);
     }
     Castle.openings(key).forEach((op,i)=>{
-      const label="出口",reason=MapLocked.EXIT;
+      const label=op.to?"往「"+(ZONES.rooms[op.to]?.name||op.to)+"」的出口":"出口",reason=MapLocked.EXIT;
       if(Passage.isPass(op)&&Number.isFinite(op.x)){
         const [x1,x2]=Passage.range(op),y=Passage.seam(op);
         if(Number.isFinite(y))lock("pass:"+i,{x1,x2,y1:y-18,y2:y+18},label,reason);
@@ -286,8 +299,8 @@ window.MapObjects=(()=>{
         lock("pass:"+i,{x1:op.dir==="left"?0:w-65,x2:op.dir==="left"?65:w,y1:y-105,y2:y+10},label,reason);
       }
     });
-    const lamp=SAVE_LAMPS[key],lampY=SAVE_LAMP_BASE[key]??room.lampBase??G;
-    if(Number.isFinite(lamp)&&!seen.has("lamp"))lock("lamp",{x1:lamp-24,x2:lamp+24,y1:lampY-80,y2:lampY+12},"存檔燈","倒下後從這裡重來，存檔記著這個位置，不能搬。");
+    if(Number.isFinite(SAVE_LAMPS[key]))add("lamp","lamp",{x:saveLampX(key),y:saveLampBase(key)},{at:{x:SAVE_LAMPS[key],y:SAVE_LAMP_BASE[key]??room.lampBase??G},
+      ...(saveLampQuiet(env.live)&&{name:"倒下後站起來的地方"})}); /* 解謎房不畫燈，只記位置 */
     /* 不在房間資料裡、但畫面上看得到的：出口的牌子與地道口、獸印石座 */
     zoneExtra(key).forEach((t,i)=>{
       if(!Number.isFinite(t.x))return;
@@ -319,7 +332,7 @@ window.MapObjects=(()=>{
     const found=MapCheck.changed(now,before),blocker=found.find(i=>i.level==="red"&&!MapCheck.PENDING.includes(i.code));
     const wall=kind==="wall"&&MapCheck.room(now).find(i=>i.level==="red"&&i.id===key?.slice(5));
     const warn=kind==="mob"?MapCheck.mobs(now).find(i=>(i.code==="mob-close"||i.code==="mob-habitat")&&i.mob.wave===wave&&geo.some(m=>m.x===i.x))
-      :kind==="thing"&&found.find(i=>i.thing&&(i.level==="yellow"||MapCheck.PENDING.includes(i.code)));
+      :(kind==="thing"||kind==="lamp")&&found.find(i=>(i.thing||i.code.startsWith("lamp-"))&&(i.level==="yellow"||MapCheck.PENDING.includes(i.code)));
     return {edits,key,error:(blocker||wall)?.text,
       warning:[warn?.text,MapEdits.spec(geo?.type)?.note,...found.filter(i=>/^(puzzle-retry|squad-entry)$/.test(i.code)).map(i=>i.text)].filter(Boolean).join(" ")};
   }

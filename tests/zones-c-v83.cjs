@@ -86,11 +86,10 @@ const T = async (page, op, arg) => {
 };
 /* 換房：停格走到淡出結束，再讓時鐘跑起來等新房間載好 */
 async function through(page, id, key) {
-  /* v84：房間之間走邊緣換房；井口要先掀蓋、再跳進去；門、梯子、升降台仍按上 */
+  /* v84：房間之間走邊緣換房；門、梯子、升降台仍按上 */
   const kind = await run(page, ([id, key]) => {
     if (T.q().key === key) return 'edge'; /* 剛才那段路已經走過邊緣 */
     const op = Castle.openings(T.q().key).find(o => o.to === key && o.pass);
-    if (T.o(id)?.def.type === 'well') return 'well';
     if (op) return op.pass === 'ride' ? 'ride' : op.pass === 'hole' && op.dir === 'down' ? 'drop' : 'jump';
     return Castle.isEdgeReplacedDoor(T.q().key, id) ? 'edge' : T.o(id)?.def.type;
   }, [id, key]);
@@ -110,9 +109,8 @@ async function through(page, id, key) {
     await page.keyboard.down(arrow); await inRoom(page, key); await page.keyboard.up(arrow);
   } else {
     await T(page, 'use', id);
-    if (kind === 'well') { await run(page, () => T.step(30)); await page.evaluate(() => { BattleInput.jumpTap = true; BattleInput.jump = true; }); await run(page, () => T.step(8)); }
     await run(page, () => { T.step(20); T.wake(); });
-    await inRoom(page, key); await run(page, () => { BattleInput.jump = false; });
+    await inRoom(page, key);
   }
   await run(page, () => T.freeze());
 }
@@ -133,7 +131,7 @@ async function puzzles(page, ops) {
 const solved = k => `zoneWorld('pro-01').solved.includes('${k}')`;
 const ROUTES = {
   吊橋: [['walk', 842], ['use', 'barrel'], ['until', solved('bridge')], ['step', 60], ['walk', 1526], ['through', ['toCourt', 'rampart']], ['go', ['court', 'toBridge']]],
-  地下水道: [['walk', 545], ['through', ['water', 'water1']],
+  地下水道: [['walk', 650], ['use', 'water'], ['step', 40], ['through', ['water', 'water1']],
     ['walk', 395], ['step', 60], ['walk', 300], ['step', 10], ['use', 'valve'], ['until', "T.o('grate').open"], ['walk', 1090], ['through', ['next', 'catacomb']], ['go', ['water2']],
     ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 520], ['use', 'crate'], ['step', 40], ['walk', 270], ['use', 'valve'], ['until', solved('water2')], ['step', 90], ['clear'], ['walk', 590], ['leap', [670, 375]], ['leap', [780, 285]], ['through', ['next', 'water3']],
     ['walk', 240], ['use', 'gold'], ['step', 90], ['walk', 400], ['use', 'crate'], ['step', 40], ['walk', 568], ['use', 'crate'], ['step', 40], ['walk', 858], ['use', 'blue'], ['until', solved('water3')], ['step', 80], ['walk', 1018], ['use', 'key'], ['step', 60], ['walk', 1150], ['leap', [1200, 360]], ['leap', [1400, 250]], ['leap', [1280, 140]], ['through', ['up', 'court-rest']], ['restOut']],
@@ -141,7 +139,7 @@ const ROUTES = {
     ['walk', 430], ['use', 'm1'], ['step', 45], ['use', 'm1'], ['until', solved('tower1')], ['step', 30], ['walk', 1095], ['through', ['next', 'rooftops']], ['go', ['tower2']],
     ['walk', 300], ['use', 'm1'], ['step', 45], ['walk', 470], ['use', 'boards'], ['step', 30], ['walk', 520], ['hop', 640], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['until', solved('tower2')], ['step', 70], ['clear'], ['walk', 1110], ['through', ['next', 'tower3']],
     ['walk', 342], ['use', 'm2'], ['step', 45], ['use', 'm2'], ['step', 45], ['walk', 620], ['use', 'm1'], ['step', 240], ['use', 'm1'], ['step', 60], ['until', "T.o('stone').open&&T.q().phase==='explore'"], ['walk', 1018], ['use', 'key'], ['through', ['home', 'court']]],
-  鐘樓: [['walk', 1860], ['hop', 1640], /* 跳過歇腳間缺口 */ ['walk', 420], ['leap', [330, 360]], ['leap', [200, 250]], ['leap', [190, 140]], ['through', ['belfry', 'belfry1']],
+  鐘樓: [['walk', 1860], ['hop', 1640], /* 跳過歇腳間缺口 */ ['walk', 655], ['hop', 435], /* 跳過水道口 */ ['walk', 420], ['leap', [330, 360]], ['leap', [200, 250]], ['leap', [190, 140]], ['through', ['belfry', 'belfry1']],
     ['walk', 420], ['use', 'bell'], ['walk', 585], ['until', solved('belfry1')], ['walk', 862], ['through', ['next', 'clockhall']], ['go', ['belfry2']],
     ['walk', 235], ['use', 'bell'], ['walk', 384], ['until', "T.o('liftA').ledge.top===295&&T.o('liftB').ledge.top===295"], ['walk', 528], ['until', solved('belfry2')], ['step', 90],
     /* 怪物在地面：下去打退，再讓左邊的升降台接回高台 */

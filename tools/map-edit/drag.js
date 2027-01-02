@@ -28,6 +28,7 @@ const describe=(kind,g)=>kind==="gap"?"缺口　x "+g.from+"～"+g.to+"　寬 "+
 function describeEdit(e){
   try{
     if(e.kind==="wall")return "補牆　x="+e.to.x+"　"+(e.to.top?"高 "+(GROUND-e.to.top):"整面");
+    if(e.kind==="lamp")return "搬動存檔燈　x="+e.at.x+" → x="+e.to.x+(e.to.y===GROUND?"":" 高 "+(GROUND-e.to.y));
     const where=g=>e.kind==="gap"?"x "+g.from+"～"+g.to:"x "+g.x1+"～"+g.x2+" 高 "+(GROUND-g.top),name=e.kind==="gap"?"缺口":e.kind==="step"?"石台":"";
     if(!name)return "認不得的修改";
     if(e.op==="add")return "新增"+name+"　"+where(e.to);

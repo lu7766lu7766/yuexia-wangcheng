@@ -178,7 +178,7 @@ function commit(){
   if(tool&&sig(curKey())!==builtSig)rebuild();
 }
 /* 石台、缺口、怪、東西的樣子：跟蓋房間時的不一樣，就要重進（牆原地重砌就好） */
-const sig=key=>(tool?.sig(key)||"")+(things?.sig(key)||"");
+const sig=key=>(tool?.sig(key)||"")+(things?.sig(key)||"")+JSON.stringify(ZONES.rooms[key]?.savelamp||"");
 /* 石台、缺口、怪、東西變了要重進這一間，畫面、碰撞、怪的站位才是真的。連按幾下方向鍵只重進一次 */
 function rebuild(){
   clearTimeout(rebuildTimer);panel.dataset.pending="1";

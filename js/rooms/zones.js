@@ -22,7 +22,6 @@ const ZONE_TEX={
     "valve-gold","valve-blue","crate","grate","slot","plate-off","plate-on","bell-sun","bell-moon","farbell-off","farbell-on"].map(n=>["z-"+n,ZONE_ART+n+".webp"])),
   "z-weir":"assets/hd98/water/weir.webp",
   ...Object.fromEntries(["shutter"].map(n=>["z-"+n,"assets/hd84/"+n+".webp"])),
-  ...Object.fromEntries(["shut","open"].map(n=>["z-well-"+n,"assets/hd98/passage/stairs-"+n+".webp"])),
   ...Object.fromEntries(["barrel","chute","lever-off","lever-on","bridge","bridge-chain","door-stone","chest-shut","chest-open",
     ...["drop","moon","bell"].flatMap(k=>["lock-"+k,"lock-"+k+"-open","key-"+k])].map(n=>["z-"+n,(n.startsWith("chest-")?"assets/hd83/":ZONE_ART)+n+".webp"]))};
 const SQUARE_Z_TEX=new Set(["z-bg-square","z-chandelier","z-chandelier-down","z-chandelier-chain","z-lever-off","z-lever-on"]);
@@ -276,7 +275,7 @@ const Zones={
         const g=s.add.zone((x1+x2)/2,GROUND_Y+35,x2-x1,70);
         s.physics.add.existing(g,true);g.body.setSize(x2-x1,70);g.body.reset((x1+x2)/2,GROUND_Y+35);return g});
       s.ground=s.grounds[0];
-      s.buildFloor(Passage.floorArt(toKey,gaps,s.worldW));
+      s.buildFloor(spans);
       s.ledges=(nextDef.platforms||[]).map(p=>({...p}));
       s.arenaPlatforms=s.ledges.map(p=>{
         const w=p.x2-p.x1,cx=(p.x1+p.x2)/2;
