@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="雲城協奏曲">
 <meta name="theme-color" content="#070b1e">
 <!-- 線上存檔：Google 登入完跳回來時，網址上的憑證要在任何程式讀網址之前拿走，這支一定要排第一 -->
-<script src="js/core/cloud-return.js?v=98.4"></script>
+<script src="js/cloud/cloud-return.js?v=98.4"></script>
 <meta name="description" content="哥德城堡探索遊戲：序曲・月下信使驛站">
 <title>雲城協奏曲｜序曲・月下信使驛站</title>
 <link rel="manifest" href="manifest.webmanifest?v=98.4">
@@ -325,7 +325,7 @@ if ("serviceWorker" in navigator) {
  </div>
 </div>
 
-<!-- 線上存檔：內容由 js/ui/cloud-ui.js 畫 -->
+<!-- 線上存檔：內容由 js/cloud/cloud-ui.js 畫 -->
 <div id="cloudPanel" class="hidden help-panel" role="dialog" aria-modal="true" aria-labelledby="cloudTitle">
  <div class="help-card menu-card cloud-card">
   <h2 id="cloudTitle">線上存檔</h2>
@@ -667,8 +667,8 @@ if ("serviceWorker" in navigator) {
 <script src="js/hero/treasure.js?v=98.4"></script>
 <script src="js/foes/elite.js?v=98.4"></script>
 <script src="js/hero/drops-stay.js?v=98.4"></script>
-<script src="js/core/playtime.js?v=98.4"></script>
-<script src="js/ui/cloud-entry.js?v=98.4" data-lazy="js/core/cloud-config.js js/core/cloud-plan.js js/core/cloud.js js/ui/cloud-ui.js"></script>
+<script src="js/cloud/playtime.js?v=98.4"></script>
+<script src="js/cloud/cloud-entry.js?v=98.4" data-lazy="js/cloud/cloud-config.js js/cloud/cloud-plan.js js/cloud/cloud.js js/cloud/cloud-ui.js"></script>
 <script src="pwa.js?v=98.4"></script>
 <script>
 // v32 可能只更新了快取首頁。提示必須隨 HTML 載入，不能依賴新版程式或樣式。

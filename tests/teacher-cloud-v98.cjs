@@ -5,7 +5,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const C = require('./lib/fake-cloud-v98.cjs');
-const { dayKey } = require('../js/story/teacher-cloud-plan.js');
+const { dayKey } = require('../js/cloud/teacher-cloud-plan.js');
 const admin = { sub: 'role-fixture', email: 'role-fixture@example.test', name: '角色測試' };
 const archiveKey = 'wangcheng-teacher-archive';
 const offset = days => { const d = new Date(); d.setDate(d.getDate() + days); return d.valueOf(); };

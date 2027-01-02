@@ -1,6 +1,6 @@
 "use strict";
 /* 線上存檔的畫面（T-93）：登入說明、班級座號、選哪一份進度、紀錄格滿了、登出與刪除、狀態字樣。樣式在 css/cloud.css。
-   管：畫面與玩家按了什麼。不管：網路與搬運（core/cloud.js）、該怎麼做（core/cloud-plan.js）。
+   管：畫面與玩家按了什麼。不管：網路與搬運（cloud/cloud.js）、該怎麼做（cloud/cloud-plan.js）。
    打守衛、打王、答題、看劇情時不跳出來：問題先排著，等結束。 */
 const CloudUI=(()=>{
  const TEXT={out:"還沒登入",wait:"連線中…",ok:"已存到線上",new:"已登入・還沒有可以存的進度",teacher:"教師帳號・進度存在這台",offline:"沒有網路，先存在這台",
@@ -105,7 +105,7 @@ const CloudUI=(()=>{
      <ul id="gateList"></ul></section>
     <p id="teacherStatus" role="status" aria-live="polite"></p></div>
     <div class="cloud-acts">
-     <button type="button" id="btnTeacherCloud" data-lazy="css/teacher-cloud.css js/story/teacher-cloud-plan.js js/story/teacher-cloud.js" data-act="teacher-cloud">學生投入狀況</button>
+     <button type="button" id="btnTeacherCloud" data-lazy="css/teacher-cloud.css js/cloud/teacher-cloud-plan.js js/cloud/teacher-cloud.js" data-act="teacher-cloud">學生投入狀況</button>
      <button type="button" id="btnTrial" aria-pressed="${trialOn}" data-act="trial">測試模式：${trialOn?"開":"關"}</button>
      <p class="cloud-note">打開後裝備、變身、二段跳全可試，也能試等級、不受關卡開關限制、隨時換職業。預設關閉，登出或換帳號就失效。</p>
      <button type="button" id="btnClearDevice" class="danger" data-act="clear-device">清除本機紀錄</button>

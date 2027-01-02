@@ -1,6 +1,6 @@
 "use strict";
 /* 線上存檔的規則（T-93、T-95）：本機和線上各種情況該怎麼做、要傳哪些統計、哪種錯誤算什麼。
-   管：純計算。不管：畫面（ui/cloud-ui.js）、網路與登入（cloud.js）、時數怎麼計（playtime.js）。可以直接用 node 測。 */
+   管：純計算。不管：畫面（cloud/cloud-ui.js）、網路與登入（cloud.js）、時數怎麼計（playtime.js）。可以直接用 node 測。 */
 const CloudPlan=(()=>{
  const GAP=120000,MAX_CHARS=400000,MAX_BYTES=1000000,MAX_DAYS=400,QUOTA_WAIT=1800000;
  const isObj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);

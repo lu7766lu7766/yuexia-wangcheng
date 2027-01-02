@@ -1,6 +1,6 @@
 "use strict";
 /* 線上存檔的搬運（T-93、T-95）：載入登入元件、跳去 Google 與回來、上傳下載、登出、刪除。
-   管：網路、登入、這台和線上之間搬東西。不管：該怎麼做（cloud-plan.js）、畫面（ui/cloud-ui.js）、時數（playtime.js）。
+   管：網路、登入、這台和線上之間搬東西。不管：該怎麼做（cloud-plan.js）、畫面（cloud/cloud-ui.js）、時數（playtime.js）。
    沒按過登入、這台也沒登入過的人：這支檔什麼網路要求都不發。
    守住三件事：要蓋掉任何一份之前先問、先放一份到紀錄格；只傳「主人＝現在登入的人」的進度；版次對不上就停下來。 */
 const Cloud=(()=>{
@@ -480,7 +480,7 @@ const Cloud=(()=>{
   if(info?.uid===v.uid){forgetInfo();user=null;live?.A.signOut(live.auth).catch(()=>{});set("out");sessionChanged()}
  });
  return {
-  boot, /* 這幾支都載好之後由 ui/cloud-entry.js 叫一次 */
+  boot, /* 這幾支都載好之後由 cloud/cloud-entry.js 叫一次 */
   who:()=>maySync()?info?.uid||"":"",
   info:()=>info&&{...info,email:user?.email||"",signedIn:!!user},
   status:()=>state,

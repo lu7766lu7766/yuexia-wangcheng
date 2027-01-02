@@ -1,6 +1,6 @@
 /* 線上存檔的規則（純函式）：設計稿「登入或打開遊戲時」那張表的每一列，加上登出、換帳號、共用裝置、額度用完。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
-const Plan = require('../js/core/cloud-plan.js');
+const Plan = require('../js/cloud/cloud-plan.js');
 
 const ME = 'uid-me', OTHER = 'uid-other';
 /* 本機：上次和線上對在第 3 版；dirty＝之後又玩出新進度 */

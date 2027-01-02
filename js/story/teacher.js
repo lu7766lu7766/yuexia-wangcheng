@@ -2,7 +2,7 @@
 /* 老師身分與測試模式開關（唯一判斷來源）：
    管：是否為老師 Google 帳號（問 Cloud 的 role==="teacher"，由資料庫 admins/{uid} 決定）、
        測試模式開關（預設關，綁在這台裝置與該老師 uid，登出或換帳號自動失效）、清除本機紀錄。
-   不管：密碼登入（已移除）、登入畫面與網路（core/cloud.js、ui/cloud-ui.js）。 */
+   不管：密碼登入（已移除）、登入畫面與網路（cloud/cloud.js、cloud/cloud-ui.js）。 */
 const Teacher=(()=>{
  const TRIAL_STORE="wangcheng-trial";
  let lastTrial=false;
