@@ -14,7 +14,7 @@ async function open(t, { job = 'builder', on = true } = {}) {
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(async ([j, on]) => {
-    TRIAL.on = false; AIR_JUMP.trial = false; ZONES.on = on; CASTLE.on = on; /* 關掉＝整套退回舊版（城堡大地圖要靠分區房） */
+    ZONES.on = on; CASTLE.on = on; /* 關掉＝整套退回舊版（城堡大地圖要靠分區房） */
     await showSelect(); S.tutorialDone = true; FOES.off = true; Lantern.off = true; pickJob(j); startGame();
     /* 停掉時鐘自己一幀一幀走：結果不受機器快慢影響 */
     window.T = {
@@ -278,7 +278,7 @@ test('升降平台：30／60 格與掉幀都黏著上下；起跳、變身、走
   assert.deepEqual([r.jump, r.landed, r.edge, r.form], [[true, true], true, [true, true, 470], true]);
 });
 
-test('存檔：world 進紀錄格、切班、CSV 都留著；髒資料整理掉；舊存檔的待戰資格保留、舊線索不變鑰匙', { timeout: 120000 }, async t => {
+test('存檔：world 進紀錄格、切班都留著；髒資料整理掉；舊存檔的待戰資格保留、舊線索不變鑰匙', { timeout: 120000 }, async t => {
   const page = await open(t); await start(page);
   assert.equal(await page.evaluate(() => hasProgress({ ...S, started: false, lit: [], exp: {}, classes: { 112: classState('112') } })), false, '剛進門還不算進度');
   const marks = await page.evaluate(() => {
@@ -295,13 +295,6 @@ test('存檔：world 進紀錄格、切班、CSV 都留著；髒資料整理掉�
     return [other === undefined, JSON.stringify(zoneWorld('pro-01')), JSON.stringify(readSlots()[0].data.classes[cls].quest['pro-01'].world)];
   });
   assert.deepEqual(kept, [true, want, want]);
-  const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
-  const csv = fs.readFileSync(await download.path());
-  await page.evaluate(() => Teacher.enter()); /* v82 匯入只給教師 */
-  await page.evaluate(() => { S.quest = {}; save(); });
-  await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: csv });
-  await page.waitForFunction(() => S.quest['pro-01']?.world?.keys?.length === 1);
-  assert.equal(await page.evaluate(() => JSON.stringify(S.quest['pro-01'].world)), want);
   assert.deepEqual(await page.evaluate(() => validQuest({ 'pro-01': { world: { here: '<b>', keys: ['drop', 'drop', 'gold'], solved: 'x', seen: ['court', 5], log: { bridge: { tries: -1, hints: 2, first: 'y' }, '!!': {} } } } })['pro-01'].world),
     { here: '', safe: '', solved: [], keys: ['drop'], chests: [], short: [], seen: ['court'], log: { bridge: { tries: 0, hints: 2 } } });
   /* 舊存檔：答對還沒打贏的，城門算開著；舊線索不換成鑰匙 */

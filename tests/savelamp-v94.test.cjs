@@ -2,6 +2,7 @@
    設 SHOTS=資料夾 會存「燈未亮／已亮／倒下／重新開始」的電腦與手機截圖。 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const trialMode = require('./lib/trial-mode.cjs');
 const ROOT = path.join(__dirname, '..'), SHOTS = process.env.SHOTS;
 
 async function open(t, { viewport = { width: 1280, height: 720 }, touch = false } = {}) {
@@ -18,7 +19,7 @@ async function open(t, { viewport = { width: 1280, height: 720 }, touch = false 
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async () => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; pickJob('builder'); startGame(); });
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('builder'); startGame(); });
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   return page;
 }
@@ -64,7 +65,7 @@ test('燈位表：每區 3 盞（城門另加前庭和四間跑圖房、信使�
 
 test('每一間都進得去、走到燈前會亮；有機關要解的房間地上不放燈，一進門就記住', { timeout: 300000 }, async t => {
   const page = await open(t);
-  await page.evaluate(() => { TRIAL.on = true; });
+  await trialMode.set(page, true);
   const keys = await page.evaluate(() => Object.keys(SAVE_LAMPS)), quiet = [];
   for (const key of keys) {
     await page.evaluate(k => Zones.enter(k, '', { startX: SAVE_LAMPS[k], startY: saveLampBase(k) }), key);
@@ -97,7 +98,7 @@ test('走到燈前自動點亮並存檔；重新整理後在別房倒下回到�
   await page.evaluate(() => { const w = zoneWorld('pro-01'); w.solved.push('bridge', 'water1'); w.keys.push(ZONE_KEYS[0][0]); w.chests.push('court-chest'); S.exp.__probe = 7; save(true); });
   await go(page, 'water2');
   await page.reload(); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; continueGame(); });
+  await page.evaluate(() => { continueGame(); });
   await inRoom(page, 'water2');
   const before = await page.evaluate(() => ({ exp: JSON.stringify(S.exp), own: S.loot.own.length, equip: S.equipment.length }));
   await page.evaluate(() => { CastleRun.mobRespawn.set('court', new Map([[0, 1e15], [1, 1e15]])); battleScene.mana = 3; window.__say = []; const old = setMsg; setMsg = (m, ...a) => { window.__say.push(m); old(m, ...a); }; });
@@ -204,7 +205,7 @@ test('月光泉喝過就是存檔點；舊存檔沒有存檔點照舊規則；�
 
 test('第 1 章 Boss 倒下回前廳的燈，打到第幾段記著，回來不必重答', { timeout: 120000 }, async t => {
   const page = await open(t);
-  await page.evaluate(() => { TRIAL.on = true; });
+  await trialMode.set(page, true);
   await go(page, 'ch1-ante', { startX: 1075 });
   await page.waitForFunction(() => Castle.world().savepoint?.room === 'ch1-ante');
   const boss = async () => { await page.evaluate(() => Zones.enter('ch1-boss', 'from-ante')); await page.waitForFunction(() => battleScene?.quest?.key === 'ch1-boss' && battleScene.hero?.body?.blocked.down, null, { timeout: 30000 }); };

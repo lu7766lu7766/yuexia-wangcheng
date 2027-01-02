@@ -2,6 +2,7 @@
    定稿：docs/story/設計稿_劇情推進點.md。SHOTS_DIR=資料夾 會順手拍圖。 */
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const trialMode = require('./lib/trial-mode.cjs');
 const ROOT = path.join(__dirname, '..'), SHOTS = process.env.SHOTS_DIR;
 const read = name => fs.readFileSync(path.join(ROOT, name), 'utf8');
 const { STORY_BEATS, STORY_GOAL_AFTER_CH1 } = new Function(read('js/story/story-beats.js') + ';return {STORY_BEATS,STORY_GOAL_AFTER_CH1}')();
@@ -81,9 +82,10 @@ async function open(t, { w = 844, h = 390, touch = true, notch = null } = {}) {
   });
   if (notch) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: notch });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done, null, { timeout: 60000 });
-  await page.evaluate(async () => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); pickJob('mechanic'); pickGender('女版'); startGame(); Intro.skip(); });
+  await page.evaluate(async () => { await showSelect(); pickJob('mechanic'); pickGender('女版'); startGame(); Intro.skip(); });
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 60000 });
-  await page.evaluate(() => { Gates.closed = () => ''; TRIAL.on = true; FOES.off = true; }); /* TRIAL：第 1 章直接進得去 */
+  await trialMode.set(page, true);
+  await page.evaluate(() => { Gates.closed = () => ''; FOES.off = true; }); /* TRIAL：第 1 章直接進得去 */
   return page;
 }
 const wait = (page, fn, arg = null, timeout = 30000) => page.waitForFunction(fn, arg, { timeout });
@@ -248,7 +250,7 @@ test('第 1 章結尾：信紙第二行→提燈少女三句→結算；略過�
   assert.equal(await page.evaluate(() => { Chapter1.beaten = () => true; return Story.goal(); }), STORY_GOAL_AFTER_CH1);
 });
 
-test('重看劇情只列看過的；存檔與 CSV 不洗掉紀錄；打贏過的區不補播', { timeout: 150000 }, async t => {
+test('重看劇情只列看過的；存檔不洗掉紀錄；打贏過的區不補播', { timeout: 150000 }, async t => {
   const page = await open(t);
   const titles = () => page.evaluate(() => Story.scenes().map(s => s.title));
   assert.deepEqual((await titles()).filter(x => /字條|牆上|白影|聲音|提燈少女/.test(x)), []);
@@ -257,14 +259,8 @@ test('重看劇情只列看過的；存檔與 CSV 不洗掉紀錄；打贏過的
   await page.evaluate(() => { openTools('map'); Story.open(); Story.replay(); });
   assert.equal(await page.locator('#storyReplay section').count(), 4); await shot(page, 'replay');
   await page.evaluate(() => { Story.closeReplay(); document.getElementById('letterPanel')?.remove(); closeMenu(false); });
-  /* CSV 匯出再匯入 */
-  const keys = ['beat:gate-note', 'beat:hall-knock', 'beat:stack-writing', 'guard:ch1-giant'];
-  const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => exportCSV())]);
-  const csv = fs.readFileSync(await download.path());
-  await page.evaluate(() => { S.told = []; save(true); Teacher.is = () => true; }); /* CSV 匯入只開給老師 */
-  await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: csv });
-  await wait(page, keys => keys.every(k => S.told?.includes(k)), keys);
   /* 重新整理、繼續遊戲 */
+  const keys = ['beat:gate-note', 'beat:hall-knock', 'beat:stack-writing', 'guard:ch1-giant'];
   await page.evaluate(() => { S.lit = ['pro-01']; S.told = S.told.filter(k => k !== 'beat:gate-shadow'); save(true); });
   await page.reload(); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(() => { FOES.off = true; Gates.closed = () => ''; continueGame(); });

@@ -143,7 +143,6 @@ async function open(t, { job = 'builder', start = true, phone = null } = {}) {
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
   await page.evaluate(HARNESS);
-  await page.evaluate(() => { TRIAL.on = false; AIR_JUMP.trial = false; });
   if (start) {
     await run(page, async job => { await showSelect(); S.tutorialDone = true; pickJob(job); startGame(); }, job);
     await inHall(page);
@@ -207,14 +206,14 @@ test('v83 機房跳不過：人＋二段跳、狼、霧、蝠都過不了石門�
     await go(page, room);
     await run(page, () => Promise.all(['wolf', 'bat', 'mist'].map(f => battleScene.loadFormArt(f))));
     const far = await run(page, () => {
-      const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true }; S.transformMode = 'manual'; AIR_JUMP.trial = true;
+      const s = battleScene, out = {}; S.relics = { wolf: true, bat: true, mist: true, airJump: true }; S.transformMode = 'manual';
       for (const form of ['蝙蝠', '霧', '狼', '人']) {
         T.put(900); s.mana = 100; s.transformCdUntilByForm = { 狼: 0, 蝙蝠: 0, 霧: 0 }; if (form !== '人') { s.transform(form); if (s.form !== form) throw new Error('沒變成' + form); }
         let max = 0; BattleInput.axisX = 1; if (form === '蝙蝠') BattleInput.axisY = -1;
         for (let i = 0; i < 200; i++) { s.mana = 100; if (form === '人' && i % 25 === 0) BattleInput.jumpTap = true; T.step(); max = Math.max(max, s.hero.x); }
         BattleInput.axisX = BattleInput.axisY = 0; out[form] = Math.round(max); if (s.form !== '人') s.revertForm('toggle'); T.step(90);
       }
-      AIR_JUMP.trial = false; return out;
+      S.relics.airJump = false; return out;
     });
     for (const [form, x] of Object.entries(far)) assert.ok(x < wall - 30, room + ' ' + form + ' 到了 ' + x);
     assert.equal(await run(page, () => T.q().key), room);

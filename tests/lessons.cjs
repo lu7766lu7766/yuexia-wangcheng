@@ -24,7 +24,6 @@ async function openApp(t, query = '', viewport = { width: 1280, height: 720 }, m
       throw new DOMException('disabled for routed test', 'NotAllowedError');
     };
   });
-  await page.addInitScript(() => { try { sessionStorage.setItem('wangcheng-role', 'teacher'); } catch (e) {} }); // 教師帶領屬於教師版
   const errors = [];
   const dialogs = [];
   page.on('pageerror', err => errors.push(err.message));
@@ -36,7 +35,6 @@ async function openApp(t, query = '', viewport = { width: 1280, height: 720 }, m
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
-    if (url.pathname === '/js/core/game.js') return route.fulfill({contentType: 'text/javascript; charset=utf-8', body: fs.readFileSync(path.join(__dirname, '../js/core/game.js'), 'utf8').replace('TRIAL={on:true}', 'TRIAL={on:false}')}); /* 驗正式版的解鎖規則 */
     const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     return route.fulfill({ path: path.join(__dirname, '..', file) });
   });
@@ -44,213 +42,6 @@ async function openApp(t, query = '', viewport = { width: 1280, height: 720 }, m
   await page.waitForFunction(() => preloadState.done);
   return page;
 }
-
-test('v48 五房完整互動流程（刻意答錯→具體回饋→連錯2次自動浮提示一→提示二/三→通關）', { timeout: 120000 }, async t => {
-  const p = await openApp(t);
-  await p.evaluate(() => { FOES.off = true; S.tutorialDone = true; startGame(); });
-  await p.waitForFunction(() => battleScene?.hero?.body.blocked.down);
-
-  // --- pro-01 城門 ---
-  await p.evaluate(() => openLesson('pro-01'));
-  await p.locator('.ls-choice-card').first().click();
-  await p.locator('.ls-nav-btn.primary').click(); // Step 1 -> 2
-  // 連錯 2 次自動浮出提示一並可解鎖提示二、三
-  await p.locator('[data-item="calc"]').click();
-  await p.locator('[data-bucket="remote"]').click();
-  assert.match(await p.locator('.ls-feedback').textContent(), /不需要連網/);
-  await p.locator('[data-item="calc"]').click();
-  await p.locator('[data-bucket="remote"]').click();
-  assert.equal(await p.locator('.ls-hint-out').isVisible(), true);
-  assert.match(await p.locator('.ls-hint-out').textContent(), /提示一：看哪裡/);
-  await p.locator('[data-hint-idx="1"]').click();
-  assert.match(await p.locator('.ls-hint-out').textContent(), /提示二：怎麼想/);
-  await p.locator('[data-hint-idx="2"]').click();
-  assert.match(await p.locator('.ls-hint-out').textContent(), /提示三：看一次/);
-  // 分類 6 張卡
-  for (const [id, target] of [['video','remote'],['weather','remote'],['chat','remote'],['calc','local'],['torch','local'],['photo','local']]) {
-    await p.locator(`[data-item="${id}"]`).click();
-    await p.locator(`[data-bucket="${target}"]`).click();
-  }
-  assert.match(await p.locator('.ls-feedback').textContent(), /6 張卡片全部歸類正確/);
-  await p.locator('.ls-nav-btn.primary').click(); // Step 2 -> 3
-  // 點亮城門火炬
-  for (const id of ['map', 'media', 'msg']) {
-    await p.locator(`[data-app="${id}"]`).click();
-    await p.locator(`[data-need="${id}"]`).click();
-  }
-  assert.equal(await p.locator('.ls-torch.is-lit').count(), 3);
-  await saveShot(p, 'room-pro01.png');
-  await p.locator('.ls-nav-btn.primary').click(); // Step 3 -> 4
-  assert.match(await p.locator('.ls-reward-badge').textContent(), /見習攻城師/);
-  await p.locator('.ls-nav-btn.primary').click(); // 完成並點亮房間
-
-  // --- pro-02 信使大廳 ---
-  await p.evaluate(() => openLesson('pro-02'));
-  const ch2 = p.locator('.ls-choice-card');
-  await ch2.nth(0).click(); await ch2.nth(1).click();
-  await p.locator('.ls-nav-btn.primary').click();
-  await p.locator('[data-msg="req"]').click();
-  await p.locator('[data-dir="to-client"]').click();
-  assert.match(await p.locator('.ls-feedback').textContent(), /回程/);
-  await p.locator('[data-msg="req"]').click();
-  await p.locator('[data-dir="to-server"]').click();
-  await p.locator('[data-msg="res"]').click();
-  await p.locator('[data-dir="to-client"]').click();
-  await saveShot(p, 'room-pro02.png');
-  await p.locator('.ls-nav-btn.primary').click();
-  for (const [id, val] of [['b1','req'],['b2','srv'],['b3','ok']]) {
-    await p.locator(`[data-break="${id}"] [data-val="${val}"]`).click();
-  }
-  await p.locator('.ls-nav-btn.primary').click();
-  await p.locator('.ls-nav-btn.primary').click(); // 點亮第 2 房
-  assert.deepEqual(await p.evaluate(() => ['wolf', 'mist', 'bat'].map(relicUnlocked)), [false, false, false], '點亮 2 房並未領取變身道具');
-
-  // --- pro-03 地圖室 ---
-  await p.evaluate(() => openLesson('pro-03'));
-  await p.locator('.ls-dns-btn').click();
-  assert.match(await p.locator('.ls-dns-env').textContent(), /203\.0\.113\.10/);
-  await p.locator('.ls-nav-btn.primary').click();
-  for (const key of ['protocol', 'host', 'path', 'query']) {
-    await p.locator(`[data-brush="${key}"]`).click();
-    const toks = p.locator(`[data-part-key="${key}"]`);
-    const n = await toks.count();
-    for (let i = 0; i < n; i++) await toks.nth(i).click();
-  }
-  assert.match(await p.locator('.ls-feedback').textContent(), /3 個網址全部解剖完成/);
-  await saveShot(p, 'room-pro03-url.png');
-  await p.locator('.ls-nav-btn.primary').click();
-  await p.locator('[data-fake-opt="real-prize"]').click();
-  assert.match(await p.locator('.ls-feedback').textContent(), /prize\.example/);
-  await p.locator('.ls-nav-btn.primary').click();
-  await p.locator('.ls-nav-btn.primary').click();
-
-  // --- pro-04 分揀室 ---
-  await p.evaluate(() => openLesson('pro-04'));
-  const gCards = p.locator('.ls-guide-card');
-  for (let i = 0; i < 4; i++) await gCards.nth(i).click();
-  await p.locator('.ls-nav-btn.primary').click();
-  // 先故意蓋錯一次檢查具體回饋
-  await p.locator('[data-stamp="404"]').click();
-  assert.match(await p.locator('.ls-feedback').textContent(), /404/);
-  for (const code of ['200', '301', '403', '404', '500']) {
-    await p.locator(`[data-stamp="${code}"]`).click();
-  }
-  assert.match(await p.locator('.ls-letter-text').textContent(), /全部 5 封狀況信/);
-  await saveShot(p, 'room-pro04-sort.png');
-  await p.locator('.ls-nav-btn.primary').click();
-  await p.locator('[data-net="bad"]').click();
-  await p.locator('[data-fix-path="/notice"]').click();
-  assert.match(await p.locator('[data-net="bad"]').textContent(), /200/);
-  await p.locator('.ls-nav-btn.primary').click();
-  await p.locator('.ls-nav-btn.primary').click();
-
-  // --- pro-05 回信室 ---
-  await p.evaluate(() => openLesson('pro-05'));
-  // F4: 驗證暖身切換鈕真的有視覺差異
-  const renOpacityBefore = await p.locator('.ls-html-compare .ls-parchment-pane').evaluate(el => getComputedStyle(el).opacity);
-  await p.getByRole('button', { name: '瀏覽器渲染畫面' }).click();
-  /* 透明度是 CSS 過場，走真實時間，快轉推不動：等它真的變了再量 */
-  await p.waitForFunction(was => getComputedStyle(document.querySelector('.ls-html-compare .ls-parchment-pane')).opacity !== was, renOpacityBefore, { timeout: 5000 }).catch(() => {});
-  const renOpacityAfter = await p.locator('.ls-html-compare .ls-parchment-pane').evaluate(el => getComputedStyle(el).opacity);
-  assert.notEqual(renOpacityBefore, renOpacityAfter, '切換鈕應明顯改變渲染欄視覺狀態');
-  await p.locator('.ls-nav-btn.primary').click();
-  await p.locator('[data-bug="closing"]').click();
-  assert.match(await p.locator('.ls-feedback').textContent(), /<\/h1>/);
-  await p.locator('.ls-nav-btn.primary').click();
-  await p.locator('.ls-block-btn').nth(3).click(); // 範例一鍵填入
-  assert.match(await p.locator('.ls-live-preview').textContent(), /星河見習生/);
-  await saveShot(p, 'room-pro05-html.png');
-  await p.locator('.ls-nav-btn.primary').click();
-  assert.equal(await p.locator('.ls-bulletin-lit').textContent().then(t => /公告板重新亮起/.test(t)), true);
-  // M3: 教師模式顯示「確認全班演練完成」與基本／挑戰任務（含 pro-02 / pro-03 / pro-05）
-  assert.match(await p.locator('.ls-teacher-confirm-lbl').textContent(), /確認全班演練完成/);
-  assert.match(await p.locator('.ls-teacher-tasks').textContent(), /基本任務/);
-  assert.match(await p.locator('.ls-teacher-tasks').textContent(), /挑戰任務/);
-  await p.locator('.ls-nav-btn.primary').click();
-
-  assert.equal(await p.evaluate(() => S.lit.length), 5);
-  // M3: 抽查 pro-02 與 pro-03 教師結尾頁亦顯示舊版基本／挑戰任務
-  for (const rid of ['pro-02', 'pro-03']) {
-    await p.evaluate(id => openLesson(id), rid);
-    await p.locator('[data-step="3"]').click();
-    assert.match(await p.locator('.ls-teacher-tasks').textContent(), /基本任務/, rid + ' 教師應可見基本任務');
-    assert.match(await p.locator('.ls-teacher-tasks').textContent(), /挑戰任務/, rid + ' 教師應可見挑戰任務');
-  }
-});
-
-test('v48 三階段互動 Boss（六步排序 -30 → 故障診斷 -30 → HTML 修復 -40）', { timeout: 120000 }, async t => {
-  const p = await openApp(t);
-  await p.evaluate(() => {
-    FOES.off = true; S.tutorialDone = true;
-    S.lit = ['pro-01', 'pro-02', 'pro-03', 'pro-04', 'pro-05'];
-    S.boss = 100; S.bossSubmit = null;
-    startGame();
-  });
-  await p.waitForFunction(() => battleScene?.hero?.body.blocked.down);
-  await p.evaluate(() => showBoss());
-
-  // 階段 ①：六步排序 -30
-  for (const s of ['輸入網址', '查 DNS', '送出請求', '伺服器處理', '回傳 HTML', '畫出畫面']) {
-    await p.locator(`[data-seq="${s}"]`).click();
-  }
-  assert.equal(await p.evaluate(() => S.boss), 70);
-
-  // 階段 ②：故障診斷 -30
-  await p.locator('[data-boss-phase="1"]').click();
-  await p.locator('[data-boss-diag="q1:ok"]').click();
-  await p.locator('[data-boss-diag="q2:ok"]').click();
-  assert.equal(await p.evaluate(() => S.boss), 40);
-
-  // 階段 ③：HTML 修復封印 -40
-  await p.locator('[data-boss-phase="2"]').click();
-  await p.locator('[data-boss-html="ok"]').click();
-  assert.equal(await p.evaluate(() => S.boss), 0);
-  assert.equal(await p.evaluate(() => hasSeal()), true);
-  assert.equal(await p.locator('.ls-boss-board.is-lit').isVisible(), true);
-  await saveShot(p, 'room-boss.png');
-
-  // M1: 重整後 Boss 互動階段與 HP 仍保留，不可重複扣血
-  await p.evaluate(() => {
-    S.boss = 70; S.bossStages = [0]; S.bossSubmit = null; save();
-  });
-  await p.reload();
-  await p.waitForFunction(() => preloadState.done);
-  /* 進場是非同步的（重整後還會自動續玩）：等人物落地再開黑板，否則忙碌時長廊會蓋回來 */
-  await p.evaluate(() => startGame());
-  await p.waitForFunction(() => !enteringExplore && battleScene?.hero?.body.blocked.down);
-  await p.evaluate(() => showBoss());
-  assert.equal(await p.evaluate(() => S.boss), 70);
-  assert.deepEqual(await p.evaluate(() => S.bossStages), [0]);
-  assert.match(await p.locator('[data-boss-phase="0"]').textContent(), /✓/);
-  // 再點階段一也不會重複扣血
-  for (const s of ['輸入網址', '查 DNS', '送出請求', '伺服器處理', '回傳 HTML', '畫出畫面']) {
-    await p.locator(`[data-seq="${s}"]`).click();
-  }
-  assert.equal(await p.evaluate(() => S.boss), 70, '重整後不可重複扣除已完成的 Boss 階段一');
-
-  // M1: CSV 匯出/匯入保留 Boss互動階段
-  const [csvFile] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => exportCSV())]);
-  const csvText = fs.readFileSync(await csvFile.path(), 'utf8');
-  assert.match(csvText, /Boss互動階段,0/);
-
-  // M1 + Nit1: 結算後若又完成互動階段（即使扣到 0），復原結算必須精準保留所有互動扣血
-  await p.evaluate(() => {
-    S.boss = 100; S.bossStages = []; S.bossSubmit = null;
-    $('submitRate').value = '50'; $('bossThreshold').value = '80';
-    bossSubmit(); // 100 -> 50 (扣 50)
-    showBoss();
-  });
-  assert.equal(await p.evaluate(() => S.boss), 50);
-  for (const s of ['輸入網址', '查 DNS', '送出請求', '伺服器處理', '回傳 HTML', '畫出畫面']) {
-    await p.locator(`[data-seq="${s}"]`).click();
-  }
-  assert.equal(await p.evaluate(() => S.boss), 20);
-  await p.locator('[data-boss-phase="2"]').click();
-  await p.locator('[data-boss-html="ok"]').click();
-  assert.equal(await p.evaluate(() => S.boss), 0);
-  await p.evaluate(() => bossUndoSubmit());
-  assert.equal(await p.evaluate(() => S.boss), 30, '100 結算到 50，再完成 -30 與 -40 到 0，復原後應精準為 30');
-});
 
 test('v48 學生模式獨立進度（不污染班級存檔/EXP/Boss HP）、XSS 零執行與手機橫式截圖', { timeout: 120000 }, async t => {
   const p = await openApp(t, '?mode=student&room=pro-03', { width: 844, height: 390 }, true);
@@ -327,15 +118,14 @@ test('v48 長廊知識光環 Buff、怪物頭頂血條淡出、狼衝撞加成�
     startGame();
   });
   await p.waitForFunction(() => battleScene?.hero?.body.blocked.down && battleScene.mobs.getLength() >= 5);
-  // M4: 經由真實 pro-01 通關流程觸發金色知識光環（確保門牌與光環主題一致）
+  // 觸發金色知識光環（不再經由已移除的教師快捷鈕）
   await p.evaluate(() => {
     const s = battleScene, mob = s.mobs.getChildren()[0];
     s.hero.setPosition(mob.x - 110, GROUND_Y).setVelocity(0, 0);
     s.syncHeroBody();
     s.cameras.main.centerOn(mob.x - 40, GROUND_Y - 120);
-    openLesson('pro-01');
+    s.activateKnowledgeBuff(ROOMS[0].topic);
   });
-  await p.locator('.ls-quick-btn').click();
   await p.waitForFunction(() => battleScene && battleScene.time.now < battleScene.knowledgeBuffUntil);
   const state = await p.evaluate(() => {
     const s = battleScene;
@@ -386,12 +176,6 @@ test('v48 長廊知識光環 Buff、怪物頭頂血條淡出、狼衝撞加成�
   assert.ok(state.fadeAlpha > 0 && state.fadeAlpha < 0.6, '血條在最後 500ms 應平滑淡出，目前 alpha=' + state.fadeAlpha);
   assert.equal(state.ramDealt, 15, '狼 Lv1 衝撞在知識光環期間應造成 12×1.25=15 傷害');
   await saveShot(p, 'corridor-buff-and-hp.png');
-
-  // M4: 首次完成房間選擇「進戰鬥獎勵」仍須啟動 20s 知識光環
-  await p.evaluate(() => openLesson('pro-02'));
-  await p.locator('.ls-quick-sub').click();
-  await p.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.knowledgeBuffUntil > battleScene.time.now);
-  assert.equal(await p.evaluate(() => battleScene.knowledgeAura.visible), true, '進戰鬥獎勵時仍應啟動金色知識光環');
 });
 
 test('v48 F1 回饋條與自動提示在 1280×720、1366×650、844×390 答錯後完整可見', { timeout: 120000 }, async t => {

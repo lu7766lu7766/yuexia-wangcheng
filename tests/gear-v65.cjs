@@ -5,12 +5,12 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const trialMode = require('./lib/trial-mode.cjs');
 
 async function open(t, job = 'builder', level = 1, gender = '男版') {
   const browser = await chromium.launch({ channel: 'chrome' });
   t.after(() => browser.close());
   const page = await browser.newPage({ serviceWorkers: 'block' });
-  await page.addInitScript(() => { try { sessionStorage.setItem('wangcheng-role', 'teacher'); } catch (e) {} });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   t.after(() => assert.deepEqual(errors, []));
@@ -28,6 +28,7 @@ async function open(t, job = 'builder', level = 1, gender = '男版') {
     pickJob(job); pickGender(gender); startGame();
   }, [job, level, gender]);
   await page.waitForFunction(() => battleScene?.sys.isActive() && battleScene.hero?.body.blocked.down && battleScene.kbReady);
+  await trialMode.set(page, true);
   /* 武器貼圖改成換上時才抓（裝備頁會等它）：這裡直接 wearGear，所以先把本職武器載好 */
   await page.evaluate(() => Promise.all(GEAR.filter(g => g.slot === 'weapon' && g.job === S.job).map(g => battleScene.prepareWeapon(g.id))));
   await page.evaluate(() => {
@@ -49,7 +50,7 @@ async function open(t, job = 'builder', level = 1, gender = '男版') {
   return page;
 }
 
-test('v65 舊存檔穿著的八件搬進新部位；CSV 匯出再匯入，收藏、穿著、碎片與保底都在；壞資料回到預設', { timeout: 60000 }, async t => {
+test('v65 舊存檔穿著的八件搬進新部位；壞資料回到預設', { timeout: 60000 }, async t => {
   const page = await open(t);
   const r = await page.evaluate(() => {
     const out = {};
@@ -64,18 +65,6 @@ test('v65 舊存檔穿著的八件搬進新部位；CSV 匯出再匯入，收藏
   await page.evaluate(() => { flushAuto(); const d = JSON.parse(sessionStorage.getItem('wangcheng-live')); d.gearOn = ['emblem', 'cloak']; delete d.loot; for (const c of Object.values(d.classes)) delete c.loot; window.save = () => {}; autoMark = autoMarkNow(); sessionStorage.setItem('wangcheng-live', JSON.stringify(d)); });
   await page.reload();
   assert.deepEqual(await page.evaluate(() => [S.loot.wear.aura, S.loot.wear.outfit, 'gearOn' in S, S.loot === S.classes[S.cls].loot]), ['a-tower', 'o4', false, true]);
-  const csv = await page.evaluate(async () => {
-    Object.assign(S.loot, { own: ['w-mechanic-3', 'o1'], scraps: 7, dry: 4, fine: 2, fresh: ['o1'] }); wearGear('w-builder-4', 'weapon'); wearGear('o1', 'outfit'); save();
-    let text; const make = URL.createObjectURL; URL.createObjectURL = b => { text = b.text(); return make.call(URL, b); }; HTMLAnchorElement.prototype.click = () => {}; exportCSV(); return text;
-  });
-  assert.match(csv, /裝備庫/);
-  const back = await page.evaluate(async text => {
-    Teacher.enter();
-    const want = JSON.stringify(S.loot); S.loot = S.classes[S.cls].loot = freshLoot(); save(); window.confirm = () => true; window.alert = () => {};
-    const input = document.getElementById('csvFile'), dt = new DataTransfer(); dt.items.add(new File([text], 'a.csv')); input.files = dt.files; input.dispatchEvent(new Event('change', { bubbles: true }));
-    await new Promise(r => setTimeout(r, 600)); return [want, JSON.stringify(S.loot)];
-  }, csv);
-  assert.equal(back[1], back[0]);
 });
 
 test('v65 六個角色換任何一把武器：站、跑、跳、三段普攻、職技、大絕、受擊每一格都拿著同一把；丟出去才不在手上；預設武器與基本服裝不換色', { timeout: 240000 }, async t => {
@@ -250,9 +239,9 @@ test('v65 正式版（TRIAL.on＝false）：一開始只有基本五件，過關
     openTools('equip'); setTrialLevel('wolf', 3); out.trial = [GEAR.every(gearOwned), relicLevel('wolf'), savedRelicLevel('wolf'), relicStats('wolf').ramDmg];
     for (const id of ['w-builder-3', 'o3', 'b-moon', 'c-lens', 'a-tower']) pickGear(id); out.on = [wornGear().map(g => g.id), battleScene.maxhp];
     pickGear('c-lens'); out.off = wornId('charm'); pickGear('w-mechanic-1'); out.other = wornId('weapon');
-    TRIAL.on = false; syncGear(); renderEquip(); out.formal = [own(), wornGear().map(g => g.id), battleScene.maxhp, relicLevel('wolf')];
+    window.__testTrial(false); syncGear(); renderEquip(); out.formal = [own(), wornGear().map(g => g.id), battleScene.maxhp, relicLevel('wolf')];
     pickGear('a-tower'); out.lack = wornId('aura'); out.text = document.querySelector('.gear-detail').textContent;
-    for (const room of ROOMS) { S.lit.push(room.id); grantDrop(room); } out.roomsWithoutBoots = own().length; grantAbility('airJump', 'test'); out.rooms = own().length; out.aura = wornId('aura'); S.boss = 0; out.end = gearOwned(gearById('a-forge')); TRIAL.on = true; return out;
+    for (const room of ROOMS) { S.lit.push(room.id); grantDrop(room); } out.roomsWithoutBoots = own().length; grantAbility('airJump', 'test'); out.rooms = own().length; out.aura = wornId('aura'); S.boss = 0; out.end = gearOwned(gearById('a-forge')); window.__testTrial(true); return out;
   });
   const m = JSON.stringify(r);
   assert.deepEqual(r.trial, [true, 3, 1, 26], m); assert.deepEqual(r.on, [['w-builder-3', 'o3', 'b-moon', 'c-lens', 'a-tower'], 224], m); assert.deepEqual([r.off, r.other], [null, 'w-builder-3'], m);
@@ -286,8 +275,8 @@ test('v64 右上角三顆圖示鍵與選單（設定收在選單裡）：Esc 開
   await page.keyboard.press('Escape'); assert.ok(await shown('#pausePanel') && await paused());
   await page.keyboard.press('Escape'); assert.ok(!await shown('#pausePanel') && !await paused());
   await page.click('#btnMenu'); await page.click('#menuResume'); assert.ok(!await shown('#pausePanel') && !await paused());
-  for (const [label, target] of [['地圖', '#view-map'], ['裝備', '#equip'], ['命運骰', '#diceOut'], ['EXP 發放', '#expSeat'], ['遺物管理', '#relicPanel']]) {
-    await page.click('#btnMenu'); if (!['地圖', '裝備'].includes(label)) await page.click('#menuTeach');
+  for (const [label, target] of [['地圖', '#view-map'], ['裝備', '#equip']]) {
+    await page.click('#btnMenu');
     await page.locator('#pausePanel').getByRole('button', { name: label, exact: true }).click();
     assert.ok(await shown(target) && await paused(), label); await page.evaluate(() => closeTools());
   }
@@ -314,20 +303,6 @@ test('v64 右上角三顆圖示鍵與選單（設定收在選單裡）：Esc 開
       closeTools(); return out;
     });
     assert.deepEqual(r, [], w + '×' + h);
-  }
-});
-
-test('v64 地圖與裝備頁不放老師工具（計時、匯出、重置、命運骰），課堂工具頁照常', { timeout: 60000 }, async t => {
-  const page = await open(t);
-  for (const [w, h] of [[1280, 720], [844, 390]]) {
-    await page.setViewportSize({ width: w, height: h });
-    const seen = await page.evaluate(() => Object.fromEntries(['map', 'equip', 'tools'].map(v => {
-      openMenu(); menuGo(() => openTools(v)); if (v === 'tools') toolsTab('dice');
-      const vis = q => [...document.querySelectorAll(q)].some(e => e.getClientRects().length > 0);
-      const o = [vis('[onclick^="timerStart"],#timerSmall'), vis('[onclick^="exportCSV"]'), vis('[data-main-tab="tools"]'), vis('#charCard [onclick^="closeTools"]')];
-      closeTools(); return [v, o];
-    })));
-    assert.deepEqual(seen, { map: [false, false, false, true], equip: [false, false, false, true], tools: [true, true, true, true] }, `${w}x${h}`);
   }
 });
 
@@ -367,33 +342,6 @@ test('v65 換成別的職業後，法杖換色的貼圖與動畫都釋放', { ti
   await page.waitForFunction(() => battleScene?.hero && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady);
   assert.deepEqual(await page.evaluate(`(${tinted})()`), [0, 0]);
 });
-
-for (const [name, mode] of [['從工具頁回遊戲', 'tools'], ['回主選單再繼續冒險', 'title'], ['獎勵戰打到一半去匯入', 'battle']])
-  test('v65 匯入別的職業的存檔（' + name + '）：背後的角色不會拿到別職武器，回到遊戲就換成新角色', { timeout: 90000 }, async t => {
-    const page = await open(t);
-    page.on('dialog', d => d.accept());
-    const csv = await page.evaluate(async () => {
-      let text; const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
-      URL.createObjectURL = b => { text = b.text(); return make.call(URL, b); }; HTMLAnchorElement.prototype.click = () => {};
-      S.job = 'mechanic'; S.gender = '女版'; wearGear('w-mechanic-3', 'weapon'); exportCSV();
-      S.job = 'builder'; S.gender = '男版'; save(); URL.createObjectURL = make; HTMLAnchorElement.prototype.click = click;
-      phaserGame.loop.wake(); return text;
-    });
-    if (mode === 'battle') {
-      await page.evaluate(() => { window.lastHero = battleScene.hero; startBattle(''); });
-      await page.waitForFunction(() => battleScene?.mode === 'battle' && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady && document.getElementById('battleCountdown').textContent);
-    }
-    if (mode === 'tools') await page.evaluate(() => showMap());
-    else await page.evaluate(async () => { backToTitle(); await showSelect(); });
-    await page.evaluate(() => Teacher.enter());
-    await page.setInputFiles('#csvFile', { name: 'a.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
-    await page.waitForFunction(() => S.job === 'mechanic');
-    assert.deepEqual(await page.evaluate(() => [battleScene.cfg.jobKey, battleScene.arm.g.job]), ['builder', 'builder']);
-    await page.waitForFunction(() => !enteringExplore);
-    await page.evaluate(m => { window.lastHero = battleScene.hero; if (m === 'tools') closeTools(); else { showTitle(); continueGame(); } }, mode);
-    await page.waitForFunction(() => battleScene?.hero && battleScene.hero !== window.lastHero && battleScene.sys.isActive() && battleScene.kbReady);
-    assert.deepEqual(await page.evaluate(() => [battleScene.mode, battleScene.cfg.sheet, battleScene.arm.g.id, document.getElementById('battleCountdown').textContent]), ['explore', 'hero-mechanic-f', 'w-mechanic-3', '']);
-  });
 
 test('v65 地裂敲到一半換武器：裂痕、停格與還沒算的傷害都收掉', { timeout: 60000 }, async t => {
   const page = await open(t);

@@ -21,7 +21,7 @@ async function open(t, { w = 1280, h = 720, touch = false } = {}) {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async () => { TRIAL.on = false; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; pickJob('builder'); startGame(); });
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; pickJob('builder'); startGame(); });
   await page.waitForFunction(() => battleScene?.hero?.body?.blocked.down && !enteringExplore, null, { timeout: 30000 });
   return page;
 }
@@ -165,7 +165,7 @@ test('v73 validQuest 在 QUEST_ROOMS 未載到時原樣保留各關進度，不�
   assert.deepEqual(JSON.parse(JSON.stringify(flat)), { 'pro-01': { talk: true, found: ['clock'], pass: false, lose: 3 } });
 });
 
-test('v73 存檔遷移：v72 平面格式轉入 pro-01、濾掉未知關卡/線索、壞資料與 10 格/CSV/換班不遺失', { timeout: 60000 }, async t => {
+test('v73 存檔遷移：v72 平面格式轉入 pro-01、濾掉未知關卡/線索、壞資料與 10 格/換班不遺失', { timeout: 60000 }, async t => {
   const page = await open(t);
   const res = await page.evaluate(() => {
     const out = {};
@@ -200,26 +200,6 @@ test('v73 存檔遷移：v72 平面格式轉入 pro-01、濾掉未知關卡/線�
   assert.deepEqual(JSON.parse(res.classCheck.c112), { 'pro-01': { talk: true, found: ['clock'], pass: false, lose: 1 } });
   assert.deepEqual(JSON.parse(res.slot9), { 'pro-01': { talk: true, found: ['mirror'], pass: true, lose: 2 } });
   assert.deepEqual(JSON.parse(res.normLegacy), { 'pro-01': { talk: true, found: ['dovecote'], pass: false, lose: 1 } });
-
-  /* CSV 匯出/匯入：包含探索關卡、壞 JSON、舊平面格式 JSON、無此欄位的舊 CSV */
-  const csvRoundtrip = await page.evaluate(async () => {
-    Teacher.enter();
-    const feed = async text => {
-      const input = $('csvFile');
-      const dt = new DataTransfer();
-      dt.items.add(new File([text], 'save.csv', { type: 'text/csv' }));
-      Object.defineProperty(input, 'files', { value: dt.files, configurable: true });
-      await input.onchange({ target: input });
-      return JSON.stringify(S.quest);
-    };
-    const q1 = await feed('#雲城協奏曲存檔（匯入可還原）\n班級,112\n已點亮房間,\n探索關卡,"{""talk"":true,""found"":[""clock"",""bad""],""pass"":true,""lose"":2}"\n');
-    const q2 = await feed('#雲城協奏曲存檔（匯入可還原）\n班級,112\n已點亮房間,\n探索關卡,"{not-json"\n');
-    const q3 = await feed('#雲城協奏曲存檔（匯入可還原）\n班級,112\n已點亮房間,\n');
-    return { q1: JSON.parse(q1), q2: JSON.parse(q2), q3: JSON.parse(q3) };
-  });
-  assert.deepEqual(csvRoundtrip.q1, { 'pro-01': { talk: true, found: ['clock'], pass: true, lose: 2 } });
-  assert.deepEqual(csvRoundtrip.q2, {});
-  assert.deepEqual(csvRoundtrip.q3, {});
 });
 
 test('v73 沒有資料或版本檢查不符的關卡：學生只能重新載入或回長廊；離場釋放 quest-* 貼圖', { timeout: 60000 }, async t => {
@@ -451,16 +431,6 @@ for (const [w, h, touch] of [[667, 375, true], [844, 390, true], [1024, 768, fal
     await checkBox(page, 'fill-step', { touch, minBtnH: 46, sel: '.q-fill-step-opts button' });
   });
 }
-
-test('v73 老師在教材頁切換「教師帶領／學生自己闖關」留在教材頁，不會跳出選關視窗', { timeout: 60000 }, async t => {
-  const page = await open(t);
-  const r = await page.evaluate(() => {
-    Teacher.enter(); openLesson('pro-03'); const out = [];
-    for (const m of ['student', 'teacher']) { roomModeSet(m); out.push([$('roomPanel').classList.contains('hidden'), $('view-room').classList.contains('hidden'), currentRoom.id, battleScene.quest || null]); }
-    return out;
-  });
-  assert.deepEqual(r, [[true, false, 'pro-03', null], [true, false, 'pro-03', null]]);
-});
 
 test('v73 從天而降的招式：站在浮台上一樣會中，離開落點就不會；招式畫的實體疊在主角前面', { timeout: 90000 }, async t => {
   const page = await open(t);

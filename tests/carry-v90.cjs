@@ -1,6 +1,7 @@
 /* v90 搬東西：落地動畫 180ms 內再按「上」、或立刻重置，東西的位置、大小、done 次數都要對 */
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const trialMode = require('./lib/trial-mode.cjs');
 const ROOT = path.join(__dirname, '..');
 
 async function open(t) {
@@ -13,9 +14,10 @@ async function open(t) {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
   });
   await page.goto('http://localhost'); await page.waitForFunction(() => preloadState.done);
-  await page.evaluate(async () => { TRIAL.on = true; AIR_JUMP.trial = false; await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('builder'); startGame(); });
+  await page.evaluate(async () => { await showSelect(); S.tutorialDone = true; FOES.off = true; pickJob('builder'); startGame(); });
   const ready = key => page.waitForFunction(k => battleScene?.quest?.key === k && battleScene.hero?.body?.blocked.down && !battleScene.quest.busy && !enteringExplore, key, { timeout: 30000 });
   await ready('trunk-hall');
+  await trialMode.set(page, true);
   await page.evaluate(() => Zones.enter('ch1-lift', ''));
   await ready('ch1-lift');
   /* 房裡擺一塊試搬的石頭和一個凹槽 */
